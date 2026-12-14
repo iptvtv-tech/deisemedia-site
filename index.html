@@ -84,6 +84,12 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-bet
 /* ---------- Intro overlay ---------- */
 #intro{position:fixed;inset:0;z-index:50;background:transparent;overflow:hidden;display:none}
 #intro.run{display:block}
+#gate{position:absolute;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:18px;padding:16px;background:radial-gradient(ellipse at 50% 45%,#5a121b,#120306 75%);text-align:center}
+#gate[hidden]{display:none}
+#gate img{border-radius:50%;box-shadow:0 0 40px #f0d48a55}
+#enter{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:64px;padding:12px 34px;border-radius:12px;border:2px dashed #8e1621;outline:3px solid #f0d48a;background:linear-gradient(#f6e2a8,#d6aa52);color:#2a0a0e;font:800 clamp(18px,4.5vw,22px) Poppins,sans-serif;cursor:pointer;box-shadow:0 14px 30px #000a}
+#enter small{font:700 12px Poppins,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#8e1621}
+#quiet{min-height:44px;padding:0 14px;background:none;border:0;color:var(--dim);font:500 15px Poppins,sans-serif;text-decoration:underline;cursor:pointer}
 #dbg{position:absolute;left:12px;top:12px;z-index:9;padding:6px 10px;border-radius:8px;background:#000c;color:#fff;font:600 15px Poppins,sans-serif}
 #skip{position:absolute;right:16px;bottom:16px;z-index:9;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--gold);background:#000a;color:var(--gold2);font:600 15px Poppins,sans-serif;cursor:pointer}
 /* 1. countdown leader */
@@ -150,6 +156,11 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-bet
   <div class="leader"><div class="ring"><div class="cross"></div><span class="num" id="num">3</span></div></div>
   <div class="cur l"></div><div class="cur r"></div><div class="val"></div>
   <div class="stage3d"><div class="door l"><div class="porthole"></div></div><div class="door r"><div class="porthole"></div></div></div>
+  <div id="gate" hidden>
+    <img src="logo.png" alt="" width="96" height="96">
+    <button id="enter" type="button"><small>Admit one</small>Enter the Picture House</button>
+    <button id="quiet" type="button">Enter without sound</button>
+  </div>
   <button id="skip" type="button">Skip intro</button>
   <div id="dbg" hidden></div>
 </div>
@@ -227,23 +238,56 @@ const intro = document.getElementById('intro'), num = document.getElementById('n
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let timers = [];
 function stop(){ timers.forEach(clearTimeout); timers = []; intro.className = ''; dbg.hidden = true; try{sessionStorage.setItem('deise-intro','1')}catch(e){} }
+// ---- sounds, made in the browser (no audio files) ----
+let ac = null;
+function sfx(k){
+  const c = ac, t0 = c.currentTime + 0.05, out = c.createGain(); out.gain.value = 0.55; out.connect(c.destination);
+  const T = ms => t0 + ms * k / 1000;
+  const noise = (secs) => { const b = c.createBuffer(1, c.sampleRate * secs, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const n = c.createBufferSource(); n.buffer = b; return n; };
+  const env = (g, at, peak, a, hold, r) => { g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(peak, at + a); g.gain.setValueAtTime(peak, at + a + hold); g.gain.exponentialRampToValueAtTime(0.0001, at + a + hold + r); };
+  // projector whirr with a flutter, under the countdown
+  { const n = noise(2.2), f = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
+    f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.2; lfo.frequency.value = 24; lg.gain.value = 0.12; lfo.connect(lg); lg.connect(g.gain);
+    n.connect(f); f.connect(g); g.connect(out); env(g, T(0), 0.25, 0.15, 1.6 * k, 0.4); n.start(T(0)); n.stop(T(0) + 2.2 * k + 0.6); lfo.start(T(0)); lfo.stop(T(0) + 2.2 * k + 0.6); }
+  // three leader beeps
+  for (const ms of [0, 600, 1200]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 1000; o.connect(g); g.connect(out); env(g, T(ms), 0.3, 0.01, 0.1, 0.05); o.start(T(ms)); o.stop(T(ms) + 0.25); }
+  // door creak
+  { const o = c.createOscillator(), v = c.createOscillator(), vg = c.createGain(), f = c.createBiquadFilter(), g = c.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(190, T(1800)); o.frequency.linearRampToValueAtTime(120, T(1800) + 1.2 * k);
+    v.frequency.value = 13; vg.gain.value = 18; v.connect(vg); vg.connect(o.frequency);
+    f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 4; o.connect(f); f.connect(g); g.connect(out);
+    env(g, T(1800), 0.18, 0.08, 0.9 * k, 0.3); o.start(T(1800)); v.start(T(1800)); o.stop(T(1800) + 1.6 * k); v.stop(T(1800) + 1.6 * k); }
+  // audience murmur that hushes as the lights go down
+  { const n = noise(3), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'lowpass'; f.frequency.value = 500;
+    n.connect(f); f.connect(g); g.connect(out); env(g, T(2600), 0.22, 0.5, 0.4 * k, 1.2 * k); n.start(T(2600)); n.stop(T(2600) + 3 * k); }
+  // curtain swish
+  { const n = noise(2.2), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'bandpass'; f.Q.value = 0.8;
+    f.frequency.setValueAtTime(350, T(5000)); f.frequency.exponentialRampToValueAtTime(2400, T(5000) + 1.6 * k);
+    n.connect(f); f.connect(g); g.connect(out); env(g, T(5000), 0.35, 0.4 * k, 0.6 * k, 0.8 * k); n.start(T(5000)); n.stop(T(5000) + 2.2 * k); }
+  // welcome chime
+  [523.25, 659.25, 783.99].forEach((hz, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = hz; o.connect(g); g.connect(out);
+    const at = T(6600) + i * 0.16; env(g, at, 0.22, 0.02, 0.05, 1.4); o.start(at); o.stop(at + 1.6); });
+}
+
+const gate = document.getElementById('gate');
 function play(){
   stop(); num.textContent = '3';
-  intro.className = 'run';
-  const go = () => {
-    if (!intro.classList.contains('run')) return;
-    const k = slow ? 3 : 1;
-    const at = (ms, f) => timers.push(setTimeout(f, ms * k));
-    const names = {2:'doors', 3:'lights and beam', 4:'beam fades', 5:'curtains', 6:'fade out'};
-    const stage = n => () => { intro.classList.add('s' + n); if (slow) dbg.textContent = 'Stage ' + n + ': ' + names[n]; };
-    at(600, () => num.textContent = '2'); at(1200, () => num.textContent = '1');
-    at(1800, stage(2)); at(3300, stage(3)); at(4700, stage(4)); at(5000, stage(5)); at(7000, stage(6)); at(7600, stop);
-  };
-  // start once the page has loaded and painted, so slow phones see every stage
-  const start = () => requestAnimationFrame(() => requestAnimationFrame(go));
-  if (document.readyState === 'complete') start();
-  else { addEventListener('load', start, { once: true }); timers.push(setTimeout(stop, 12000)); }
+  intro.className = 'run'; gate.hidden = false;
+  timers.push(setTimeout(stop, 120000)); // never hold the page for more than two minutes
 }
+function begin(withSound){
+  timers.forEach(clearTimeout); timers = [];
+  gate.hidden = true;
+  const k = slow ? 3 : 1;
+  if (withSound) { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); sfx(k); } catch (e) {} }
+  const at = (ms, f) => timers.push(setTimeout(f, ms * k));
+  const names = {2:'doors', 3:'lights and beam', 4:'beam fades', 5:'curtains', 6:'fade out'};
+  const stage = n => () => { intro.classList.add('s' + n); if (slow) dbg.textContent = 'Stage ' + n + ': ' + names[n]; };
+  at(600, () => num.textContent = '2'); at(1200, () => num.textContent = '1');
+  at(1800, stage(2)); at(3300, stage(3)); at(4700, stage(4)); at(5000, stage(5)); at(7000, stage(6)); at(7600, stop);
+}
+document.getElementById('enter').addEventListener('click', () => begin(true));
+document.getElementById('quiet').addEventListener('click', () => begin(false));
 document.getElementById('skip').addEventListener('click', stop);
 addEventListener('keydown', e => { if (e.key === 'Escape' && intro.classList.contains('run')) stop(); });
 let seen = false; try{ seen = sessionStorage.getItem('deise-intro') === '1' }catch(e){}
