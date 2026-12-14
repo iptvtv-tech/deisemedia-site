@@ -7,3 +7,4 @@ Déise Media website, served by Cloudflare Pages. Private and noindex.
 - No build step: Cloudflare Pages framework preset "None", output directory `/`.
 
 Members' area (Part 2) comes later and will sit behind the Picture House login.
+
