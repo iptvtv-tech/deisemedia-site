@@ -109,6 +109,9 @@ form.row2 input{flex:1 1 180px;width:auto}
 ul.list{list-style:none;margin:0;padding:0}
 ul.list li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #4a141a}
 ul.list li .t{flex:1}
+ul.list li.coll{flex-wrap:wrap;padding-left:14px;border-bottom-style:dashed}
+ul.list li.coll .t{flex:1 1 100%}
+ul.list li.coll .b{width:100%}
 ul.list li .t small{display:block;color:var(--dim);font-size:13px}
 ul.list img{width:36px;height:54px;object-fit:cover;border-radius:4px;flex:none;background:#4a141a}
 .tag{flex:none;font-size:13px;padding:2px 10px;border-radius:999px;background:#4a141a;color:var(--dim)}
@@ -420,17 +423,21 @@ $("reqf").addEventListener("submit", async e => {
     say($("reqm"), found.length ? "" : "Nothing found. Try another spelling.");
     $("results").innerHTML = found.map((r, i) => `<li>${r.poster ? `<img src="https://image.tmdb.org/t/p/w92${esc(r.poster)}" alt="" loading="lazy">` : ""}
       <span class="t">${esc(r.title)}${r.year ? ` (${esc(r.year)})` : ""}<small>${r.media_type === "tv" ? "Show" : "Film"}</small></span>
-      ${r.have ? `<span class="tag have">In the Picture House</span>` : `<button class="b alt" type="button" data-ask="${i}">Ask for it</button>`}</li>`).join("");
+      ${r.have ? `<span class="tag have">In the Picture House</span>` : `<button class="b alt" type="button" data-ask="${i}">Ask for it</button>`}</li>
+      ${r.collection ? `<li class="coll"><span class="t">Part of the ${esc(r.collection.name)}<small>Every film in the series, in one request</small></span>
+        <button class="b alt" type="button" data-coll="${i}">Ask for the whole collection</button></li>` : ""}`).join("");
   } catch (err) { say($("reqm"), err.message, true); }
 });
 $("results").addEventListener("click", async e => {
-  const b = e.target.closest("[data-ask]"); if (!b) return;
-  const r = found[+b.dataset.ask];
+  const b = e.target.closest("[data-ask],[data-coll]"); if (!b) return;
+  const coll = "coll" in b.dataset, r = found[+(coll ? b.dataset.coll : b.dataset.ask)];
+  const ask = coll ? { tmdb_id: r.collection.id, media_type: "collection" } : { tmdb_id: r.tmdb_id, media_type: r.media_type };
+  const name = coll ? `the ${r.collection.name}` : r.title;
   b.disabled = true;
   try {
-    await call("request", { tmdb_id: r.tmdb_id, media_type: r.media_type });
+    await call("request", ask);
     $("results").innerHTML = ""; $("reqi").value = "";
-    say($("reqm"), `Asked for ${r.title}. You'll see it change here when it's approved and ready.`);
+    say($("reqm"), `Asked for ${name}. You'll see it change here when it's approved and ready.`);
     data = await call("home"); drawRequests();
   } catch (err) { say($("reqm"), err.message, true); b.disabled = false; }
 });

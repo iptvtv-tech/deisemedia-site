@@ -52,7 +52,7 @@ async function call(action, extra = {}) {
   try {
     const r = await call("decide-info");
     $("h").textContent = `Request from ${r.by}`;
-    $("what").textContent = `${r.by} asked for ${r.title}${r.year ? ` (${r.year})` : ""}, a ${r.type === "tv" ? "TV show" : "film"}.`;
+    $("what").textContent = `${r.by} asked for ${r.title}${r.year ? ` (${r.year})` : ""}, ${r.type === "collection" ? "a film collection (only the films you don't have yet are added)" : r.type === "tv" ? "a TV show" : "a film"}.`;
     $("tmdb").href = `https://www.themoviedb.org/${r.type}/${r.tmdb_id}`;
     if (r.poster) { $("poster").src = `https://image.tmdb.org/t/p/w185${r.poster}`; $("poster").hidden = false; }
     $("card").hidden = false;
