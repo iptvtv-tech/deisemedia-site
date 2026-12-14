@@ -222,7 +222,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-bet
 <script>
 {
 const SERVER = "https://onyx.seedhost.eu/williamc/jellyfin";
-const live = /(^|\.)deisemedia\.com$/.test(location.hostname);
+const live = /(^|\.)(deisemedia\.com|deisemedia-site\.pages\.dev)$/.test(location.hostname);
 
 // marquee bulbs
 const n = innerWidth < 500 ? 12 : 20;
