@@ -84,6 +84,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-bet
 /* ---------- Intro overlay ---------- */
 #intro{position:fixed;inset:0;z-index:50;background:transparent;overflow:hidden;display:none}
 #intro.run{display:block}
+#dbg{position:absolute;left:12px;top:12px;z-index:9;padding:6px 10px;border-radius:8px;background:#000c;color:#fff;font:600 15px Poppins,sans-serif}
 #skip{position:absolute;right:16px;bottom:16px;z-index:9;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--gold);background:#000a;color:var(--gold2);font:600 15px Poppins,sans-serif;cursor:pointer}
 /* 1. countdown leader */
 .leader{position:absolute;inset:0;z-index:8;display:grid;place-items:center;background:#1a1410}
@@ -150,6 +151,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-bet
   <div class="cur l"></div><div class="cur r"></div><div class="val"></div>
   <div class="stage3d"><div class="door l"><div class="porthole"></div></div><div class="door r"><div class="porthole"></div></div></div>
   <button id="skip" type="button">Skip intro</button>
+  <div id="dbg" hidden></div>
 </div>
 
 <header class="hero">
@@ -224,14 +226,16 @@ for (const id of ["bt","bb"]) document.getElementById(id).innerHTML = Array(n).f
 const intro = document.getElementById('intro'), num = document.getElementById('num');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let timers = [];
-function stop(){ timers.forEach(clearTimeout); timers = []; intro.className = ''; try{sessionStorage.setItem('deise-intro','1')}catch(e){} }
+function stop(){ timers.forEach(clearTimeout); timers = []; intro.className = ''; dbg.hidden = true; try{sessionStorage.setItem('deise-intro','1')}catch(e){} }
 function play(){
   stop(); num.textContent = '3';
   intro.className = 'run';
   const go = () => {
     if (!intro.classList.contains('run')) return;
-    const at = (ms, f) => timers.push(setTimeout(f, ms));
-    const stage = n => () => intro.classList.add('s' + n);
+    const k = slow ? 3 : 1;
+    const at = (ms, f) => timers.push(setTimeout(f, ms * k));
+    const names = {2:'doors', 3:'lights and beam', 4:'beam fades', 5:'curtains', 6:'fade out'};
+    const stage = n => () => { intro.classList.add('s' + n); if (slow) dbg.textContent = 'Stage ' + n + ': ' + names[n]; };
     at(300, () => num.textContent = '2'); at(600, () => num.textContent = '1');
     at(900, stage(2)); at(1700, stage(3)); at(2500, stage(4)); at(2700, stage(5)); at(3800, stage(6)); at(4200, stop);
   };
@@ -243,7 +247,10 @@ function play(){
 document.getElementById('skip').addEventListener('click', stop);
 addEventListener('keydown', e => { if (e.key === 'Escape' && intro.classList.contains('run')) stop(); });
 let seen = false; try{ seen = sessionStorage.getItem('deise-intro') === '1' }catch(e){}
-if (!reduce && !seen) play();
+// test links: #replay plays the intro again; #slow plays it at a third of the speed and names each stage
+const slow = location.hash === '#slow', dbg = document.getElementById('dbg');
+if (slow) { dbg.hidden = false; dbg.textContent = 'Stage 1: countdown'; }
+if (slow || location.hash === '#replay' || (!reduce && !seen)) play();
 
 // preview-only controls (hidden on the live site)
 if (!live) {
