@@ -116,15 +116,15 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-bet
 
 /* intro stages: JS adds s2..s6 in turn; plain transitions work on every browser */
 .leader{transition:opacity .15s}
-.door{transition:transform 1s ease-in-out}
+.door{transition:transform 1.4s ease-in-out}
 .stage3d{transition:opacity .2s}
 .lamps{opacity:1;transition:opacity 1s ease-in}
-.dark{transition:opacity .8s}
-.beam{rotate:-25deg;transition:opacity .6s,rotate 1s ease-out}
-.logo{scale:.8;transition:opacity .4s,scale .4s}
-.cur{transition:transform 1.1s cubic-bezier(.6,0,.3,1)}
-.val{transition:transform .6s ease-in .7s}
-#intro{transition:opacity .35s}
+.dark{transition:opacity 1s}
+.beam{rotate:-25deg;transition:opacity .8s,rotate 1.4s ease-out}
+.logo{scale:.8;transition:opacity .6s,scale .6s}
+.cur{transition:transform 1.8s cubic-bezier(.6,0,.3,1)}
+.val{transition:transform .8s ease-in 1.2s}
+#intro{transition:opacity .5s}
 #intro.s2 .leader{opacity:0;visibility:hidden}
 #intro.s2 .door.l{transform:rotateY(-105deg)}#intro.s2 .door.r{transform:rotateY(105deg)}
 #intro.s3 .stage3d{opacity:0;visibility:hidden}
@@ -140,7 +140,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-bet
 .pv button{min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--gold);background:#2a0a0e;color:var(--gold2);font:600 14px Poppins,sans-serif;cursor:pointer}
 
 @media(max-width:620px){.doors{grid-template-columns:1fr}.btn{min-height:68px}.inner{padding-top:96px;padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}.status{font-size:14px}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){html:not(.force) *,html:not(.force) *::before,html:not(.force) *::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -236,13 +236,13 @@ function play(){
     const at = (ms, f) => timers.push(setTimeout(f, ms * k));
     const names = {2:'doors', 3:'lights and beam', 4:'beam fades', 5:'curtains', 6:'fade out'};
     const stage = n => () => { intro.classList.add('s' + n); if (slow) dbg.textContent = 'Stage ' + n + ': ' + names[n]; };
-    at(300, () => num.textContent = '2'); at(600, () => num.textContent = '1');
-    at(900, stage(2)); at(1700, stage(3)); at(2500, stage(4)); at(2700, stage(5)); at(3800, stage(6)); at(4200, stop);
+    at(600, () => num.textContent = '2'); at(1200, () => num.textContent = '1');
+    at(1800, stage(2)); at(3300, stage(3)); at(4700, stage(4)); at(5000, stage(5)); at(7000, stage(6)); at(7600, stop);
   };
   // start once the page has loaded and painted, so slow phones see every stage
   const start = () => requestAnimationFrame(() => requestAnimationFrame(go));
   if (document.readyState === 'complete') start();
-  else { addEventListener('load', start, { once: true }); timers.push(setTimeout(stop, 9000)); }
+  else { addEventListener('load', start, { once: true }); timers.push(setTimeout(stop, 12000)); }
 }
 document.getElementById('skip').addEventListener('click', stop);
 addEventListener('keydown', e => { if (e.key === 'Escape' && intro.classList.contains('run')) stop(); });
@@ -250,6 +250,7 @@ let seen = false; try{ seen = sessionStorage.getItem('deise-intro') === '1' }cat
 // test links: #replay plays the intro again; #slow plays it at a third of the speed and names each stage
 const slow = location.hash === '#slow', dbg = document.getElementById('dbg');
 if (slow) { dbg.hidden = false; dbg.textContent = 'Stage 1: countdown'; }
+if (slow || location.hash === '#replay') document.documentElement.classList.add('force');
 if (slow || location.hash === '#replay' || (!reduce && !seen)) play();
 
 // preview-only controls (hidden on the live site)
