@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<title>Request · Déise Picture House</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 20%,#5a121b,#1c0609 70%);color:#f6ead2;font:17px/1.5 Poppins,system-ui,sans-serif;padding:24px 16px;box-sizing:border-box}
+main{width:min(480px,100%);background:#2f0c11;border:2px solid #d6aa52;border-radius:16px;padding:28px;text-align:center}
+h1{color:#d6aa52;font-size:26px;line-height:1.1;margin:0 0 12px}
+img{border-radius:8px;max-width:150px;margin:6px auto 12px;display:block}
+.b{min-height:48px;padding:0 20px;margin:6px;border-radius:10px;border:2px solid #f6e2a8;background:linear-gradient(#f0d48a,#d6aa52);color:#2a0a0e;font:700 17px Poppins,system-ui,sans-serif;cursor:pointer}
+.b.alt{background:transparent;color:#f0d48a;border-color:#d6aa52}
+.b:disabled{opacity:.6;cursor:wait}
+.msg{min-height:26px;color:#f0d48a}.msg.bad{color:#ffb4a8}
+a{color:#f0d48a}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="h">Checking the request…</h1>
+  <div id="card" hidden>
+    <img id="poster" alt="" hidden>
+    <p id="what"></p>
+    <p><a id="tmdb" href="#" rel="noopener" target="_blank">See it on TMDb</a></p>
+    <div id="btns">
+      <button class="b" type="button" data-choice="approve">Approve and add to jellyfish</button>
+      <button class="b alt" type="button" data-choice="decline">Decline</button>
+    </div>
+  </div>
+  <p class="msg" id="msg" role="status"></p>
+  <p><a href="/members/">Members' area</a></p>
+</main>
+<script>
+{
+const API = "https://gxtawdtcaouqhptoimbv.supabase.co/functions/v1/deise-members";
+const q = new URLSearchParams(location.search), id = Number(q.get("id")), key = q.get("key") || "";
+const $ = s => document.getElementById(s);
+const say = (t, bad) => { $("msg").textContent = t; $("msg").classList.toggle("bad", !!bad); };
+async function call(action, extra = {}) {
+  const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, id, key, ...extra }) });
+  let out = {}; try { out = await r.json(); } catch {}
+  if (!r.ok) throw new Error(out.error || "Something went wrong. Please try again.");
+  return out;
+}
+(async () => {
+  try {
+    const r = await call("decide-info");
+    $("h").textContent = `Request from ${r.by}`;
+    $("what").textContent = `${r.by} asked for ${r.title}${r.year ? ` (${r.year})` : ""}, a ${r.type === "tv" ? "TV show" : "film"}.`;
+    $("tmdb").href = `https://www.themoviedb.org/${r.type}/${r.tmdb_id}`;
+    if (r.poster) { $("poster").src = `https://image.tmdb.org/t/p/w185${r.poster}`; $("poster").hidden = false; }
+    $("card").hidden = false;
+  } catch (e) { $("h").textContent = "Link not valid"; say(e.message, true); }
+})();
+$("btns").addEventListener("click", async e => {
+  const b = e.target.closest("[data-choice]"); if (!b) return;
+  for (const x of document.querySelectorAll("[data-choice]")) x.disabled = true;
+  say("Working…");
+  try {
+    const out = await call("decide", { choice: b.dataset.choice });
+    $("btns").hidden = true;
+    $("h").textContent = out.status === "approved" ? "Approved" : "Declined";
+    say(out.status === "approved" ? "It's on the jellyfish list. Radarr or Sonarr will fetch it, and it shows as ready on the members' page once it's in the library." : "Declined. The member sees that on the requests board.");
+  } catch (err) { say(err.message, true); for (const x of document.querySelectorAll("[data-choice]")) x.disabled = false; }
+});
+}
+</script>
+</body>
+</html>
