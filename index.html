@@ -78,6 +78,7 @@ p{margin:0 0 1em;max-width:68ch}
 .tile.open{background:linear-gradient(#8e1621,#6a0d16);border-color:var(--gold)}
 .tile b{display:block;color:var(--gold2);font-size:19px}
 .tile span{font-size:14px;color:var(--dim)}
+a.tile{text-decoration:none;transition:transform .15s,border-color .15s}a.tile:hover{transform:translateY(-2px);border-color:var(--gold)}
 footer{padding:28px max(5vw,16px);background:#120306;color:var(--dim);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
 
@@ -213,8 +214,8 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-bet
     <h2>Déise Media</h2>
     <div class="tiles">
       <div class="tile open"><b>Déise Picture House</b><span>Films and series, now open</span></div>
-      <div class="tile"><b>Déise Sounds</b><span>Shared music, coming later</span></div>
-      <div class="tile"><b>Déise Games</b><span>Games nights, coming later</span></div>
+      <a class="tile" href="/sounds/"><b>Déise Sounds</b><span>Shared music, opening soon →</span></a>
+      <a class="tile open" href="/games/"><b>Déise Games</b><span>Free games and games nights, open now →</span></a>
       <div class="tile"><b>Déise Kids</b><span>A corner for younger viewers, coming later</span></div>
     </div>
   </div>

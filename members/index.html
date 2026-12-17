@@ -119,6 +119,33 @@ ul.list img{width:36px;height:54px;object-fit:cover;border-radius:4px;flex:none;
 .thumb{flex:none;min-height:44px;min-width:64px;border-radius:10px;border:1px solid var(--gold);background:transparent;color:var(--gold2);cursor:pointer;font-weight:700}
 .thumb.on{background:var(--gold);color:#2a0a0e}
 .x{flex:none;min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--dim);cursor:pointer}
+/* Déise Games */
+.games{background:#240709;border-top:1px solid var(--line)}
+.games .head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 20px;margin-bottom:16px}
+.games .head h2{margin:0}
+.night{padding:12px 0;border-bottom:1px solid #4a141a}
+.night:last-child{border-bottom:0}
+.night .ntop{display:flex;gap:10px;align-items:flex-start}
+.night .ntop .t{flex:1}
+.night .when{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
+.night .when.now{color:#7fe0a0}
+.night b{display:block;font-size:18px}
+.night small{display:block;color:var(--dim);font-size:13px}
+.night .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.night .acts a.b{display:inline-flex;align-items:center;text-decoration:none}
+.night form.row2{margin:10px 0 0}
+ol.board{margin:8px 0 0;padding:0;list-style:none;counter-reset:none}
+ol.board li{display:flex;gap:10px;align-items:center;padding:4px 0;font-size:15px}
+ol.board li .p{flex:none;width:28px;text-align:center;font-weight:800;color:var(--gold)}
+ol.board li .n{flex:1}
+ol.board li.me .n{color:var(--gold2);font-weight:700}
+ol.board li .s{font-variant-numeric:tabular-nums;font-weight:700}
+ol.board li .x{min-width:36px;min-height:36px}
+table.league{width:100%;border-collapse:collapse;font-size:15px}
+table.league th,table.league td{padding:6px 4px;border-bottom:1px solid #4a141a;text-align:left}
+table.league th{color:var(--dim);font-weight:500;font-size:13px}
+table.league td.c,table.league th.c{text-align:right;font-variant-numeric:tabular-nums}
+table.league tr.me td{color:var(--gold2);font-weight:700}
 .admin{border-color:var(--gold)}
 footer{padding:24px max(5vw,16px) calc(24px + env(safe-area-inset-bottom));background:#120306;color:var(--dim);font-size:14px}
 .preview{background:#6a4a10;color:#ffeec4;text-align:center;font-size:14px;padding:6px 12px}
@@ -255,6 +282,40 @@ footer{padding:24px max(5vw,16px) calc(24px + env(safe-area-inset-bottom));backg
     </div>
   </section>
 
+  <section class="band games" id="games" aria-labelledby="gamesh" hidden>
+    <div class="wrap">
+      <div class="head"><h2 id="gamesh">Déise Games</h2><a href="/games/">Free games at TC Arcade · how games night works →</a></div>
+      <div class="grid">
+        <div class="card">
+          <h3>Games nights</h3>
+          <p class="muted">Tap "I'm in" so everyone knows who's playing.</p>
+          <div id="gup"></div>
+          <form id="gnf" hidden>
+            <h3 style="margin-top:14px">Add a games night</h3>
+            <label class="field"><span>Date</span><input id="gnd" type="date" required></label>
+            <label class="field"><span>Start time (optional)</span><input id="gnt" type="time"></label>
+            <label class="field"><span>Game</span><input id="gng" maxlength="80" placeholder="e.g. Turbo Rush 3D" autocomplete="off"></label>
+            <label class="field"><span>Link to the game (optional)</span><input id="gnu" type="url" maxlength="300" placeholder="https://tcarcade.com/…"></label>
+            <label class="field"><span>Note (optional)</span><input id="gnn" maxlength="300" autocomplete="off"></label>
+            <button class="b" type="submit">Add games night</button>
+            <p class="msg" id="gnm" role="status"></p>
+          </form>
+        </div>
+        <div class="card">
+          <h3>Scoreboard</h3>
+          <p class="muted">Play the night's game at TC Arcade, then enter your best score here. Scores stay open for two days after the night.</p>
+          <div id="gsc"></div>
+          <p class="msg" id="gsm" role="status"></p>
+        </div>
+        <div class="card">
+          <h3>League table</h3>
+          <p class="muted">A win is the top score on a night.</p>
+          <div id="glg"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <footer>© Déise Media · Private, invite-only</footer>
 </div>
 
@@ -316,7 +377,7 @@ async function load() {
   server = data.server;
   $("who").textContent = data.name;
   $("watch").href = `${server}/web/`;
-  drawFeatured(); drawRecent(); drawNotices(); drawRequests(); drawPicks(); drawAdmin();
+  drawFeatured(); drawRecent(); drawNotices(); drawRequests(); drawPicks(); drawGames(); drawAdmin();
   $("app").hidden = false;
   setTimeout(() => $("load").classList.add("gone"), 400);
 }
@@ -447,6 +508,68 @@ $("invf").addEventListener("submit", async e => {
   e.preventDefault();
   try { await call("invite", { friend_name: $("invn").value, note: $("invt").value }); $("invn").value = ""; $("invt").value = ""; say($("invm"), "Sent. The projectionist will be in touch."); }
   catch (err) { say($("invm"), err.message, true); }
+});
+
+// ─ Déise Games: games nights, I'm in, scores, league
+const nightWhen = n => {
+  const d = new Date(`${n.date}T12:00:00`);
+  const day = n.today ? "Tonight" : d.toLocaleDateString("en-IE", { weekday: "short", day: "numeric", month: "short" });
+  return `${day}${n.time ? ` · ${esc(n.time)}` : ""}`;
+};
+const gameLink = n => n.url ? `<a class="b alt" href="${esc(n.url)}" target="_blank" rel="noopener">Play</a>` : `<a class="b alt" href="https://tcarcade.com/" target="_blank" rel="noopener">TC Arcade</a>`;
+const boardHtml = n => n.board.length ? `<ol class="board">${n.board.map(s => `<li class="${s.mine ? "me" : ""}"><span class="p">${s.place}</span><span class="n">${esc(s.name)}</span><span class="s">${Number(s.score).toLocaleString("en-IE")}</span>
+  ${data.admin && s.uid ? `<button class="x" type="button" data-unscore="${n.id}" data-uid="${esc(s.uid)}" aria-label="Take ${esc(s.name)}'s score off">✕</button>` : ""}</li>`).join("")}</ol>` : `<p class="muted">No scores yet.</p>`;
+function drawGames() {
+  const g = data.games;
+  $("games").hidden = !g;
+  if (!g) return;
+  $("gnf").hidden = !data.admin;
+  if (data.admin && !$("gnd").value) $("gnd").min = g.today;
+  $("gup").innerHTML = g.upcoming.length ? g.upcoming.map(n => `<div class="night"><div class="ntop"><div class="t">
+      <span class="when${n.today ? " now" : ""}">${nightWhen(n)}</span><b>${esc(n.game)}</b>
+      ${n.note ? `<small>${esc(n.note)}</small>` : ""}
+      <small>${n.going.length ? `In: ${n.going.map(esc).join(", ")}` : "Nobody's in yet."}</small></div>
+      ${data.admin ? `<button class="x" type="button" data-unnight="${n.id}" aria-label="Remove this games night">✕</button>` : ""}</div>
+      <div class="acts"><button class="thumb${n.imIn ? " on" : ""}" type="button" data-going="${n.id}" aria-pressed="${n.imIn}">${n.imIn ? "✓ I'm in" : "I'm in"}</button>${gameLink(n)}</div></div>`).join("")
+    : `<p class="muted">No games night planned yet. Watch the noticeboard.</p>`;
+  const open = [...g.upcoming, ...g.recent].filter(n => n.scoring);
+  const done = g.recent.filter(n => !n.scoring).slice(0, 2);
+  $("gsc").innerHTML = [...open, ...done].length ? [...open, ...done].map(n => `<div class="night">
+      <span class="when${n.today ? " now" : ""}">${n.over && !n.scoring ? "Final · " : ""}${nightWhen(n)}</span><b>${esc(n.game)}</b>
+      ${boardHtml(n)}
+      ${n.scoring ? `<form class="row2" data-score="${n.id}"><label hidden for="gs${n.id}">Your score</label>
+        <input id="gs${n.id}" inputmode="numeric" maxlength="13" placeholder="${n.myScore != null ? `Your best: ${n.myScore}` : "Your score"}" autocomplete="off">
+        <button class="b" type="submit">Enter score</button></form>` : ""}</div>`).join("")
+    : `<p class="muted">Scores open on the night of a games night.</p>`;
+  $("glg").innerHTML = g.league.length ? `<table class="league"><thead><tr><th>Player</th><th class="c">Wins</th><th class="c">Nights</th></tr></thead><tbody>
+      ${g.league.map(r => `<tr class="${r.mine ? "me" : ""}"><td>${esc(r.name)}</td><td class="c">${r.wins}</td><td class="c">${r.played}</td></tr>`).join("")}</tbody></table>`
+    : `<p class="muted">The table fills up after the first games night.</p>`;
+}
+async function gamesCall(action, extra, msgEl) {
+  try { const out = await call(action, extra); data.games = out.games; drawGames(); return out; }
+  catch (err) { if (msgEl) say(msgEl, err.message, true); else alert(err.message); }
+}
+$("gup").addEventListener("click", async e => {
+  const go = e.target.closest("[data-going]"), rm = e.target.closest("[data-unnight]");
+  if (go) { go.disabled = true; await gamesCall("game-going", { night_id: +go.dataset.going }); }
+  if (rm && confirm("Remove this games night, with its scores?")) await gamesCall("game-night", { remove: +rm.dataset.unnight });
+});
+$("gsc").addEventListener("click", async e => {
+  const b = e.target.closest("[data-unscore]"); if (!b) return;
+  if (confirm("Take this score off the board?")) await gamesCall("game-score", { night_id: +b.dataset.unscore, remove_user: b.dataset.uid });
+});
+$("gsc").addEventListener("submit", async e => {
+  const f = e.target.closest("[data-score]"); if (!f) return;
+  e.preventDefault();
+  const v = f.querySelector("input").value.trim().replace(/[ ,.]/g, "");
+  if (!/^\d+$/.test(v)) return say($("gsm"), "Enter your score as a whole number.", true);
+  const out = await gamesCall("game-score", { night_id: +f.dataset.score, score: +v }, $("gsm"));
+  if (out) say($("gsm"), out.kept != null ? `Kept your better score of ${Number(out.kept).toLocaleString("en-IE")}.` : "Score in. Good luck!");
+});
+$("gnf").addEventListener("submit", async e => {
+  e.preventDefault();
+  const out = await gamesCall("game-night", { date: $("gnd").value, time: $("gnt").value, game: $("gng").value, url: $("gnu").value.trim(), note: $("gnn").value }, $("gnm"));
+  if (out) { for (const id of ["gnd","gnt","gng","gnu","gnn"]) $(id).value = ""; say($("gnm"), "Added. Post it on the noticeboard too if you like."); }
 });
 
 // ─ admin: link the jellyfish TMDb list
