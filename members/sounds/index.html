@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<title>Sounds · Déise Media</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="/members/members.css">
+<style>
+.lounge{background:radial-gradient(ellipse at 35% 30%,#4a1420,#1c0609 70%)}
+.deck{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(18px,3vw,40px);align-items:center}
+@media(max-width:820px){.deck{grid-template-columns:1fr}}
+/* turntable */
+.plinth{position:relative;display:block;width:100%;aspect-ratio:4/3;border-radius:14px;background:linear-gradient(145deg,#5a2a14,#2b120a);border:3px solid var(--gold);box-shadow:0 0 60px #f0d48a26,0 24px 50px #000a;cursor:pointer;padding:0;color:inherit;font:inherit;text-align:left}
+.plinth::before{content:"";position:absolute;inset:10px;border-radius:9px;border:1px solid #f0d48a33;pointer-events:none}
+.platter{position:absolute;left:6%;top:8%;width:62%;aspect-ratio:1;border-radius:50%;background:#0a0a0a;box-shadow:0 6px 18px #000}
+.vinyl{position:absolute;inset:3%;border-radius:50%;background:repeating-radial-gradient(circle,#111 0 2px,#1d1d1d 2px 3px);animation:spin 3.4s linear infinite}
+.vinyl::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 30deg,transparent 0 20%,#ffffff16 25%,transparent 30% 70%,#ffffff12 75%,transparent 80%)}
+.label{position:absolute;inset:32%;border-radius:50%;overflow:hidden;background:radial-gradient(circle,#f0d48a,#d6aa52 60%,#8e1621 61%);display:grid;place-items:center}
+.label img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.label b{font-size:clamp(18px,4vw,34px);color:#8e1621;font-weight:800}
+.label::after{content:"";position:absolute;left:50%;top:50%;width:9%;aspect-ratio:1;border-radius:50%;background:#0a0a0a;transform:translate(-50%,-50%);z-index:1}
+.label img~b{display:none}
+.label:not(:has(img))::after{display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.plinth.stopped .vinyl{animation-play-state:paused}
+.pivot{position:absolute;right:10%;top:6%;width:13%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#ddd 0 30%,#777 32% 60%,#333 62%)}
+.arm{position:absolute;right:13.5%;top:11%;width:5%;height:62%;transform-origin:50% 4%;transform:rotate(24deg);transition:transform .8s ease}
+.plinth.stopped .arm{transform:rotate(4deg)}
+.arm::before{content:"";position:absolute;left:50%;top:0;width:28%;height:100%;background:linear-gradient(90deg,#d9d9d9,#8a8a8a);border-radius:4px;transform:translateX(-50%)}
+.arm::after{content:"";position:absolute;left:5%;bottom:-6%;width:130%;height:13%;background:var(--gold);border-radius:3px}
+.knobs{position:absolute;right:7%;bottom:9%;display:flex;gap:10px}
+.knobs i{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#f0d48a,#8a6a2a)}
+.lamp{position:absolute;right:7%;bottom:calc(9% + 32px);width:10px;height:10px;border-radius:50%;background:#4cd07a;box-shadow:0 0 10px #4cd07a}
+.plinth.stopped .lamp{background:#5a3a2a;box-shadow:none}
+.nowtxt{position:absolute;left:6%;right:30%;bottom:5%;font-size:clamp(12px,1.6vw,14px);color:#f3e6c9;text-shadow:0 2px 8px #000}
+.nowtxt b{display:block;font-size:clamp(16px,2.4vw,24px);color:#fff;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* sleeve (the Sounds version of the cinema ticket) */
+.why{display:inline-block;font-size:13px;padding:2px 10px;border-radius:999px;background:#4a141a;color:var(--gold2);margin-bottom:10px}
+.sleeve{display:flex;width:100%;border-radius:12px;overflow:hidden;background:linear-gradient(#f6e2a8,#d6aa52);color:#2a0a0e;text-decoration:none;box-shadow:0 10px 24px #0008}
+.sleeve .art{width:96px;flex:none;position:relative;background:radial-gradient(circle at 50% 50%,#8e1621 0 30%,#2a0a0e 31%)}
+.sleeve .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sleeve span.t{padding:14px 16px;display:block}
+.sleeve small{display:block;font-size:13px;font-weight:600;color:#6a0d16}
+.sleeve b{display:block;font-size:20px;line-height:1.15;margin:3px 0}
+.shelf{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x mandatory}
+.album{flex:none;width:130px;scroll-snap-align:start;text-decoration:none;color:var(--ink)}
+.album .cover{display:block;aspect-ratio:1;border-radius:6px;overflow:hidden;position:relative;background:linear-gradient(135deg,#5a121b,#1c0609);border:1px solid var(--line)}
+.album img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.album b{display:block;font-size:14px;line-height:1.2;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.album small{display:block;font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card ol{margin:0;padding-left:1.2em}.card li{margin-bottom:6px}
+ul.list img.sq{width:48px;height:48px}
+</style>
+</head>
+<body>
+
+<div id="app" hidden>
+  <section class="band lounge">
+    <div class="wrap">
+      <h1>Déise Sounds</h1>
+      <div class="deck">
+        <button class="plinth" id="deck" type="button" aria-describedby="nowtxt">
+          <span class="platter" aria-hidden="true"><span class="vinyl"><span class="label" id="label"><b>D</b></span></span></span>
+          <span class="pivot" aria-hidden="true"></span><span class="arm" aria-hidden="true"></span>
+          <span class="lamp" aria-hidden="true"></span><span class="knobs" aria-hidden="true"><i></i><i></i></span>
+          <span class="nowtxt" id="nowtxt"><b id="rtitle">The shared music library</b><span id="rmeta">Tap to drop the needle</span></span>
+        </button>
+        <div>
+          <span class="why" id="rwhy">Now open</span>
+          <a class="sleeve" id="sleeve" href="#">
+            <span class="art" id="sart"></span>
+            <span class="t"><small id="skick">Déise Sounds</small><b id="sname">Open the Music library</b><small id="ssub">Albums, artists and playlists</small></span>
+          </a>
+          <p class="muted" style="margin-top:12px" id="deckhelp">Tap the record or the sleeve to start listening in the Picture House player. On a phone, the free Finamp app is nicer: it can keep songs for offline.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="shelfband" hidden>
+    <div class="wrap">
+      <h2>New on the shelves</h2>
+      <div class="shelf" id="shelf"></div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap grid">
+      <div class="card" id="askc">
+        <h2>Add music</h2>
+        <div id="askoff">
+          <p>Soon you'll be able to search for an artist here and ask for them. Once approved, their studio albums arrive on the shelves, and their new albums follow on their own.</p>
+          <p class="muted">Until then, email <a href="mailto:hello@deisemedia.com">hello@deisemedia.com</a> (hello@deisemedia.com) with what you'd like.</p>
+        </div>
+        <div id="askon" hidden>
+          <p class="muted">Search for an artist you'd like on the shelves. Once approved, their studio albums arrive here, and new albums follow on their own.</p>
+          <form class="row2" id="mreqf" role="search">
+            <label for="mreqi" hidden>Artist</label>
+            <input id="mreqi" placeholder="Artist or band" autocomplete="off" maxlength="80">
+            <button class="b" type="submit">Search</button>
+          </form>
+          <ul class="list" id="mresults"></ul>
+          <p class="msg" id="mreqm" role="status"></p>
+          <h3 style="margin-top:12px">On the board</h3>
+          <ul class="list" id="mreql"></ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>How to listen</h2>
+        <ol>
+          <li><b>In the browser:</b> tap the record above, or <b>Watch</b> at the top and open <b>Music</b>.</li>
+          <li><b>On your phone:</b> install <b>Finamp</b> (free, App Store or Google Play), add the server address from your welcome email and sign in with your Picture House login.</li>
+          <li><b>In the car:</b> play from your phone over Bluetooth or a cable. Download a playlist first so it doesn't eat your data.</li>
+        </ol>
+        <p class="muted" style="margin-top:12px"><a href="/sounds/">More about Déise Sounds →</a></p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script type="module">
+import { startRoom, state, $, esc, say, call, reload, img, watchUrl, fmtDate } from "/members/members.js";
+
+// The Jellyfin "Music" library (used until the function sends its own id)
+const MUSIC_LIBRARY = "7e64e319657a9516ec78490da03edccb";
+let data = null;
+const libraryUrl = () => `${state.server}/web/#/music?topParentId=${encodeURIComponent(data.music?.library || MUSIC_LIBRARY)}&collectionType=music`;
+const cover = (id, size = 400) => img(id, "Primary", `fillWidth=${size}&fillHeight=${size}`);
+const addImg = (el, src) => { el.querySelector("img")?.remove(); const i = new Image(); i.alt = ""; i.onerror = () => i.remove(); i.src = src; el.prepend(i); };
+
+// ─ the turntable: record of the week when the function sends one, otherwise the library itself
+function drawDeck() {
+  const r = data.music?.record;
+  const go = r ? watchUrl(r.id) : libraryUrl();
+  $("sleeve").href = go;
+  if (r) {
+    addImg($("label"), cover(r.id, 300));
+    addImg($("sart"), cover(r.id, 200));
+    $("rtitle").textContent = r.name;
+    $("rmeta").textContent = [r.artist, r.year].filter(Boolean).join(" · ");
+    $("rwhy").textContent = r.why || "Record of the week";
+    $("skick").textContent = "Now spinning";
+    $("sname").textContent = r.name;
+    $("ssub").textContent = [r.artist, r.tracks ? `${r.tracks} tracks` : "", r.minutes ? `${r.minutes} min` : ""].filter(Boolean).join(" · ");
+  }
+}
+$("deck").addEventListener("click", () => {
+  const d = $("deck");
+  if (!data) return;
+  d.classList.add("stopped");
+  setTimeout(() => {
+    d.classList.remove("stopped");
+    location.href = $("sleeve").href;
+  }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 700);
+});
+
+// ─ newest albums (Music is kept off Jellyfin's own "Recently added", so they show here)
+function drawShelf() {
+  const items = data.music?.recent ?? [];
+  $("shelfband").hidden = !items.length;
+  $("shelf").innerHTML = items.map(a => `<a class="album" href="${watchUrl(a.id)}"><span class="cover"><img src="${cover(a.id, 260)}" alt="" loading="lazy" onerror="this.remove()"></span>
+    <b>${esc(a.name)}</b><small>${esc([a.artist, a.year].filter(Boolean).join(" · "))}</small></a>`).join("");
+}
+
+// ─ add music: artist requests, approved into Lidarr (shown once the function offers it)
+const STATUS = { asked: "Asked", approved: "On its way", declined: "Not this time", ready: "On the shelves" };
+let found = [];
+function drawAsk() {
+  const on = !!data.music?.requestsOpen;
+  $("askon").hidden = !on; $("askoff").hidden = on;
+  if (!on) return;
+  const reqs = data.music.requests ?? [];
+  $("mreql").innerHTML = reqs.length ? reqs.map(r => `<li><span class="t">${esc(r.title)}<small>${esc(r.by)} · ${fmtDate(r.date)}</small></span>
+    <span class="tag ${esc(r.status)}">${STATUS[r.status] ?? esc(r.status)}</span></li>`).join("") : `<li class="muted">No requests yet.</li>`;
+}
+$("mreqf").addEventListener("submit", async e => {
+  e.preventDefault();
+  const q = $("mreqi").value.trim();
+  if (q.length < 2) return;
+  say($("mreqm"), "Searching…");
+  try {
+    found = (await call("music-search", { q })).results;
+    say($("mreqm"), found.length ? "" : "Nothing found. Try another spelling.");
+    $("mresults").innerHTML = found.map((r, i) => `<li><span class="t">${esc(r.name)}<small>${esc([r.disambiguation, r.country, r.type].filter(Boolean).join(" · "))}</small></span>
+      ${r.have ? `<span class="tag have">On the shelves</span>` : r.asked ? `<span class="tag">Already asked</span>` : `<button class="b alt" type="button" data-ask="${i}">Ask for them</button>`}</li>`).join("");
+  } catch (err) { say($("mreqm"), err.message, true); }
+});
+$("mresults").addEventListener("click", async e => {
+  const b = e.target.closest("[data-ask]"); if (!b) return;
+  const r = found[+b.dataset.ask];
+  b.disabled = true;
+  try {
+    await call("request", { media_type: "artist", mbid: r.mbid });
+    $("mresults").innerHTML = ""; $("mreqi").value = "";
+    say($("mreqm"), `Asked for ${r.name}. You'll see it change here when it's approved.`);
+    await reload();
+  } catch (err) { say($("mreqm"), err.message, true); b.disabled = false; }
+});
+
+startRoom({
+  room: "sounds",
+  loading: "Warming up the valves…",
+  draw(d) { data = d; drawDeck(); drawShelf(); drawAsk(); },
+});
+</script>
+</body>
+</html>
