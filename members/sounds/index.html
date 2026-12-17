@@ -24,8 +24,13 @@
 @keyframes huey{to{filter:hue-rotate(360deg) saturate(1.1) brightness(1.1) drop-shadow(0 0 8px #ffd25e)}}
 .jb-window{position:relative;aspect-ratio:1/0.82;border-radius:160px 160px 6px 6px;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#3a1018,#0b0204 75%);box-shadow:inset 0 0 40px #000}
 .jb-window::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,#ffffff14 0 18%,transparent 30%);pointer-events:none}
-.stack{position:absolute;left:8%;right:8%;bottom:6%;height:10%;display:flex;flex-direction:column;gap:3px;justify-content:flex-end;opacity:.8}
-.stack i{display:block;height:4px;border-radius:2px;background:#111;box-shadow:0 1px 0 #333}
+.stack{position:absolute;left:12%;right:12%;bottom:4%;height:12%;display:flex;gap:3%;align-items:flex-end;justify-content:center}
+.stack i{flex:1;max-width:9px;height:100%;border-radius:3px;background:linear-gradient(90deg,#050505,#262626 50%,#050505);box-shadow:0 0 0 1px #000;transform-origin:50% 100%;position:relative}
+.stack i::after{content:"";position:absolute;left:20%;right:20%;top:32%;height:34%;border-radius:1px;background:var(--gold);opacity:.75}
+.stack.flip i{animation:flip .42s ease-in-out both;animation-delay:calc(var(--i) * 40ms)}
+@keyframes flip{40%{transform:rotate(-40deg) translateY(-6%)}100%{transform:none}}
+.sel{position:absolute;bottom:2.5%;left:12%;width:5%;height:3px;border-radius:2px;background:var(--gold2);box-shadow:0 0 8px var(--gold2);opacity:.5;transition:left .9s cubic-bezier(.5,0,.3,1),opacity .3s}
+.stack.flip~.sel{opacity:1}
 .deck{position:absolute;left:50%;top:12%;width:60%;aspect-ratio:1;transform:translateX(-50%)}
 .disc{position:absolute;inset:0;border-radius:50%;background:repeating-radial-gradient(circle,#0e0e0e 0 2px,#1c1c1c 2px 3px);box-shadow:0 8px 18px #000;transition:transform .45s cubic-bezier(.5,0,.6,1),opacity .45s}
 .disc::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 30deg,transparent 0 20%,#ffffff18 25%,transparent 30% 70%,#ffffff12 75%,transparent 80%)}
@@ -39,8 +44,11 @@
 .lbl:has(img)::after{content:"";position:absolute;left:50%;top:50%;width:9%;aspect-ratio:1;border-radius:50%;background:#0a0a0a;transform:translate(-50%,-50%);z-index:1}
 .disc.out{transform:translate(-130%,-30%) rotate(-40deg);opacity:0}
 .disc.in{transform:translate(130%,-30%) rotate(40deg);opacity:0;transition:none}
-.arm{position:absolute;right:9%;top:10%;width:4%;height:52%;transform-origin:50% 4%;transform:rotate(30deg);transition:transform .5s ease}
-.jb.playing .arm{transform:rotate(17deg)}
+.disc.rise{transform:translateY(62%) scale(.22);opacity:0;transition:none}
+.disc.lifting{transition:transform .7s cubic-bezier(.2,.7,.3,1),opacity .4s}
+.arm{position:absolute;right:9%;top:10%;width:4%;height:52%;transform-origin:50% 4%;transform:rotate(var(--rest,3deg));transition:transform .55s cubic-bezier(.4,0,.3,1),scale .25s ease,filter .25s ease}
+.arm.on{transform:rotate(calc(var(--play,21deg) + var(--prog,0) * var(--drift,11deg)))}
+.arm.lift{scale:1.06;filter:drop-shadow(5px 12px 5px #000b)}
 .arm::before{content:"";position:absolute;left:50%;top:0;width:30%;height:100%;background:linear-gradient(90deg,#e6e6e6,#8a8a8a);border-radius:4px;transform:translateX(-50%)}
 .arm::after{content:"";position:absolute;left:0;bottom:-5%;width:140%;height:12%;background:var(--gold);border-radius:3px}
 .arm-base{position:absolute;right:6.5%;top:7%;width:10%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#ddd 0 30%,#777 32% 60%,#333 62%)}
@@ -54,7 +62,17 @@
 .key:active{transform:translateY(3px);box-shadow:0 1px 0 #8a6a2a}
 .key.wide{padding:0 14px;font-size:14px}
 .key.red{background:linear-gradient(#ff7a7a,#c9303f);color:#fff;box-shadow:0 4px 0 #6a0d16}
-.grille{height:56px;margin-top:16px;border-radius:8px;background:repeating-linear-gradient(90deg,#2a0a0e 0 6px,#5a2a14 6px 9px);box-shadow:inset 0 0 12px #000}
+.grille{position:relative;overflow:hidden;height:56px;margin-top:16px;border-radius:8px;background:#1a0508;box-shadow:inset 0 0 12px #000}
+.grille::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 4px,#4a2210 4px 6px),repeating-linear-gradient(90deg,transparent 0 calc(100% / 16 - 3px),#4a2210 0 calc(100% / 16));box-shadow:inset 0 0 12px #000}
+.meters{position:absolute;inset:4px 0;display:flex;align-items:flex-end}
+.meters i{flex:1;height:100%;margin:0 2px;background:linear-gradient(to top,#7fe0a0,#ffd25e 55%,#ff5a5a);transform-origin:50% 100%;transform:scaleY(.04);opacity:.9;filter:drop-shadow(0 0 5px #ffd25e88)}
+/* warm-up on arrival, then the lights breathe while paused */
+.jb.warm .jb-arch::before{animation:flicker 1.7s linear both}
+.jb.warm .strip{animation:flicker 1.5s .35s linear both}
+.jb.warm .tube{animation:flicker 1.4s .6s linear both}
+@keyframes flicker{0%{opacity:.05}7%{opacity:.9}11%{opacity:.1}20%{opacity:.75}24%{opacity:.15}38%{opacity:1}44%{opacity:.45}56%,100%{opacity:1}}
+.jb:not(.playing):not(.warm) .jb-arch::before{animation:breathe 4.5s ease-in-out infinite}
+@keyframes breathe{50%{filter:saturate(1) brightness(1.08) drop-shadow(0 0 7px #ffd25e99)}}
 .tube{position:absolute;top:30%;bottom:4%;width:24px;border-radius:12px;background:linear-gradient(90deg,#ffffff30,#ff5a5a66 40%,#ffd25e55 70%,#ffffff22);border:2px solid #f0d48a;overflow:hidden}
 .tube.l{left:0}.tube.r{right:0}
 .tube i{position:absolute;left:50%;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#fff9;bottom:-10px}
@@ -132,9 +150,9 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
         <div class="jb-body">
           <div class="jb-arch">
             <div class="jb-window" aria-hidden="true">
-              <div class="stack"><i></i><i></i><i></i><i></i></div>
+              <div class="stack" id="stack"></div><span class="sel" id="sel"></span>
               <div class="deck"><div class="disc" id="disc"><div class="spin"><span class="lbl" id="lbl"><b>D</b></span></div></div></div>
-              <span class="arm-base"></span><span class="arm"></span>
+              <span class="arm-base"></span><span class="arm" id="arm"></span>
             </div>
           </div>
           <div class="strips" aria-live="polite">
@@ -147,7 +165,7 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
             <button class="key" type="button" id="knext" aria-label="Next track">⏭</button>
             <button class="key wide" type="button" id="kshuf">Pick for me</button>
           </div>
-          <div class="grille" aria-hidden="true"></div>
+          <div class="grille" aria-hidden="true"><div class="meters" id="meters"></div></div>
         </div>
       </div>
       <div class="side">
@@ -391,7 +409,9 @@ function goTo(i) {
   at = i;
   const t = now();
   swapRecord(t, !before || before.albumId !== t.albumId);
+  if (realMeters) audio.crossOrigin = "anonymous"; else audio.removeAttribute("crossorigin");
   audio.src = streamUrl(t);
+  if (actx?.state === "suspended") actx.resume().catch(() => {});
   audio.play().catch(() => {});
   reported = t.id;
   drawStrips(); drawBar(); drawQueue(); markNow();
@@ -400,19 +420,100 @@ function goTo(i) {
       artwork: t.albumId ? [{ src: cover(t.albumId, 512), sizes: "512x512", type: "image/jpeg" }] : [] });
   }
 }
-// The record swings out and the next one drops onto the platter: a slower swap for a new album
+// The record swings out and the next one drops onto the platter. A new album: the changer
+// flips through the stack in the window and lifts the record up from it.
+const STACK = 14;
+$("stack").innerHTML = Array.from({ length: STACK }, (_, i) => `<i style="--i:${i}"></i>`).join("");
+let swapping = false, swapGen = 0;
 function swapRecord(t, newAlbum) {
-  const disc = $("disc");
+  const disc = $("disc"), gen = ++swapGen;
   const setLabel = () => { $("lbl").innerHTML = (t.albumId ? coverImg(t.albumId, 300) : "") + "<b>D</b>"; };
   if (calm) return setLabel();
+  swapping = true; armUpdate();
+  disc.classList.remove("in", "rise", "lifting");
   disc.classList.add("out");
+  const done = () => { if (gen !== swapGen) return; swapping = false; armUpdate(); };
+  if (!newAlbum) {
+    setTimeout(() => {
+      if (gen !== swapGen) return;
+      setLabel();
+      disc.classList.remove("out"); disc.classList.add("in");
+      void disc.offsetWidth;
+      disc.classList.remove("in");
+      setTimeout(done, 450);
+    }, 300);
+    return;
+  }
+  const stack = $("stack"), pick = Math.floor(Math.random() * STACK);
   setTimeout(() => {
+    if (gen !== swapGen) return;
+    stack.classList.remove("flip"); void stack.offsetWidth; stack.classList.add("flip");
+    const r = stack.children[pick].getBoundingClientRect(), w = stack.parentElement.getBoundingClientRect();
+    $("sel").style.left = `${((r.left + r.width / 2 - w.left) / w.width * 100 - 2.5).toFixed(1)}%`;
+  }, 350);
+  setTimeout(() => {
+    if (gen !== swapGen) return;
     setLabel();
-    disc.classList.remove("out"); disc.classList.add("in");
+    disc.classList.remove("out"); disc.classList.add("rise");
     void disc.offsetWidth;
-    disc.classList.remove("in");
-  }, newAlbum ? 450 : 300);
+    disc.classList.add("lifting"); disc.classList.remove("rise");
+    setTimeout(() => { stack.classList.remove("flip"); $("sel").style.left = ""; disc.classList.remove("lifting"); done(); }, 750);
+  }, 350 + STACK * 40 + 420);
 }
+
+// The tonearm lifts, swings over and sets down when a song plays; it lifts off and goes home on pause.
+let armOn = false, armGen = 0;
+function armUpdate() {
+  const arm = $("arm"), want = !audio.paused && !!now() && !swapping;
+  if (want === armOn) return;
+  armOn = want;
+  const gen = ++armGen;
+  if (calm) { arm.classList.toggle("on", want); return; }
+  arm.classList.add("lift");
+  setTimeout(() => { if (gen === armGen) arm.classList.toggle("on", want); }, 220);
+  setTimeout(() => { if (gen === armGen) arm.classList.remove("lift"); }, 800);
+}
+
+// Level meters behind the grille. On a computer they follow the real music (Web Audio);
+// on phones and tablets they dance on their own, so music keeps playing with the screen locked.
+const BARS = 16;
+$("meters").innerHTML = "<i></i>".repeat(BARS);
+const bars = [...$("meters").children], lvl = new Array(BARS).fill(0.04);
+const touchy = /iPad|iPhone|iPod|Android/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let realMeters = !touchy && matchMedia("(pointer: fine)").matches && "AudioContext" in window;
+let actx = null, analyser = null, freq = null, raf = 0;
+function hookAnalyser() {
+  if (!realMeters || actx || !audio.crossOrigin) return;
+  try {
+    actx = new AudioContext();
+    const src = actx.createMediaElementSource(audio);
+    analyser = actx.createAnalyser(); analyser.fftSize = 128; analyser.smoothingTimeConstant = 0.72;
+    src.connect(analyser); analyser.connect(actx.destination);
+    freq = new Uint8Array(analyser.frequencyBinCount);
+  } catch { realMeters = false; analyser = null; }
+}
+function meterFrame(ts) {
+  const on = $("jb").classList.contains("playing") && !document.hidden;
+  if (analyser) analyser.getByteFrequencyData(freq);
+  let moving = false;
+  for (let i = 0; i < BARS; i++) {
+    let v = 0.04;
+    if (on && analyser) {
+      const k = Math.floor(Math.pow(i / BARS, 1.6) * (freq.length * 0.7)) + 1;
+      v = Math.max(0.04, (freq[k] / 255) ** 1.4);
+    } else if (on) {
+      const beat = 0.55 + 0.45 * Math.abs(Math.sin(ts / 260));
+      v = 0.12 + 0.6 * beat * Math.abs(Math.sin(ts / (210 + i * 37) + i * 1.7)) * (1 - i / (BARS * 1.6)) + Math.random() * 0.08;
+    }
+    lvl[i] += (v - lvl[i]) * (v > lvl[i] ? 0.6 : 0.18);
+    if (lvl[i] > 0.05) moving = true;
+    bars[i].style.transform = `scaleY(${lvl[i].toFixed(3)})`;
+  }
+  raf = on || moving ? requestAnimationFrame(meterFrame) : 0;
+}
+function metersGo() { if (!calm && !raf) raf = requestAnimationFrame(meterFrame); }
+document.addEventListener("visibilitychange", metersGo);
+
 function drawStrips() {
   const t = now(), n = queue[at + 1];
   $("sNow").textContent = t ? t.name : "Press play";
@@ -438,6 +539,7 @@ function markNow() {
 function playingUi() {
   const on = !audio.paused && !!now();
   $("jb").classList.toggle("playing", on);
+  armUpdate(); if (on) metersGo();
   for (const b of [$("kplay"), $("bplay")]) { b.textContent = on ? "⏸" : "▶"; b.setAttribute("aria-label", on ? "Pause" : "Play"); }
   if ("mediaSession" in navigator) navigator.mediaSession.playbackState = on ? "playing" : "paused";
 }
@@ -445,14 +547,17 @@ audio.addEventListener("playing", () => { playingUi(); report("start"); });
 audio.addEventListener("pause", playingUi);
 audio.addEventListener("ended", () => { if (at + 1 < queue.length) goTo(at + 1); else { report("stop"); reported = null; playingUi(); } });
 let fails = 0;
-audio.addEventListener("playing", () => { fails = 0; });
+audio.addEventListener("playing", () => { fails = 0; hookAnalyser(); if (actx?.state === "suspended") actx.resume().catch(() => {}); });
 audio.addEventListener("error", () => {
   if (!now()) return;
+  // The server wouldn't let the page read the sound: play it plainly, with the meters on their own
+  if (audio.crossOrigin && !actx) { realMeters = false; audio.removeAttribute("crossorigin"); audio.src = streamUrl(now()); audio.play().catch(() => {}); return; }
   if (++fails < 3 && at + 1 < queue.length) return setTimeout(() => goTo(at + 1), 800);
   fails = 0; $("sNow").textContent = "Couldn't play that"; $("sNowA").textContent = "Try again, or reconnect the player";
 });
 let seeking = false;
 audio.addEventListener("timeupdate", () => {
+  if (audio.duration) $("arm").style.setProperty("--prog", Math.min(1, audio.currentTime / audio.duration).toFixed(3));
   if (seeking) return;
   const d = audio.duration || now()?.secs || 0;
   $("bcur").textContent = mins(audio.currentTime);
@@ -566,6 +671,7 @@ startRoom({
   draw(d) {
     data = d;
     drawConnect(); drawRecord(); drawAsk(); drawAdmin();
+    if (first && !calm) { $("jb").classList.add("warm"); setTimeout(() => $("jb").classList.remove("warm"), 2200); }
     if (first && jf.ok) showTab("new");
     first = false;
   },
