@@ -111,6 +111,15 @@ ul.list img.sq{width:48px;height:48px}
         </div>
       </div>
 
+      <div class="card admin" id="lidc" hidden>
+        <h2>Projectionist: Lidarr list</h2>
+        <p class="muted">Only admins see this.</p>
+        <p>Approved artists are listed at this address. In Lidarr, add it once under Settings → Import Lists → Custom List, with Monitor "Entire artist", new albums monitored, search on add, and the studio-albums-only metadata profile.</p>
+        <form class="row2" id="lidf"><label for="lidu" hidden>Lidarr list address</label><input id="lidu" readonly><button class="b alt" type="submit">Copy</button></form>
+        <p class="msg" id="lidm" role="status"></p>
+        <p class="muted">Record of the week: add an album to a collection called "Record of the week" in the Picture House to choose it yourself. Otherwise one album from the shelves is picked each week.</p>
+      </div>
+
       <div class="card">
         <h2>How to listen</h2>
         <ol>
@@ -203,10 +212,22 @@ $("mresults").addEventListener("click", async e => {
   } catch (err) { say($("mreqm"), err.message, true); b.disabled = false; }
 });
 
+// ─ admins: the Lidarr list address
+function drawAdmin() {
+  const url = data.admin ? data.music?.lidarrList : null;
+  $("lidc").hidden = !url;
+  if (url) $("lidu").value = url;
+}
+$("lidf").addEventListener("submit", async e => {
+  e.preventDefault();
+  try { await navigator.clipboard.writeText($("lidu").value); say($("lidm"), "Copied. Paste it into Lidarr's Custom List."); }
+  catch { $("lidu").select(); say($("lidm"), "Select the address and copy it."); }
+});
+
 startRoom({
   room: "sounds",
   loading: "Warming up the valves…",
-  draw(d) { data = d; drawDeck(); drawShelf(); drawAsk(); },
+  draw(d) { data = d; drawDeck(); drawShelf(); drawAsk(); drawAdmin(); },
 });
 </script>
 </body>
