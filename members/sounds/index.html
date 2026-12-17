@@ -367,7 +367,7 @@ const now = () => queue[at];
 const streamUrl = t => `${jf.session.server}/Audio/${encodeURIComponent(t.id)}/universal?${q({
   UserId: uid(), DeviceId: jf.deviceId(), MaxStreamingBitrate: "320000",
   Container: "opus,webm|opus,mp3,aac,m4a|aac,m4b|aac,flac,webma,webm|webma,wav,ogg",
-  TranscodingContainer: "mp3", TranscodingProtocol: "http", AudioCodec: "mp3", api_key: jf.session.token })}`;
+  TranscodingContainer: "mp3", TranscodingProtocol: "http", AudioCodec: "mp3", ApiKey: jf.session.token })}`;
 
 function playList(list, i) {
   if (!list.length) return;
@@ -444,7 +444,13 @@ function playingUi() {
 audio.addEventListener("playing", () => { playingUi(); report("start"); });
 audio.addEventListener("pause", playingUi);
 audio.addEventListener("ended", () => { if (at + 1 < queue.length) goTo(at + 1); else { report("stop"); reported = null; playingUi(); } });
-audio.addEventListener("error", () => { if (now() && at + 1 < queue.length) setTimeout(() => goTo(at + 1), 800); });
+let fails = 0;
+audio.addEventListener("playing", () => { fails = 0; });
+audio.addEventListener("error", () => {
+  if (!now()) return;
+  if (++fails < 3 && at + 1 < queue.length) return setTimeout(() => goTo(at + 1), 800);
+  fails = 0; $("sNow").textContent = "Couldn't play that"; $("sNowA").textContent = "Try again, or reconnect the player";
+});
 let seeking = false;
 audio.addEventListener("timeupdate", () => {
   if (seeking) return;
