@@ -65,11 +65,14 @@ ul.list li.coll .b{width:100%}
     <div class="wrap">
       <h1>Now showing</h1>
       <div class="screen-row">
+        <div>
         <div class="frame">
           <div class="screen" id="screen">
             <div class="ttl"><b id="ftitle"></b><span id="fmeta"></span></div>
             <a class="play" id="fplay" href="#" aria-label="Play in the Picture House"></a>
           </div>
+        </div>
+        <div id="plslot"></div>
         </div>
         <div>
           <span class="why" id="fwhy"></span>
@@ -118,7 +121,14 @@ ul.list li.coll .b{width:100%}
 <script type="module">
 import { startRoom, state, $, esc, say, call, reload, img, watchUrl, posterImg, fmtDate } from "/members/members.js";
 import { openPlayer, bindPlayLinks } from "/members/player.js";
-bindPlayLinks(document);
+// Films play on the big screen at the top of the page
+const onScreen = () => ({ mount: $("screen"), bar: $("plslot"), onclose: () => { $("ticket").classList.remove("torn"); if (!data?.featured) $("theatre").hidden = true; } });
+function screenPlay(id) { $("theatre").hidden = false; openPlayer(id, onScreen()); }
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-play]");
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+  e.preventDefault(); screenPlay(a.dataset.play);
+});
 let data = null;
 
 // ─ film of the week, ticket tear
@@ -144,7 +154,7 @@ $("ticket").addEventListener("click", () => {
   const f = data?.featured; if (!f) return;
   $("ticket").classList.add("torn");
   say($("tmsg"), "Enjoy the show!");
-  setTimeout(() => openPlayer(f.id, { onclose: () => $("ticket").classList.remove("torn") }), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 750);
+  setTimeout(() => screenPlay(f.id), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 750);
 });
 
 // ─ recently added poster wall (two drifting rows; touch holds them still)

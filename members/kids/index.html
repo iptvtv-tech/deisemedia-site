@@ -137,6 +137,7 @@
               <svg viewBox="0 0 100 110" aria-hidden="true"><rect x="38" y="70" width="24" height="40" rx="8" fill="#2a6fb0"/><g fill="#fff"><circle cx="30" cy="34" r="14"/><circle cx="50" cy="24" r="15"/><circle cx="70" cy="34" r="14"/><circle cx="26" cy="54" r="13"/><circle cx="74" cy="54" r="13"/><circle cx="50" cy="70" r="15"/></g><ellipse cx="50" cy="52" rx="20" ry="22" fill="#5a4a4a"/><ellipse cx="26" cy="44" rx="10" ry="5" fill="#5a4a4a" transform="rotate(-25 26 44)"/><ellipse cx="74" cy="44" rx="10" ry="5" fill="#5a4a4a" transform="rotate(25 74 44)"/><circle cx="43" cy="48" r="5" fill="#fff"/><circle cx="57" cy="48" r="5" fill="#fff"/><circle cx="44" cy="49" r="2.5" fill="#111"/><circle cx="58" cy="49" r="2.5" fill="#111"/><ellipse cx="50" cy="62" rx="6" ry="3.5" fill="#ffb3c1"/></svg>
             </button>
           </div>
+          <div id="plslot"></div>
           <div class="under">
             <button class="kb" type="button" id="surprise">🎲 Surprise me!</button>
             <button class="kb alt" type="button" id="back" hidden>⭐ Back to today's film</button>
@@ -176,8 +177,15 @@
 
 <script type="module">
 import { startRoom, state, $, esc, say, call, img, watchUrl } from "/members/members.js";
-import { bindPlayLinks } from "/members/player.js";
-bindPlayLinks(document, { theme: "kids" });
+import { openPlayer } from "/members/player.js";
+// Films play on the puppet theatre's own screen, curtains open
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-play]");
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+  e.preventDefault();
+  $("screen").classList.add("open");
+  openPlayer(a.dataset.play, { theme: "kids", mount: $("screen"), bar: $("plslot") });
+});
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let K = null, shelfName = "", shown = 0, onStage = null;
