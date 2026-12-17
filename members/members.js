@@ -109,6 +109,14 @@ function roomBar(current) {
 }
 
 let drawRoom = () => {};
+let currentRoom = "";
+
+// Rooms with a switch (Kids): open for everyone once switched on; admins can always go in to check it.
+function syncRooms(data) {
+  const kids = ROOMS.find(r => r.id === "kids");
+  if (kids) { kids.open = !!(data.kids?.open || data.admin); kids.adminOnly = !data.kids?.open && !!data.admin; }
+  document.querySelector("nav.rooms")?.replaceWith(Object.assign(document.createElement("div"), { innerHTML: roomBar(currentRoom) }).firstElementChild);
+}
 
 function showSignin(msg = "") {
   $("app").hidden = true; $("signin").hidden = false; $("load").classList.add("gone");
@@ -135,6 +143,7 @@ async function load() {
   catch (err) { if (state.token) { $("load").classList.add("gone"); showSignin(err.message); } return; }
   state.data = data; state.server = data.server;
   $("who").textContent = data.name;
+  syncRooms(data);
   $("watch").href = `${state.server}/web/`;
   drawRoom(data);
   $("app").hidden = false;
@@ -144,7 +153,7 @@ async function load() {
 // room: the room's id in ROOMS. draw(data): draws the room from the home data.
 // loading: the line under the spinning reel while the room loads.
 export function startRoom({ room, draw, loading }) {
-  drawRoom = draw;
+  drawRoom = draw; currentRoom = room;
   document.body.insertAdjacentHTML("afterbegin", SHELL_TOP);
   if (loading) $("loadm").textContent = loading;
   const app = $("app");

@@ -374,6 +374,9 @@ async function loadArcade() {
   $("live").hidden = false;
   if (!boardGame) { boardGame = arc.gotw.id; pickAt = Math.max(0, arc.games.findIndex(g => g.id === arc.gotw.id)); }
   drawPick(); drawTicker(); drawLive(); if (!playing) drawAttract();
+  // Arriving from another room with a game to play (/members/games/#play=<id>)
+  const want = /^#play=([a-z0-9-]{2,40})$/.exec(location.hash)?.[1];
+  if (want && gameById(want)) { history.replaceState(null, "", location.pathname); play(want); }
 }
 function drawPick() {
   const g = arc.games[pickAt];

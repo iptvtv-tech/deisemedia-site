@@ -117,6 +117,8 @@ ul.list li.coll .b{width:100%}
 
 <script type="module">
 import { startRoom, state, $, esc, say, call, reload, img, watchUrl, posterImg, fmtDate } from "/members/members.js";
+import { openPlayer, bindPlayLinks } from "/members/player.js";
+bindPlayLinks(document);
 let data = null;
 
 // ─ film of the week, ticket tear
@@ -135,14 +137,14 @@ function drawFeatured() {
   $("fwhy").textContent = f.why;
   $("tname").textContent = f.name;
   $("fover").textContent = f.overview;
-  $("fplay").href = watchUrl(f.id);
+  $("fplay").href = watchUrl(f.id); $("fplay").dataset.play = f.id; $("fplay").setAttribute("aria-label", `Play ${f.name}`);
   $("ticket").classList.remove("torn");
 }
 $("ticket").addEventListener("click", () => {
   const f = data?.featured; if (!f) return;
   $("ticket").classList.add("torn");
   say($("tmsg"), "Enjoy the show!");
-  setTimeout(() => { location.href = watchUrl(f.id); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 750);
+  setTimeout(() => openPlayer(f.id, { onclose: () => $("ticket").classList.remove("torn") }), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 750);
 });
 
 // ─ recently added poster wall (two drifting rows; touch holds them still)
@@ -152,7 +154,7 @@ function drawRecent() {
   $("wall").hidden = !items.length;
   if (!items.length) return;
   const mine = pickedIds();
-  const card = i => `<div class="poster"><a href="${watchUrl(i.id)}">${posterImg(i.id, "")}<span>${esc(i.name)}</span></a>
+  const card = i => `<div class="poster"><a href="${watchUrl(i.id)}" data-play="${esc(i.id)}">${posterImg(i.id, "")}<span>${esc(i.name)}</span></a>
     <button class="pk${mine.has(i.id) ? " on" : ""}" type="button" data-id="${esc(i.id)}" aria-pressed="${mine.has(i.id)}" aria-label="House pick: ${esc(i.name)}">▲</button>
     <small>${esc(i.name)}${i.year ? ` · ${i.year}` : ""}</small></div>`;
   const half = Math.ceil(items.length / 2), a = items.slice(0, half), b = items.slice(half);
@@ -178,7 +180,7 @@ document.addEventListener("click", async e => {
 function drawPicks() {
   const el = $("picks");
   if (!data.picks.length) { el.innerHTML = `<li class="muted">No picks yet. Tap ▲ on a poster to add one.</li>`; return; }
-  el.innerHTML = data.picks.map(p => `<li>${posterImg(p.id, "")}<a class="t" href="${watchUrl(p.id)}">${esc(p.name)}</a>
+  el.innerHTML = data.picks.map(p => `<li>${posterImg(p.id, "")}<a class="t" href="${watchUrl(p.id)}" data-play="${esc(p.id)}">${esc(p.name)}</a>
     <button class="thumb${p.mine ? " on" : ""}" type="button" data-id="${esc(p.id)}" aria-pressed="${p.mine}" aria-label="${p.mine ? "Remove my pick" : "Pick"}: ${esc(p.name)}">▲ ${p.votes}</button></li>`).join("");
 }
 
