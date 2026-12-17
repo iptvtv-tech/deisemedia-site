@@ -66,6 +66,51 @@ table.league tr.me td{color:var(--gold2);font-weight:700}
 .arcade .side p{color:#e6d8f5}
 .arcade .side a:not(.b){color:#ffd25e}
 
+/* ticker under the marquee */
+.ticker{overflow:hidden;background:#0a0212;border-left:4px solid #f0d48a;border-right:4px solid #f0d48a;height:30px;display:flex;align-items:center;font:400 clamp(8px,1.4vw,10px)/1 "Press Start 2P",monospace;color:#7ff3c8;text-shadow:0 0 6px #3fffb0aa;white-space:nowrap}
+.ticker .run{display:inline-flex;gap:3em;padding-left:100%;animation:tick var(--tick,40s) linear infinite}
+.ticker:hover .run{animation-play-state:paused}
+.ticker b{color:#ffd25e;font-weight:400}
+.ticker .hi{color:#ff7ab6}
+@keyframes tick{to{transform:translateX(-100%)}}
+@media(prefers-reduced-motion:reduce){.ticker .run{padding-left:0;animation:none}}
+/* the screen: attract slides, or a game */
+.crt .slide{display:flex;flex-direction:column;gap:2%;height:100%;animation:slidein .5s ease}
+@keyframes slidein{from{opacity:0;transform:translateY(6px)}}
+.crt .dots{position:absolute;right:5%;bottom:4%;display:flex;gap:5px;z-index:1}
+.crt .dots i{width:6px;height:6px;border-radius:50%;background:#7ff3c855}.crt .dots i.on{background:#ffd25e}
+.crt.playing{padding:0;background:#000}
+.crt.playing::after{display:none}
+.crt iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+.crt.big{position:fixed;inset:0;z-index:60;border:0;border-radius:0;aspect-ratio:auto;box-shadow:none}
+.bigx{position:fixed;top:max(10px,env(safe-area-inset-top));right:12px;z-index:61;min-height:44px;padding:0 14px;border-radius:999px;border:2px solid #ffd25e;background:#1a0530e6;color:#ffd25e;font:400 11px/1 "Press Start 2P",monospace;cursor:pointer}
+/* control panel: game picker */
+.picker{display:flex;align-items:center;gap:8px;flex:1 1 260px;min-width:0}
+.picker .arr{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#ff8a95,#c9303f);color:#fff;font-size:16px;cursor:pointer;box-shadow:0 4px 0 #6a0d16}
+.picker .arr:active{transform:translateY(3px);box-shadow:0 1px 0 #6a0d16}
+.picker .pick{flex:1;min-width:0;text-align:center;font:400 clamp(9px,1.5vw,11px)/1.5 "Press Start 2P",monospace;color:#fff;background:#000;border:2px solid #4fc3f7;border-radius:6px;padding:8px 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.picker .pick small{display:block;color:#4fc3f7;font-size:.8em}
+.keysrow{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+.akey{min-height:44px;padding:0 14px;border-radius:8px;border:0;font:400 clamp(9px,1.4vw,11px)/1 "Press Start 2P",monospace;cursor:pointer;background:#ffd25e;color:#1a0530;box-shadow:0 4px 0 #8a6a1a}
+.akey.blue{background:#4fc3f7;box-shadow:0 4px 0 #1a6a8a}
+.akey.grey{background:#ccc;box-shadow:0 4px 0 #777}
+.akey:active{transform:translateY(3px);box-shadow:none}
+.saved{min-height:1.4em;margin:10px 0 0;text-align:center;font:400 clamp(9px,1.4vw,11px)/1.6 "Press Start 2P",monospace;color:#7ff3c8}
+.panel .stick{display:none}@media(min-width:560px){.panel .stick{display:block}}@media(max-width:559px){.panel .pbtns{display:none}}
+/* live boards */
+.live{background:#170420;border-top:1px solid #3b1060}
+.live .card{background:#22072f;border-color:#3b1060}
+.live h2{color:#ffd25e}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.seg button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #ffd25e;background:transparent;color:#ffd25e;cursor:pointer;font-size:13px}
+.seg button[aria-pressed=true]{background:#ffd25e;color:#1a0530}
+ul.hot{list-style:none;margin:0;padding:0}
+ul.hot li{display:flex;align-items:center;gap:10px;border-bottom:1px solid #3b1060;padding:6px 0}
+ul.hot li b{flex:1;font-weight:600}
+ul.hot li small{color:var(--dim)}
+.dot{flex:none;width:12px;height:12px;border-radius:50%}
+select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--gold);background:#1c0609;color:var(--ink);font-size:16px}
+
 </style>
 </head>
 <body>
@@ -75,16 +120,61 @@ table.league tr.me td{color:var(--gold2);font-weight:700}
     <div class="wrap">
       <div class="cab">
         <div class="marquee" aria-hidden="true">DÉISE ARCADE</div>
+        <div class="ticker" id="ticker" aria-label="Latest scores at TC Arcade"><span class="run" id="tickrun">INSERT COIN · LATEST SCORES LOADING…</span></div>
         <div class="cabbody">
-          <div class="crt" id="crt" role="status" aria-live="polite"></div>
-          <div class="panel"><span class="stick" aria-hidden="true"></span><span id="coinslot"></span><span class="pbtns" aria-hidden="true"><i></i><i></i></span></div>
+          <div class="crt" id="crt"><div id="attract" role="status" aria-live="polite"></div></div>
+          <div class="panel">
+            <span class="stick" aria-hidden="true"></span>
+            <div class="picker" role="group" aria-label="Choose a game">
+              <button class="arr" type="button" id="pprev" aria-label="Previous game">◀</button>
+              <div class="pick" id="pick" aria-live="polite">LOADING GAMES…</div>
+              <button class="arr" type="button" id="pnext" aria-label="Next game">▶</button>
+            </div>
+            <span class="pbtns" aria-hidden="true"><i></i><i></i></span>
+          </div>
+          <div class="keysrow">
+            <button class="akey" type="button" id="kplay">▶ PLAY</button>
+            <button class="akey blue" type="button" id="kbig" hidden>⛶ BIG SCREEN</button>
+            <button class="akey grey" type="button" id="kstop" hidden>■ EXIT GAME</button>
+            <span id="coinslot"></span>
+          </div>
+          <p class="saved" id="saved" role="status" aria-live="polite"></p>
         </div>
       </div>
       <div class="side">
         <h1>Déise Games</h1>
-        <p>Free games at TC Arcade, and games nights where everyone plays the same game from their own sofa. Top score wins the night, and wins add up in the league table.</p>
-        <p><a class="b" href="https://tcarcade.com/" target="_blank" rel="noopener">Play at TC Arcade</a></p>
+        <p>Play any TC Arcade game right here in the cabinet: pick one with the arrows and press Play. Every game you finish in the cabinet counts on the Déise board under your own name.</p>
+        <p>Games nights: everyone plays the same game from their own sofa. Top score wins the night, and wins add up in the league table.</p>
+        <p><a class="b" href="https://tcarcade.com/" target="_blank" rel="noopener">Open TC Arcade</a></p>
         <p class="muted" style="color:#cbb8e0"><a href="/games/">How games night works →</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band live" id="live" aria-label="Live from TC Arcade" hidden>
+    <div class="wrap">
+      <h2>Live from TC Arcade</h2>
+      <div class="grid">
+        <div class="card" id="gotwc">
+          <h3>Game of the week</h3>
+          <div id="gotw"></div>
+        </div>
+        <div class="card">
+          <h3>Leaderboards</h3>
+          <label class="field"><span>Game</span><select id="bsel"></select></label>
+          <div class="seg" role="group" aria-label="Which board"><button type="button" data-b="deise" aria-pressed="true">Déise</button><button type="button" data-b="today" aria-pressed="false">Today</button><button type="button" data-b="all" aria-pressed="false">All time</button></div>
+          <div id="board"><p class="muted">Pick a game.</p></div>
+          <p><button class="b alt" type="button" id="bplay">Play this game</button> <button class="b alt" type="button" id="bgotw" hidden>Make it game of the week</button></p>
+          <p class="msg" id="bmsg" role="status"></p>
+        </div>
+        <div class="card">
+          <h3>Déise records</h3>
+          <p class="muted">The best members' score on each game played in the cabinet.</p>
+          <div id="recs"></div>
+          <h3 style="margin-top:14px">Hot right now</h3>
+          <p class="muted">Most played at TC Arcade this week.</p>
+          <ul class="hot" id="hot"></ul>
+        </div>
       </div>
     </div>
   </section>
@@ -204,25 +294,26 @@ function top3(n) {
   return `<ol>${n.board.slice(0, 3).map((s, i) => `<li><span>${["1ST", "2ND", "3RD"][i]}</span><i>${caps(s.name)}</i>${Number(s.score).toLocaleString("en-IE")}</li>`).join("")}</ol>`;
 }
 function drawCabinet() {
+  if (playing || !$("attract")) return;
   const g = data.games;
   const next = g?.upcoming?.[0];
   const live = g ? [...g.upcoming, ...g.recent].find(n => n.scoring && n.board.length) : null;
   if (next) {
     const day = next.today ? "TONIGHT" : nightStart(next).toLocaleDateString("en-IE", { weekday: "short", day: "numeric", month: "short" }).toUpperCase();
-    $("crt").innerHTML = `<div class="c1">GAMES NIGHT · ${esc(day)}${next.time ? ` · ${esc(next.time)}` : ""}</div>
+    $("attract").innerHTML = `<div class="slide"><div class="c1">GAMES NIGHT · ${esc(day)}${next.time ? ` · ${esc(next.time)}` : ""}</div>
       <div class="c2">${caps(next.game)}</div>
       <div class="c3" id="cd">${countdown(next)}</div>
       ${top3(next.board?.length ? next : live)}
       <div class="c3">${next.going.length ? next.going.slice(0, 4).map((p, i) => `P${i + 1} ${caps(p)}`).join(" · ") + (next.going.length > 4 ? ` +${next.going.length - 4}` : "") : "NO PLAYERS YET"}</div>
-      <div class="c3 blink">${next.imIn ? "YOU'RE IN · GOOD LUCK" : "INSERT COIN TO JOIN"}</div>`;
+      <div class="c3 blink">${next.imIn ? "YOU'RE IN · GOOD LUCK" : "INSERT COIN TO JOIN"}</div></div>`;
     $("coinslot").innerHTML = `<button class="coin${next.imIn ? " on" : ""}" type="button" data-going="${next.id}" aria-pressed="${next.imIn}">${next.imIn ? "YOU'RE IN" : "INSERT COIN · I'M IN"}</button>`;
   } else {
     const lead = g?.league?.[0];
-    $("crt").innerHTML = `<div class="c1">NO GAMES NIGHT PLANNED</div>
+    $("attract").innerHTML = `<div class="slide"><div class="c1">NO GAMES NIGHT PLANNED</div>
       <div class="c2">FREE PLAY</div>
       ${live ? `<div class="c3">LAST NIGHT: ${caps(live.game)}</div>${top3(live)}` : lead ? `<div class="c3">LEAGUE LEADER</div><div class="c3">${caps(lead.name)} · ${lead.wins} WIN${lead.wins === 1 ? "" : "S"}</div>` : `<div class="c3">WATCH THE NOTICEBOARD FOR THE NEXT ONE</div>`}
-      <div class="c3 blink">PRESS START</div>`;
-    $("coinslot").innerHTML = `<a class="coin" href="https://tcarcade.com/" target="_blank" rel="noopener">PRESS START · TC ARCADE</a>`;
+      <div class="c3 blink">PICK A GAME · PRESS PLAY</div></div>`;
+    $("coinslot").innerHTML = "";
   }
 }
 setInterval(() => { const n = data?.games?.upcoming?.[0], el = $("cd"); if (n && el) el.textContent = countdown(n); }, 30000);
@@ -232,10 +323,169 @@ $("coinslot").addEventListener("click", async e => {
   await gamesCall("game-going", { night_id: +go.dataset.going });
 });
 
+// ─ live from TC Arcade: game picker, play in the cabinet, ticker, attract slides, boards
+const TC = "https://tcarcade.com";
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let arc = null, pickAt = 0, playing = null, slide = 0, boardKind = "deise", boardGame = null;
+const fmt = n => Number(n).toLocaleString("en-IE");
+const gameById = id => arc?.games.find(g => g.id === id);
+const scoreList = (rows, empty) => rows?.length ? `<ol class="board">${rows.map(s => `<li class="${s.mine ? "me" : ""}"><span class="p">${s.place}</span><span class="n">${esc(s.name)}</span><span class="s">${fmt(s.score)}</span></li>`).join("")}</ol>` : `<p class="muted">${empty}</p>`;
+
+async function loadArcade() {
+  try { arc = (await call("arcade")).arcade; }
+  catch { if (!arc) { $("pick").textContent = "ARCADE OFFLINE"; } return; }
+  $("live").hidden = false;
+  if (!boardGame) { boardGame = arc.gotw.id; pickAt = Math.max(0, arc.games.findIndex(g => g.id === arc.gotw.id)); }
+  drawPick(); drawTicker(); drawLive(); if (!playing) drawAttract();
+}
+function drawPick() {
+  const g = arc.games[pickAt];
+  $("pick").innerHTML = `${caps(g.title)}<small>${g.id === arc.gotw.id ? "GAME OF THE WEEK" : `GAME ${pickAt + 1} OF ${arc.games.length}`}</small>`;
+}
+function turn(by) {
+  if (!arc) return;
+  pickAt = (pickAt + by + arc.games.length) % arc.games.length;
+  drawPick();
+  if (!playing) drawAttract("pick");
+}
+$("pprev").addEventListener("click", () => turn(-1));
+$("pnext").addEventListener("click", () => turn(1));
+
+function drawTicker() {
+  const items = arc.ticker.map(t => `<span>${t.top ? `<span class="hi">NEW HIGH SCORE!</span> ` : ""}${caps(t.name)} <b>${fmt(t.score)}</b> ON ${caps(t.title)}</span>`);
+  if (arc.gotw) items.unshift(`<span><b>GAME OF THE WEEK:</b> ${caps(arc.gotw.title)}</span>`);
+  $("tickrun").innerHTML = items.join("");
+  $("tickrun").style.setProperty("--tick", `${Math.max(25, items.length * 5)}s`);
+}
+
+// Attract mode: the screen cycles through games night, game of the week, hot games and Déise records
+const SLIDES = ["night", "gotw", "hot", "recs"];
+function drawAttract(force) {
+  if (playing) return;
+  const crt = $("attract");
+  const kind = force || SLIDES[slide % SLIDES.length];
+  let html = "";
+  if (kind === "pick") {
+    const g = arc.games[pickAt];
+    html = `<div class="c1">SELECT GAME</div><div class="c2">${caps(g.title)}</div><div class="c3">${caps(g.genres.join(" · "))}</div><div class="c3 blink">PRESS PLAY</div>`;
+  } else if (kind === "gotw" && arc) {
+    html = `<div class="c1">GAME OF THE WEEK</div><div class="c2">${caps(arc.gotw.title)}</div>
+      <div class="c3">TOP SCORES THIS WEEK</div>${arc.gotw.board.length ? `<ol>${arc.gotw.board.slice(0, 5).map(s => `<li><span>${s.place}.</span><i>${caps(s.name)}</i>${fmt(s.score)}</li>`).join("")}</ol>` : `<div class="c3">NO SCORES YET. BE FIRST!</div>`}`;
+  } else if (kind === "hot" && arc?.hot.length) {
+    html = `<div class="c1">HOT RIGHT NOW</div><div class="c3">MOST PLAYED THIS WEEK</div><ol>${arc.hot.slice(0, 5).map((h, i) => `<li><span>${i + 1}.</span><i>${caps(h.title)}</i>${h.plays}</li>`).join("")}</ol>`;
+  } else if (kind === "recs" && arc?.deise.champs.length) {
+    html = `<div class="c1">DÉISE CHAMPIONS</div><div class="c3">MOST GAME RECORDS HELD</div><ol>${arc.deise.champs.slice(0, 5).map((c, i) => `<li><span>${i + 1}.</span><i>${caps(c.name)}</i>${c.games}</li>`).join("")}</ol>`;
+  }
+  if (!html) { drawCabinet(); return; }
+  crt.innerHTML = `<div class="slide">${html}</div>`;
+}
+function nextSlide() {
+  if (playing || document.hidden || !arc) return;
+  slide++;
+  if (SLIDES[slide % SLIDES.length] === "night") drawCabinet(); else drawAttract();
+}
+if (!calm) setInterval(nextSlide, 7000);
+
+// Play a game inside the cabinet
+function play(id) {
+  const g = gameById(id); if (!g) return;
+  pickAt = arc.games.indexOf(g); drawPick();
+  playing = id;
+  const crt = $("crt");
+  crt.classList.add("playing");
+  crt.innerHTML = `<iframe title="${esc(g.title)}" src="${TC}/games/${encodeURIComponent(id)}/?embed=1&deise=${encodeURIComponent(location.origin)}" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe>`;
+  $("kplay").hidden = true; $("kbig").hidden = false; $("kstop").hidden = false;
+  say($("saved"), "");
+  $("crt").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+  setTimeout(() => crt.querySelector("iframe")?.focus(), 400);
+}
+function stop() {
+  bigOff();
+  playing = null;
+  const crt = $("crt");
+  crt.classList.remove("playing");
+  crt.innerHTML = `<div id="attract" role="status" aria-live="polite"></div>`;
+  $("kplay").hidden = false; $("kbig").hidden = true; $("kstop").hidden = true;
+  drawAttract("pick");
+}
+$("kplay").addEventListener("click", () => arc && play(arc.games[pickAt].id));
+$("kstop").addEventListener("click", stop);
+
+// Big screen: the real full screen where the browser allows it, otherwise the cabinet's screen fills the window
+function bigOff() {
+  $("crt").classList.remove("big"); document.getElementById("bigx")?.remove(); document.body.style.overflow = "";
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+$("kbig").addEventListener("click", async () => {
+  const crt = $("crt");
+  if (crt.requestFullscreen) { try { await crt.requestFullscreen(); crt.querySelector("iframe")?.focus(); return; } catch {} }
+  crt.classList.add("big"); document.body.style.overflow = "hidden";
+  const x = document.createElement("button");
+  x.className = "bigx"; x.id = "bigx"; x.type = "button"; x.textContent = "✕ SMALL SCREEN";
+  x.addEventListener("click", bigOff);
+  document.body.append(x);
+  crt.querySelector("iframe")?.focus();
+});
+addEventListener("keydown", e => { if (e.key === "Escape" && $("crt").classList.contains("big")) bigOff(); });
+
+// A game finished in the cabinet: TC Arcade tells us its run ticket and score; count it for this member
+addEventListener("message", async e => {
+  if (e.origin !== TC || !playing) return;
+  const m = e.data;
+  if (!m || m.type !== "tc-arcade-over" || m.game !== playing || typeof m.session !== "string") return;
+  if (!(m.score > 0)) return say($("saved"), "SCORE SOME POINTS TO GET ON THE DÉISE BOARD");
+  try {
+    const out = await call("arcade-score", { session: m.session, game: m.game, score: m.score, level: m.level });
+    if (out.already) return;
+    say($("saved"), out.personalBest ? `NEW PERSONAL BEST: ${fmt(m.score)}! ${out.ahead ? `${out.ahead} SCORE${out.ahead === 1 ? "" : "S"} AHEAD` : "TOP OF THE DÉISE BOARD!"}` : `SAVED ${fmt(m.score)} · YOUR BEST IS ${fmt(out.best)}`);
+    boardGame = m.game; boardKind = "deise"; loadArcade().then(() => showBoard());
+  } catch (err) { say($("saved"), caps(err.message)); }
+});
+
+// Live boards under the cabinet
+function drawLive() {
+  const g = arc.gotw;
+  $("gotw").innerHTML = `<p style="display:flex;align-items:center;gap:10px"><span class="dot" style="background:${esc(g.color)}"></span><b style="font-size:20px">${esc(g.title)}</b></p>
+    <p><button class="b" type="button" data-play="${esc(g.id)}">Play it in the cabinet</button></p>
+    <h3>Déise board this week</h3>${scoreList(g.deise, "No members' scores yet this week. Be first!")}
+    <h3 style="margin-top:12px">TC Arcade this week</h3>${scoreList(g.board, "No scores yet this week.")}`;
+  $("recs").innerHTML = arc.deise.records.length ? `<ul class="hot">${arc.deise.records.map(r => `<li><b>${esc(r.title)}</b><small class="${r.mine ? "me" : ""}">${esc(r.name)} · ${fmt(r.score)}</small></li>`).join("")}</ul>` : `<p class="muted">No records yet. Play a game in the cabinet to set the first one.</p>`;
+  $("hot").innerHTML = arc.hot.length ? arc.hot.map(h => { const g = gameById(h.id); return `<li><span class="dot" style="background:${esc(g?.color || "#d6aa52")}"></span><b>${esc(h.title)}</b><small>${h.plays} plays</small><button class="thumb" type="button" data-play="${esc(h.id)}">Play</button></li>`; }).join("") : `<li class="muted">Quiet week so far.</li>`;
+  const sel = $("bsel");
+  if (!sel.options.length) sel.innerHTML = arc.games.map(g => `<option value="${esc(g.id)}">${esc(g.title)}</option>`).join("");
+  sel.value = boardGame;
+  $("bgotw").hidden = !data?.admin;
+  showBoard();
+}
+async function showBoard() {
+  const id = boardGame;
+  for (const b of document.querySelectorAll(".seg button")) b.setAttribute("aria-pressed", String(b.dataset.b === boardKind));
+  $("bsel").value = id;
+  try {
+    const r = await call("arcade-board", { game: id });
+    if (id !== boardGame) return;
+    $("board").innerHTML = scoreList(r[boardKind], boardKind === "deise" ? "No members' scores yet. Play it in the cabinet!" : "No scores yet.");
+  } catch (err) { $("board").innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+}
+$("bsel").addEventListener("change", () => { boardGame = $("bsel").value; showBoard(); });
+document.querySelector(".seg").addEventListener("click", e => { const b = e.target.closest("[data-b]"); if (b) { boardKind = b.dataset.b; showBoard(); } });
+$("bplay").addEventListener("click", () => play(boardGame));
+$("bgotw").addEventListener("click", async () => {
+  try { arc = (await call("arcade-gotw", { game: boardGame })).arcade; say($("bmsg"), "Game of the week changed for this week."); drawTicker(); drawLive(); }
+  catch (err) { say($("bmsg"), err.message, true); }
+});
+$("live").addEventListener("click", e => { const p = e.target.closest("[data-play]"); if (p) play(p.dataset.play); });
+setInterval(() => { if (!document.hidden && arc) loadArcade(); }, 60000);
+
+let started = false;
 startRoom({
   room: "games",
   loading: "Warming up the arcade…",
-  draw(d) { data = d; drawGames(); },
+  draw(d) {
+    data = d;
+    drawGames();
+    if (!started) { started = true; loadArcade(); }
+  },
 });
 </script>
 </body>
