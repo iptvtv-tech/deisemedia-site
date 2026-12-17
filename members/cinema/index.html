@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<title>Cinema · Déise Picture House</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="/members/members.css">
+<style>
+/* big screen */
+.theatre{background:radial-gradient(ellipse at 50% 30%,#5a121b,#1c0609 70%)}
+.screen-row{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:center}
+.frame{position:relative;border-radius:10px;padding:10px;background:#0b0204;border:3px solid var(--gold);box-shadow:0 0 60px #f0d48a33,0 24px 50px #000a}
+.screen{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:4px;background:linear-gradient(160deg,#3a0d13,#0b0204)}
+.screen img{position:absolute;inset:-4%;width:108%;height:108%;object-fit:cover;animation:pan 16s ease-in-out infinite alternate}
+.screen::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,#000c)}
+@keyframes pan{from{transform:scale(1) translate(0,0)}to{transform:scale(1.06) translate(-2%,-1.5%)}}
+.screen .ttl{position:absolute;left:4%;bottom:6%;right:calc(8% + 64px);text-shadow:0 2px 10px #000;z-index:1}
+.screen .ttl b{display:block;font-size:clamp(20px,3.4vw,38px);line-height:1.05;color:#fff}
+.screen .ttl span{font-size:14px;color:#f3e6c9}
+.play{position:absolute;right:4%;bottom:6%;z-index:1;width:64px;height:64px;border-radius:50%;border:3px solid #fff;background:#8e1621cc;display:grid;place-items:center}
+.play::before{content:"";border-left:20px solid #fff;border-top:12px solid transparent;border-bottom:12px solid transparent;margin-left:5px}
+.frame::before,.frame::after{content:"";position:absolute;top:-3px;bottom:-3px;width:5%;background:repeating-linear-gradient(90deg,#5c0a12 0 5px,#a01a28 5px 9px);z-index:2}
+.frame::before{left:-3px;border-radius:10px 0 0 10px}.frame::after{right:-3px;border-radius:0 10px 10px 0}
+.why{display:inline-block;font-size:13px;padding:2px 10px;border-radius:999px;background:#4a141a;color:var(--gold2);margin-bottom:10px}
+.overview{color:var(--dim);font-size:15px;margin-top:12px;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+
+/* ticket */
+.ticket{display:flex;cursor:pointer;user-select:none;-webkit-user-select:none;background:none;border:0;padding:0;color:inherit;text-align:left;width:100%}
+.ticket .main,.ticket .stub{background:linear-gradient(#f6e2a8,#d6aa52);color:#2a0a0e}
+.ticket .main{flex:1;padding:18px;border-radius:12px 0 0 12px;border-right:2px dashed #8e1621}
+.ticket .stub{width:96px;padding:12px;border-radius:0 12px 12px 0;display:grid;place-items:center;text-align:center;font-weight:800;transition:transform .6s cubic-bezier(.5,0,.6,1),opacity .6s}
+.ticket .main small{display:block;font-size:13px;font-weight:600;color:#6a0d16}
+.ticket .main b{display:block;font-size:22px;line-height:1.1;margin:4px 0}
+.ticket.torn .stub{transform:translate(30px,80px) rotate(28deg);opacity:0}
+
+/* poster wall */
+.wall{background:#140407;overflow:hidden}
+.row{overflow-x:auto;margin-bottom:14px;scrollbar-width:thin}
+.track{display:flex;gap:14px;width:max-content;padding:0 max(5vw,16px);animation:drift 80s linear infinite}
+.row.rev .track{animation-direction:reverse}
+.row:hover .track,.row:focus-within .track,.row.held .track{animation-play-state:paused}
+@keyframes drift{to{transform:translateX(-50%)}}
+.poster{flex:none;width:140px;position:relative}
+.poster a{display:block;aspect-ratio:2/3;border-radius:8px;overflow:hidden;border:2px solid var(--line);background:linear-gradient(160deg,#5a121b,#1c0609);position:relative;color:#fff;text-decoration:none}
+.poster a span{position:absolute;inset:auto 8px 8px;font-weight:700;font-size:14px;line-height:1.15;text-shadow:0 1px 6px #000}
+.poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.poster .pk{position:absolute;top:6px;right:6px;min-width:44px;min-height:36px;border-radius:999px;border:1px solid var(--gold);background:#1c0609d9;color:var(--gold2);font-weight:700;font-size:14px;cursor:pointer}
+.poster .pk.on{background:var(--gold);color:#2a0a0e}
+.poster small{display:block;margin-top:4px;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ul.list li.coll{flex-wrap:wrap;padding-left:14px;border-bottom-style:dashed}
+ul.list li.coll .t{flex:1 1 100%}
+ul.list li.coll .b{width:100%}
+@media(max-width:820px){.screen-row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div id="app" hidden>
+  <section class="band theatre" id="theatre" hidden>
+    <div class="wrap">
+      <h1>Now showing</h1>
+      <div class="screen-row">
+        <div class="frame">
+          <div class="screen" id="screen">
+            <div class="ttl"><b id="ftitle"></b><span id="fmeta"></span></div>
+            <a class="play" id="fplay" href="#" aria-label="Play in the Picture House"></a>
+          </div>
+        </div>
+        <div>
+          <span class="why" id="fwhy"></span>
+          <button class="ticket" id="ticket" type="button" aria-describedby="tmsg">
+            <span class="main"><small>Your ticket · Film of the week</small><b id="tname"></b><small>Screen 1 · Any seat · Tonight</small></span>
+            <span class="stub">ADMIT<br>ONE</span>
+          </button>
+          <p class="msg" id="tmsg" aria-live="polite">Tap the ticket to tear it and go to the film.</p>
+          <p class="overview" id="fover"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band wall" aria-label="Recently added" id="wall" hidden>
+    <div class="wrap"><h2>Recently added</h2><p class="muted">Tap a poster to watch it. Tap ▲ to make it one of your house picks.</p></div>
+    <div class="row" id="row1"><div class="track" id="r1"></div></div>
+    <div class="row rev" id="row2"><div class="track" id="r2"></div></div>
+  </section>
+
+  <section class="band">
+    <div class="wrap grid">
+      <div class="card">
+        <h2>Requests</h2>
+        <p class="muted">Search for a film or show you'd like in the Picture House.</p>
+        <form class="row2" id="reqf" role="search">
+          <label for="reqi" hidden>Film or show</label>
+          <input id="reqi" placeholder="Film or show" autocomplete="off" maxlength="80">
+          <button class="b" type="submit">Search</button>
+        </form>
+        <ul class="list" id="results"></ul>
+        <p class="msg" id="reqm" role="status"></p>
+        <h3 style="margin-top:12px">On the board</h3>
+        <ul class="list" id="reql"></ul>
+      </div>
+
+      <div class="card">
+        <h2>House picks</h2>
+        <p class="muted">The films and shows members love most.</p>
+        <ul class="list" id="picks"></ul>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script type="module">
+import { startRoom, state, $, esc, say, call, reload, img, watchUrl, posterImg, fmtDate } from "/members/members.js";
+let data = null;
+
+// ─ film of the week, ticket tear
+function drawFeatured() {
+  const f = data.featured;
+  $("theatre").hidden = !f;
+  if (!f) return;
+  const scr = $("screen");
+  scr.querySelector("img")?.remove();
+  const pic = document.createElement("img");
+  pic.alt = ""; pic.src = img(f.id, f.backdrop ? "Backdrop/0" : "Primary", "fillWidth=1280");
+  pic.onerror = () => pic.remove();
+  scr.prepend(pic);
+  $("ftitle").textContent = f.name;
+  $("fmeta").textContent = [f.year, f.genres.join(", "), f.minutes ? `${Math.floor(f.minutes / 60)}h ${f.minutes % 60}m` : "", f.rating].filter(Boolean).join(" · ");
+  $("fwhy").textContent = f.why;
+  $("tname").textContent = f.name;
+  $("fover").textContent = f.overview;
+  $("fplay").href = watchUrl(f.id);
+  $("ticket").classList.remove("torn");
+}
+$("ticket").addEventListener("click", () => {
+  const f = data?.featured; if (!f) return;
+  $("ticket").classList.add("torn");
+  say($("tmsg"), "Enjoy the show!");
+  setTimeout(() => { location.href = watchUrl(f.id); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 750);
+});
+
+// ─ recently added poster wall (two drifting rows; touch holds them still)
+const pickedIds = () => new Set(data.picks.filter(p => p.mine).map(p => p.id));
+function drawRecent() {
+  const items = data.recent;
+  $("wall").hidden = !items.length;
+  if (!items.length) return;
+  const mine = pickedIds();
+  const card = i => `<div class="poster"><a href="${watchUrl(i.id)}">${posterImg(i.id, "")}<span>${esc(i.name)}</span></a>
+    <button class="pk${mine.has(i.id) ? " on" : ""}" type="button" data-id="${esc(i.id)}" aria-pressed="${mine.has(i.id)}" aria-label="House pick: ${esc(i.name)}">▲</button>
+    <small>${esc(i.name)}${i.year ? ` · ${i.year}` : ""}</small></div>`;
+  const half = Math.ceil(items.length / 2), a = items.slice(0, half), b = items.slice(half);
+  // each row is drawn twice so the drift loops without a gap
+  $("r1").innerHTML = [...a, ...a].map(card).join("");
+  $("r2").innerHTML = b.length ? [...b, ...b].map(card).join("") : "";
+  $("row2").hidden = !b.length;
+}
+for (const r of ["row1", "row2"]) {
+  const el = $(r);
+  el.addEventListener("touchstart", () => el.classList.add("held"), { passive: true });
+}
+document.addEventListener("click", async e => {
+  const btn = e.target.closest("[data-id]");
+  if (!btn) return;
+  btn.disabled = true;
+  try { await call("pick", { item_id: btn.dataset.id }); await reload(); }
+  catch (err) { alert(err.message); }
+  finally { btn.disabled = false; }
+});
+
+// ─ house picks
+function drawPicks() {
+  const el = $("picks");
+  if (!data.picks.length) { el.innerHTML = `<li class="muted">No picks yet. Tap ▲ on a poster to add one.</li>`; return; }
+  el.innerHTML = data.picks.map(p => `<li>${posterImg(p.id, "")}<a class="t" href="${watchUrl(p.id)}">${esc(p.name)}</a>
+    <button class="thumb${p.mine ? " on" : ""}" type="button" data-id="${esc(p.id)}" aria-pressed="${p.mine}" aria-label="${p.mine ? "Remove my pick" : "Pick"}: ${esc(p.name)}">▲ ${p.votes}</button></li>`).join("");
+}
+
+// ─ requests
+const STATUS = { asked: "Asked", approved: "On its way", declined: "Not this time", ready: "Ready to watch" };
+function drawRequests() {
+  const el = $("reql");
+  el.innerHTML = data.requests.length ? data.requests.map(r => `<li>${r.poster ? `<img src="https://image.tmdb.org/t/p/w92${esc(r.poster)}" alt="" loading="lazy">` : ""}
+    <span class="t">${esc(r.title)}${r.year ? ` (${esc(r.year)})` : ""}<small>${esc(r.by)} · ${fmtDate(r.date)}</small></span>
+    <span class="tag ${esc(r.status)}">${STATUS[r.status] ?? esc(r.status)}</span></li>`).join("")
+    : `<li class="muted">No requests yet.</li>`;
+}
+let found = [];
+$("reqf").addEventListener("submit", async e => {
+  e.preventDefault();
+  const q = $("reqi").value.trim();
+  if (q.length < 2) return;
+  say($("reqm"), "Searching…");
+  try {
+    found = (await call("search", { q })).results;
+    say($("reqm"), found.length ? "" : "Nothing found. Try another spelling.");
+    $("results").innerHTML = found.map((r, i) => `<li>${r.poster ? `<img src="https://image.tmdb.org/t/p/w92${esc(r.poster)}" alt="" loading="lazy">` : ""}
+      <span class="t">${esc(r.title)}${r.year ? ` (${esc(r.year)})` : ""}<small>${r.media_type === "tv" ? "Show" : "Film"}</small></span>
+      ${r.have ? `<span class="tag have">In the Picture House</span>` : `<button class="b alt" type="button" data-ask="${i}">Ask for it</button>`}</li>
+      ${r.collection ? `<li class="coll"><span class="t">Part of the ${esc(r.collection.name)}<small>Every film in the series, in one request</small></span>
+        <button class="b alt" type="button" data-coll="${i}">Ask for the whole collection</button></li>` : ""}`).join("");
+  } catch (err) { say($("reqm"), err.message, true); }
+});
+$("results").addEventListener("click", async e => {
+  const b = e.target.closest("[data-ask],[data-coll]"); if (!b) return;
+  const coll = "coll" in b.dataset, r = found[+(coll ? b.dataset.coll : b.dataset.ask)];
+  const ask = coll ? { tmdb_id: r.collection.id, media_type: "collection" } : { tmdb_id: r.tmdb_id, media_type: r.media_type };
+  const name = coll ? `the ${r.collection.name}` : r.title;
+  b.disabled = true;
+  try {
+    await call("request", ask);
+    $("results").innerHTML = ""; $("reqi").value = "";
+    say($("reqm"), `Asked for ${name}. You'll see it change here when it's approved and ready.`);
+    await reload();
+  } catch (err) { say($("reqm"), err.message, true); b.disabled = false; }
+});
+
+startRoom({
+  room: "cinema",
+  draw(d) { data = d; drawFeatured(); drawRecent(); drawRequests(); drawPicks(); },
+});
+</script>
+</body>
+</html>
