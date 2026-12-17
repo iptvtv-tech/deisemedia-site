@@ -48,22 +48,33 @@ let P = null; // the open player
 const fmtT = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h}:${String(m).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}` : `${m}:${String(s % 60).padStart(2, "0")}`; };
 const withKey = url => /[?&]api_?key=/i.test(url) ? url.replace(/([?&])api_key=/i, "$1ApiKey=") : `${url}${url.includes("?") ? "&" : "?"}ApiKey=${encodeURIComponent(jf.session.token)}`;
 
-function shell(theme) {
-  document.body.insertAdjacentHTML("beforeend", `
-<div class="pl ${theme === "kids" ? "kids" : ""}" id="pl" role="dialog" aria-modal="true" aria-labelledby="plt">
-  <div class="pl-top"><b id="plt">Loading…</b><span id="pls"></span><button type="button" class="pl-x" id="plx" aria-label="Close the player">✕</button></div>
-  <div class="pl-stage" id="plstage"><div class="pl-msg" id="plmsg"><div class="pl-spin" aria-hidden="true"></div><p>Threading the projector…</p></div></div>
-  <div class="pl-bar" id="plbar" hidden>
-    <label>Subtitles <select id="plsub"></select></label>
-    <button type="button" class="pl-b" id="plnext" hidden>Next episode ▶</button>
+// Two looks: on the page's own screen (opts.mount: the cinema screen or the kids' stage, opts.bar: where the
+// controls go under it), or a full-page player when there's no screen on the page.
+function shell(opts) {
+  const kids = opts.theme === "kids" ? "kids" : "";
+  const bar = `<div class="pl-bar" id="plbar"><b id="plt">Loading…</b><span id="pls"></span>
+    <label hidden id="plsubl">Subtitles <select id="plsub"></select></label>
+    <button type="button" class="pl-b alt sm" id="plbig" hidden>⛶ Big screen</button>
+    <button type="button" class="pl-b sm" id="plnext" hidden>Next episode ▶</button>
     <a class="pl-link" id="plapp" href="#" rel="noopener">Open in the Picture House</a>
-  </div>
-</div>`);
+    <button type="button" class="pl-x" id="plx" aria-label="Stop and close the player">✕</button></div>`;
+  const stage = `<div class="pl-stage" id="plstage"><div class="pl-msg" id="plmsg"><div class="pl-spin" aria-hidden="true"></div><p>Threading the projector…</p></div></div>`;
+  if (opts.mount) {
+    opts.mount.insertAdjacentHTML("beforeend", `<div class="pl pl-in ${kids}" id="pl">${stage}</div>`);
+    (opts.bar ?? opts.mount).insertAdjacentHTML(opts.bar ? "beforeend" : "afterend", `<div class="pl-under ${kids}" id="plunder">${bar}</div>`);
+    opts.mount.classList.add("pl-on");
+    opts.mount.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+  } else {
+    document.body.insertAdjacentHTML("beforeend", `<div class="pl pl-full ${kids}" id="pl" role="dialog" aria-modal="true" aria-labelledby="plt">${stage}${bar}</div>`);
+    $("pl").prepend($("plbar"));
+    document.documentElement.classList.add("pl-open");
+  }
   $("plx").addEventListener("click", closePlayer);
-  $("pl").addEventListener("keydown", e => { if (e.key === "Escape" && !document.fullscreenElement) closePlayer(); });
-  document.documentElement.classList.add("pl-open");
-  setTimeout(() => $("plx").focus(), 50);
+  $("plbig").addEventListener("click", () => { const el = $("pl"); (el.requestFullscreen ? el.requestFullscreen() : P?.video?.webkitEnterFullscreen?.())?.catch?.(() => {}); });
+  addEventListener("keydown", escKey);
+  setTimeout(() => $("plx").focus({ preventScroll: true }), 50);
 }
+function escKey(e) { if (e.key === "Escape" && P && !document.fullscreenElement && !P.mount) closePlayer(); }
 const msg = html => { const m = $("plmsg"); if (m) { m.hidden = false; m.innerHTML = html; } };
 
 async function report(path, extra = {}) {
@@ -87,7 +98,9 @@ export async function closePlayer() {
   p.hls?.destroy();
   if (p.video) { p.video.pause(); p.video.removeAttribute("src"); p.video.load(); }
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  $("pl")?.remove();
+  $("pl")?.remove(); $("plunder")?.remove();
+  p.mount?.classList.remove("pl-on");
+  removeEventListener("keydown", escKey);
   document.documentElement.classList.remove("pl-open");
   p.back?.focus?.();
   p.onclose?.();
@@ -143,13 +156,23 @@ async function playbackInfo(item, { direct = true } = {}) {
     url: withKey(state.server + source.TranscodingUrl), hls: true };
 }
 
+// A film this browser can't play without converting the picture: send the member to the Picture House
+// website (owner's choice, 17 Dec 2026), after a short note, with a way to stay.
 function tooHeavy(item, why) {
-  const ff = /Firefox\//.test(navigator.userAgent);
-  msg(`<div class="pl-heavy"><h3>This one plays best in the Picture House app</h3>
-    <p>To play here, ${esc(item.Type === "Episode" ? "this episode" : "this film")} would have to be converted on our shared server, which slows it down for everyone. It plays as it is on the TV and the Fire Stick.</p>
-    ${ff ? `<p>Firefox can't play many of our films directly. Chrome or Safari can.</p>` : /Edg\//.test(navigator.userAgent) ? `<p>On Windows, Edge plays these films once Microsoft's "HEVC Video Extensions" are installed from the Microsoft Store.</p>` : ""}
-    <p><a class="pl-b" href="${watchUrl(item.Id)}" rel="noopener">Watch in the Picture House</a></p>
+  const ff = /Firefox\//.test(navigator.userAgent), edge = /Edg\//.test(navigator.userAgent);
+  let n = 4;
+  msg(`<div class="pl-heavy"><h3>Opening ${esc(item.Type === "Episode" ? "this episode" : "this film")} in the Picture House…</h3>
+    <p>This browser can't play this film's picture format here. <span id="plcount">${n}</span></p>
+    <p><a class="pl-b" id="plgo" href="${watchUrl(item.Id)}" rel="noopener">Go now</a> <button class="pl-b alt" type="button" id="plstay">Stay here</button></p>
+    ${ff ? `<p class="pl-tip">Tip: Chrome or Safari play almost every film right here.</p>` : edge ? `<p class="pl-tip">Tip: install Microsoft's free "HEVC Video Extensions from Device Manufacturer" (or the paid "HEVC Video Extensions") from the Microsoft Store and Edge plays these films here too.</p>` : ""}
     <p class="pl-why">${esc(why.join(", "))}</p></div>`);
+  const p = P;
+  const t = setInterval(() => {
+    if (P !== p) return clearInterval(t);
+    if (--n <= 0) { clearInterval(t); location.href = watchUrl(item.Id); return; }
+    const c = $("plcount"); if (c) c.textContent = n;
+  }, 1000);
+  $("plstay").onclick = () => { clearInterval(t); closePlayer(); };
 }
 
 function subtitleMenu() {
@@ -164,6 +187,7 @@ function subtitleMenu() {
   const def = subs.find(s => eng(s) && s.IsForced) ?? (foreign ? subs.find(s => eng(s) && !/sdh|hearing/i.test(s.DisplayTitle || "")) ?? subs.find(eng) : null);
   sel.value = String(def ? def.Index : -1);
   sel.onchange = () => setSub(+sel.value);
+  $("plsubl").hidden = !subs.length;
   if (def) setSub(def.Index);
 }
 async function setSub(index) {
@@ -248,7 +272,7 @@ function startVideo(p, item, info, from) {
 }
 function wire(p, item, opts) {
   const video = p.video;
-  $("plbar").hidden = false;
+  $("plsubl").hidden = false; $("plbig").hidden = false;
   subtitleMenu();
   report("/Sessions/Playing");
   p.tick = setInterval(() => { if (P === p && !p.video?.paused) report("/Sessions/Playing/Progress", { EventName: "TimeUpdate" }); }, 10000);
@@ -278,8 +302,8 @@ function failed(item, why) {
 // Open the player for a film, episode or series. opts.theme: "kids" for the Kids room look.
 export async function openPlayer(id, opts = {}) {
   if (P) await closePlayer();
-  P = { back: document.activeElement, onclose: opts.onclose };
-  shell(opts.theme);
+  P = { back: document.activeElement, onclose: opts.onclose, mount: opts.mount };
+  shell(opts);
   const p = P;
   try {
     if (!jf.ok) { await connect(); if (p !== P) return; }
