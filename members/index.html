@@ -105,11 +105,15 @@ function whatsOn(id, d) {
     const day = n.today ? "Tonight" : new Date(`${n.date}T12:00:00`).toLocaleDateString("en-IE", { weekday: "long" });
     return `Games night ${day}: ${n.game}`;
   }
+  if (id === "kids") return d.kids?.open ? "Cartoons, films, songs and games" : "Only admins can see it for now";
   return "";
 }
 
 function drawDoors(d) {
-  $("doors").innerHTML = ROOMS.filter(r => r.id !== "lobby").map(r => r.open
+  // Kids' accounts find their own room first
+  const rooms = ROOMS.filter(r => r.id !== "lobby");
+  if (d.kids?.kid && d.kids?.open) rooms.sort((a, b) => (b.id === "kids") - (a.id === "kids"));
+  $("doors").innerHTML = rooms.map(r => r.open
     ? `<a class="door" href="${r.href}"><span class="pic">${PICS[r.id] ?? ""}</span><b>${esc(r.name)}</b><small>${esc(whatsOn(r.id, d))}</small></a>`
     : `<div class="door soon" aria-label="${esc(r.name)}, opening soon"><span class="pic">${PICS[r.id] ?? ""}</span><b>${esc(r.name)}</b><small>Opening soon</small></div>`).join("");
   const f = d.featured, scr = $("doorscr");
