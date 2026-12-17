@@ -146,8 +146,8 @@ async function playbackInfo(item, { direct = true } = {}) {
 function tooHeavy(item, why) {
   const ff = /Firefox\//.test(navigator.userAgent);
   msg(`<div class="pl-heavy"><h3>This one plays best in the Picture House app</h3>
-    <p>To play here, ${esc(item.Type === "Episode" ? "this episode" : "this film")} would have to be converted on our shared server, which slows it down for everyone. It plays as it is on the TV, the Fire Stick and the Picture House website.</p>
-    ${ff ? `<p>Firefox can't play many of our films directly. Chrome, Edge or Safari can.</p>` : ""}
+    <p>To play here, ${esc(item.Type === "Episode" ? "this episode" : "this film")} would have to be converted on our shared server, which slows it down for everyone. It plays as it is on the TV and the Fire Stick.</p>
+    ${ff ? `<p>Firefox can't play many of our films directly. Chrome or Safari can.</p>` : /Edg\//.test(navigator.userAgent) ? `<p>On Windows, Edge plays these films once Microsoft's "HEVC Video Extensions" are installed from the Microsoft Store.</p>` : ""}
     <p><a class="pl-b" href="${watchUrl(item.Id)}" rel="noopener">Watch in the Picture House</a></p>
     <p class="pl-why">${esc(why.join(", "))}</p></div>`);
 }
