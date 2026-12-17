@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset="utf-8"><title>cors test</title><pre id="o">running</pre>
+<script>
+(async()=>{const J="https://onyx.seedhost.eu/williamc/jellyfin",out=[];
+for (const [n,opt] of [["simple GET",{}],["GET with auth header (preflight)",{headers:{"Authorization":'MediaBrowser Client="test", Device="test", DeviceId="test", Version="1"'}}],["POST json (preflight)",{method:"POST",headers:{"Content-Type":"application/json","Authorization":'MediaBrowser Client="test", Device="test", DeviceId="test", Version="1"'},body:"{}"}]]){
+ const url=n.startsWith("POST")?J+"/Users/AuthenticateByName":J+"/System/Info/Public";
+ try{const r=await fetch(url,opt);out.push(n+": HTTP "+r.status+" ACAO="+r.headers.get("access-control-allow-origin"));}catch(e){out.push(n+": BLOCKED "+e.message)}}
+document.getElementById("o").textContent=out.join("\n");})();
+</script>
