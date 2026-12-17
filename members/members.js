@@ -29,6 +29,49 @@ export const img = (id, kind, size) => `${state.server}/Items/${encodeURICompone
 export const watchUrl = id => `${state.server}/web/#/details?id=${encodeURIComponent(id)}`;
 export const posterImg = (id, alt) => `<img src="${img(id, "Primary", "fillHeight=300")}" alt="${esc(alt)}" loading="lazy" onerror="this.remove()">`;
 
+// ─ The member's own Jellyfin sign-in, kept in this browser so rooms can play music
+// straight from the Picture House (as the Jellyfin app does). Jellyfin applies the
+// account's own limits (kids' ratings, libraries); no server key is ever in the page.
+const JF_KEY = "deise-jellyfin", DEV_KEY = "deise-device";
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } },
+  set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+function deviceId() {
+  let d = store.get(DEV_KEY);
+  if (!d) { d = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, "0")).join(""); store.set(DEV_KEY, d); }
+  return d;
+}
+const jfAuthHeader = token => `MediaBrowser Client="Deise Media", Device="${(navigator.userAgent.match(/(Firefox|Edg|Chrome|Safari)/) || ["Browser"])[0]}", DeviceId="${deviceId()}", Version="1.0"${token ? `, Token="${token}"` : ""}`;
+export const jf = {
+  session: store.get(JF_KEY),   // { server, userId, token, name }
+  get ok() { return !!this.session?.token && this.session.server === state.server; },
+  deviceId,
+  async login(username, password) {
+    const res = await fetch(`${state.server}/Users/AuthenticateByName`, {
+      method: "POST", headers: { "Content-Type": "application/json", "Authorization": jfAuthHeader() },
+      body: JSON.stringify({ Username: username, Pw: password }),
+    });
+    if (!res.ok) throw new Error(res.status === 401 ? "That password didn't work." : "The Picture House didn't answer. Try again in a minute.");
+    const out = await res.json();
+    this.session = { server: state.server, userId: out.User.Id, token: out.AccessToken, name: out.User.Name };
+    store.set(JF_KEY, this.session);
+    dispatchEvent(new Event("jf-ready"));
+  },
+  forget() {
+    const s = this.session;
+    if (s?.token) fetch(`${s.server}/Sessions/Logout`, { method: "POST", headers: { "Authorization": jfAuthHeader(s.token) } }).catch(() => {});
+    this.session = null; store.set(JF_KEY, null);
+  },
+  // GET or POST to Jellyfin as the member. A 401 forgets the sign-in so the room can ask again.
+  async api(path, init = {}) {
+    const res = await fetch(`${this.session.server}${path}`, { ...init, headers: { "Content-Type": "application/json", "Authorization": jfAuthHeader(this.session.token), ...(init.headers ?? {}) } });
+    if (res.status === 401) { this.session = null; store.set(JF_KEY, null); throw Object.assign(new Error("Please connect the player again."), { signedOut: true }); }
+    if (!res.ok) throw new Error(`The Picture House answered ${res.status}.`);
+    return res.status === 204 ? null : res.json().catch(() => null);
+  },
+};
+
 export async function call(action, extra = {}) {
   const res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, token: state.token, ...extra }) });
   let out = {};
@@ -75,6 +118,7 @@ export function signOut(expired) {
   if (!expired && state.token) fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout", token: state.token }) }).catch(() => {});
   state.token = null;
   try { localStorage.removeItem(KEY); } catch {}
+  if (!expired) jf.forget();
   showSignin(expired ? "Please sign in again." : "");
 }
 
@@ -127,6 +171,8 @@ export function startRoom({ room, draw, loading }) {
       try { localStorage.setItem(KEY, out.token); } catch {}
       $("pw").value = "";
       await load();
+      // Also sign this browser in to Jellyfin for the music player (best effort; the Sounds room can ask later)
+      if (state.server && !jf.ok) jf.login(username, password).catch(() => {});
     } catch (err) { say($("loginm"), err.message, true); }
     finally { $("loginb").disabled = false; }
   });
