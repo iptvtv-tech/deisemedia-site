@@ -176,6 +176,8 @@
 
 <script type="module">
 import { startRoom, state, $, esc, say, call, img, watchUrl } from "/members/members.js";
+import { bindPlayLinks } from "/members/player.js";
+bindPlayLinks(document, { theme: "kids" });
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let K = null, shelfName = "", shown = 0, onStage = null;
@@ -192,7 +194,7 @@ function stage(f, label) {
     $("pic").innerHTML = f.backdrop ? pic(f.id, "Backdrop/0", "fillWidth=1100", "") : pic(f.id, "Primary", "fillWidth=700", "");
     $("sign").textContent = label;
     $("tname").textContent = f.name;
-    $("tplay").href = watchUrl(f.id); $("tplay").hidden = false;
+    $("tplay").href = watchUrl(f.id); $("tplay").dataset.play = f.id; $("tplay").hidden = false;
     $("tplay").setAttribute("aria-label", `Watch ${f.name}`);
     $("back").hidden = !K.today || f.id === K.today.id;
     setTimeout(() => scr.classList.add("open"), calm ? 0 : 250);
@@ -202,7 +204,7 @@ function stage(f, label) {
 }
 
 function posterCard(f) {
-  return `<a class="pk" href="${watchUrl(f.id)}" rel="noopener"><span class="po">${pic(f.id, "Primary", "fillHeight=360", f.name)}</span><b>${esc(f.name)}</b>${f.year ? `<small>${f.year}</small>` : ""}</a>`;
+  return `<a class="pk" href="${watchUrl(f.id)}" data-play="${esc(f.id)}" rel="noopener"><span class="po">${pic(f.id, "Primary", "fillHeight=360", f.name)}</span><b>${esc(f.name)}</b>${f.year ? `<small>${f.year}</small>` : ""}</a>`;
 }
 function songCard(a) {
   return `<a class="pk sq" href="${watchUrl(a.id)}" rel="noopener"><span class="po">🎵${pic(a.id, "Primary", "fillHeight=300", a.name)}</span><b>${esc(a.name)}</b><small>${esc(a.artist)}</small></a>`;
