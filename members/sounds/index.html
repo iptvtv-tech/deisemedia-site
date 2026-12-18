@@ -172,7 +172,7 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .queue li.now button.go{color:var(--gold2);font-weight:700}
 /* ── the radio, built into the jukebox (a radiogram) ── */
 .jb{--rc:#7fe0a0}
-.jb[data-rband=dance]{--rc:#c58cff}.jb[data-rband=variety]{--rc:#ffd25e}
+.jb[data-rband=dance]{--rc:#c58cff}.jb[data-rband=variety]{--rc:#ffd25e}.jb[data-rband=sport]{--rc:#4fc3f7}
 .stack,.sel,.deck,.arm,.arm-base{transition:opacity .5s,translate .6s cubic-bezier(.5,0,.3,1)}
 .jb.radio .stack,.jb.radio .sel,.jb.radio .deck,.jb.radio .arm,.jb.radio .arm-base{opacity:0;translate:0 14%;pointer-events:none}
 .rwin{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5%;padding:16% 7% 9%;opacity:0;translate:0 -10%;transition:opacity .5s .15s,translate .6s .1s cubic-bezier(.3,.7,.3,1);pointer-events:none}
@@ -209,14 +209,14 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .jb.radio .strips.js,.jb.radio .keys.jk{display:none}
 .jb.radio .strips.rs{display:grid}.jb.radio .keys.rk,.jb.radio .bands{display:flex}
 .bands{gap:8px;justify-content:center;margin-top:10px}
-.bands button{flex:1;max-width:120px;min-height:44px;border-radius:8px;border:0;cursor:pointer;font:inherit;font-weight:800;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#2a0a0e;background:linear-gradient(#fff3d6,#e6cf9a);box-shadow:0 4px 0 #8a6a2a;position:relative}
+.bands button{flex:1;min-width:0;max-width:120px;padding:0 4px;min-height:44px;border-radius:8px;border:0;cursor:pointer;font:inherit;font-weight:800;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#2a0a0e;background:linear-gradient(#fff3d6,#e6cf9a);box-shadow:0 4px 0 #8a6a2a;position:relative}
 .bands button[aria-pressed=true]{transform:translateY(3px);box-shadow:0 1px 0 #8a6a2a;background:linear-gradient(#e6cf9a,#d6b87a)}
 .bands button::after{content:"";position:absolute;top:5px;right:6px;width:7px;height:7px;border-radius:50%;background:#5a3a1a}
 .bands button[aria-pressed=true]::after{background:var(--rc);box-shadow:0 0 8px var(--rc)}
 /* the station list beside the cabinet */
 #rside h2{margin:.2em 0 .6em}
 .presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;align-content:start;--rc:#7fe0a0}
-#rside[data-rband=dance] .presets{--rc:#c58cff}#rside[data-rband=variety] .presets{--rc:#ffd25e}
+#rside[data-rband=dance] .presets{--rc:#c58cff}#rside[data-rband=variety] .presets{--rc:#ffd25e}#rside[data-rband=sport] .presets{--rc:#4fc3f7}
 .pre{display:flex;gap:10px;align-items:center;min-height:56px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer;text-decoration:none}
 .pre:hover{border-color:var(--gold)}
 .pre .num{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;color:#1c0609;background:var(--rc)}
@@ -277,6 +277,7 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
             <button type="button" data-band="dance" aria-pressed="false">Dance</button>
             <button type="button" data-band="irish" aria-pressed="true">Irish</button>
             <button type="button" data-band="variety" aria-pressed="false">Variety</button>
+            <button type="button" data-band="sport" aria-pressed="false">Sport</button>
           </div>
           <label class="jvol"><span>Volume</span><input id="vol" type="range" min="0" max="100" value="90"></label>
           <div class="grille" aria-hidden="true"><div class="meters" id="meters"></div></div>
@@ -726,7 +727,7 @@ const radio = startRadio({ root: $("jb"), jukebox: audio, onChange: s => { radio
 function syncBand() {
   const b = $("jb").dataset.rband;
   $("rside").dataset.rband = b;
-  $("rwband").textContent = { dance: "DANCE", irish: "IRISH", variety: "VARIETY" }[b] || "";
+  $("rwband").textContent = { dance: "DANCE", irish: "IRISH", variety: "VARIETY", sport: "SPORT" }[b] || "";
 }
 function setMode(m) {
   mode = m;
