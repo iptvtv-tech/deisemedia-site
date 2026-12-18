@@ -120,6 +120,9 @@ export function startRadio(opts = {}) {
   try { saved = JSON.parse(localStorage.getItem(KEEP) || "{}"); } catch {}
   let band = BANDS.find(b => b.id === saved.band) || BANDS[1];
   let idx = Math.max(0, band.stations.findIndex(s => s.id === saved.station));
+  // view: the key whose stations are on the dial and in the list. Pressing a key only changes the
+  // view; the station keeps playing until another station is picked (owner's wish, 18 Dec).
+  let view = band;
   let urlAt = 0, on = false, live = false, watchdog = 0, actx = null, drops = 0;
   let now = null, nowTimer = 0, nowSeq = 0, nowOff = !opts.nowPlaying;
   const st = () => band.stations[idx];
@@ -130,18 +133,20 @@ export function startRadio(opts = {}) {
   // ── drawing ──
   const pos = (i, n) => (8 + (i + 0.5) / n * 84).toFixed(2);
   function drawBand() {
-    root.dataset.rband = band.id;
-    for (const b of document.querySelectorAll("#rbands [data-band]")) b.setAttribute("aria-pressed", String(b.dataset.band === band.id));
-    const n = band.stations.length;
+    root.dataset.rband = view.id;
+    for (const b of document.querySelectorAll("#rbands [data-band]")) b.setAttribute("aria-pressed", String(b.dataset.band === view.id));
+    const n = view.stations.length;
     $("rscale").classList.toggle("many", n > 10);
-    $("rscale").innerHTML = band.stations.map((s, i) => `<i style="left:${pos(i, n)}%"><b>${i + 1}</b></i>`).join("");
-    $("rpresets").innerHTML = band.stations.map((s, i) => `<button class="pre" type="button" data-st="${i}" aria-pressed="false"><span class="num">${i + 1}</span><span class="nm"><b>${esc(s.name)}</b><small>${esc(s.tag)}</small></span><span class="live" aria-hidden="true"><i></i><i></i><i></i></span></button>`).join("")
-      + (band.links || []).map(l => `<a class="pre ext" href="${esc(l.href)}" target="_blank" rel="noopener"><span class="num">↗</span><span class="nm"><b>${esc(l.name)}</b><small>${esc(l.tag)}</small></span></a>`).join("");
+    $("rscale").innerHTML = view.stations.map((s, i) => `<i style="left:${pos(i, n)}%"><b>${i + 1}</b></i>`).join("");
+    $("rpresets").innerHTML = view.stations.map((s, i) => `<button class="pre" type="button" data-st="${i}" aria-pressed="false"><span class="num">${i + 1}</span><span class="nm"><b>${esc(s.name)}</b><small>${esc(s.tag)}</small></span><span class="live" aria-hidden="true"><i></i><i></i><i></i></span></button>`).join("")
+      + (view.links || []).map(l => `<a class="pre ext" href="${esc(l.href)}" target="_blank" rel="noopener"><span class="num">↗</span><span class="nm"><b>${esc(l.name)}</b><small>${esc(l.tag)}</small></span></a>`).join("");
     drawStation();
   }
   function drawStation(msg) {
     const s = st(), n = band.stations.length, nx = band.stations[(idx + 1) % n];
+    const here = view === band;
     $("rneedle").style.left = pos(idx, n) + "%";
+    $("rneedle").style.opacity = here ? "" : "0";
     $("rbandl").textContent = `${band.label.toUpperCase()} · ${idx + 1} OF ${n}`;
     $("rname").textContent = s.name;
     $("rtag").textContent = msg || s.tag;
@@ -149,7 +154,7 @@ export function startRadio(opts = {}) {
     $("rnextt").textContent = nx.tag;
     drawCard(s, msg);
     for (const b of $("rpresets").querySelectorAll("[data-st]")) {
-      const me = +b.dataset.st === idx;
+      const me = here && +b.dataset.st === idx;
       b.setAttribute("aria-pressed", String(me));
       b.classList.toggle("on", me && live);
     }
@@ -183,7 +188,8 @@ export function startRadio(opts = {}) {
       : show ? ["ON AIR NOW", show.show, show.ends ? `Until ${clock(show.ends)}` : s.tag]
       : [`${band.label.toUpperCase()} · ${idx + 1} OF ${band.stations.length}`, s.name, s.tag];
     $("rclabel").textContent = label;
-    $("rwband").textContent = on && (song || show) ? `${name} · ${band.label.toUpperCase()}` : band.label.toUpperCase();
+    $("rwband").textContent = view !== band ? `${view.label.toUpperCase()} · PICK A STATION`
+      : on && (song || show) ? `${name} · ${band.label.toUpperCase()}` : band.label.toUpperCase();
     $("rcname").textContent = title;
     $("rcsub").textContent = msg || sub;
   }
@@ -272,8 +278,8 @@ export function startRadio(opts = {}) {
     drawPower(); tell();
   }
   function pick(i, b = band) {
-    const moved = b !== band;
-    band = b; idx = (i + band.stations.length) % band.stations.length;
+    const moved = b !== band || view !== b;
+    band = view = b; idx = (i + band.stations.length) % band.stations.length;
     save();
     if (moved) drawBand(); else drawStation();
     if (on) { urlAt = 0; drops = 0; plainOnly = false; crackle(); tune(); meta(); }
@@ -318,13 +324,13 @@ export function startRadio(opts = {}) {
   $("rbands").addEventListener("click", e => {
     const b = e.target.closest("[data-band]"); if (!b) return;
     const nb = BANDS.find(x => x.id === b.dataset.band);
-    if (nb && nb !== band) pick(0, nb);
+    if (nb && nb !== view) { view = nb; drawBand(); }
   });
   $("rpresets").addEventListener("click", e => {
     const b = e.target.closest("[data-st]"); if (!b) return;
     const i = +b.dataset.st;
-    if (i === idx && on) return power(false);
-    pick(i);
+    if (view === band && i === idx && on) return power(false);
+    pick(i, view);
     power(true);
   });
 
