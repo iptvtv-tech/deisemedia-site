@@ -317,6 +317,36 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .qtools form input{flex:1;min-height:40px;font-size:15px}
 .qtools form .b{min-height:40px;padding:0 12px}
 .qtools .msg{flex-basis:100%;margin:0;min-height:0;font-size:13px}
+/* printed sleeve: shows when there's no cover or artist photo */
+.cv,.cvbig,.sleeve,.av,#bcv,.lbl{isolation:isolate}
+.ph{position:absolute;inset:0;z-index:-1;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;padding:10%;background:repeating-linear-gradient(135deg,#0000 0 10px,#ffffff08 10px 20px),radial-gradient(circle at 30% 25%,#8e1621,#3a0a10 70%);overflow:hidden;text-align:left}
+.ph::before{content:"";position:absolute;right:-18%;top:-18%;width:62%;aspect-ratio:1;border-radius:50%;background:repeating-radial-gradient(circle,#0e0e0e 0 2px,#1c1c1c 2px 3px);box-shadow:0 0 0 3px #d6aa5244}
+.ph b{position:relative;font-size:clamp(11px,1.2em,17px);line-height:1.15;color:var(--gold2);font-weight:800;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.ph small{position:relative;font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.artist .ph,.av .ph{justify-content:center;align-items:center;text-align:center}.artist .ph::before,.av .ph::before{display:none}
+.lbl .ph,#bcv .ph{display:none}
+/* the artist page: a hero with their backdrop, logo, facts, genres and bio */
+.hero{position:relative;display:flex;gap:22px;align-items:center;flex-wrap:wrap;margin:0 0 18px;padding:22px;border-radius:16px;overflow:hidden;background:linear-gradient(90deg,#1c0609f2 0 35%,#1c0609b0 70%,#1c060966),var(--bd,none) center/cover no-repeat,#2f0c11;border:1px solid var(--line)}
+.hero .av{width:clamp(110px,22vw,170px);aspect-ratio:1;flex:none;border-radius:50%;overflow:hidden;position:relative;border:3px solid var(--gold);box-shadow:0 10px 30px #000a}
+.hero .av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hinfo{flex:1 1 280px;min-width:0}
+.hinfo .logo{display:block;max-width:min(320px,100%);max-height:110px;object-fit:contain;object-position:left center;margin:0 0 8px;filter:drop-shadow(0 2px 8px #000)}
+.hinfo h2{margin:0 0 6px}
+.facts{margin:0 0 8px;color:var(--gold2);font-weight:600}
+.gtags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.gtags span{padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--gold2);background:#4a141a;border:1px solid var(--line)}
+.about{max-width:760px;margin:0 0 22px}
+.bio p{margin:0 0 .7em;line-height:1.55}
+.bio[data-open=false]{max-height:7.6em;overflow:hidden;-webkit-mask:linear-gradient(#000 60%,transparent);mask:linear-gradient(#000 60%,transparent)}
+.more2{font-weight:700;margin:0 0 10px}
+/* now playing: who's on the jukebox */
+.nowart{display:flex;gap:14px;align-items:flex-start;max-width:520px;margin:6px 0 14px;padding:14px}
+.nowart .av{width:72px;height:72px;flex:none;border-radius:50%;overflow:hidden;position:relative;border:2px solid var(--gold)}
+.nowart .av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.nowart small{display:block;font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--gold)}
+.nowart b{display:block;font-size:17px;color:var(--gold2)}
+.nowart .f{font-size:13px;color:var(--dim);margin:2px 0 4px}
+.nowart p{margin:0 0 6px;font-size:14px;line-height:1.45;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 /* back up to the jukebox */
 .tojb{position:fixed;left:max(3vw,12px);bottom:calc(var(--barh,16px) + env(safe-area-inset-bottom));z-index:19;min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--gold);background:#2a0a0e;color:var(--gold2);font:inherit;font-weight:700;box-shadow:0 8px 20px #000a;cursor:pointer}
 body.hasbar .tojb{--barh:104px}
@@ -378,6 +408,7 @@ body.hasbar .tojb{--barh:104px}
         <span class="why" id="rwhy">The shared music library</span>
         <p id="rtext">Pick an album below, search for a song, or press <b>Pick for me</b> and the jukebox chooses.</p>
         <p><button class="b" type="button" id="rplay" hidden>Play the record of the week</button></p>
+        <div class="card nowart" id="nowart" hidden aria-live="polite"></div>
         <div class="card connect" id="connect" hidden>
           <h3>Connect the player</h3>
           <p>To play music here, enter your Picture House password once more. This browser then stays signed in for music, like the Jellyfin app does.</p>
@@ -477,7 +508,13 @@ const MUSIC_LIBRARY = "7e64e319657a9516ec78490da03edccb";
 let data = null;
 const lib = () => data?.music?.library || MUSIC_LIBRARY;
 const cover = (id, size = 300) => `${state.server}/Items/${encodeURIComponent(id)}/Images/Primary?fillWidth=${size}&fillHeight=${size}&quality=85`;
-const coverImg = (id, size) => id ? `<img src="${cover(id, size)}" alt="" loading="lazy" onerror="this.remove()">` : "";
+// A picture with a stand-in: if the album has no cover, try the artist's photo, then show the printed sleeve underneath
+const coverImg = (id, size, fb) => id ? `<img src="${cover(id, size)}" alt="" loading="lazy"${fb ? ` data-fb="${esc(cover(fb, size))}"` : ""} onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.dataset.fb=''}else this.remove()">` : (fb ? coverImg(fb, size) : "");
+const sleeve = (title, by) => `<span class="ph" aria-hidden="true"><b>${esc(title)}</b>${by ? `<small>${esc(by)}</small>` : ""}</span>`;
+const artistOf = a => a.AlbumArtists?.[0]?.Id || "";
+// an album's cover, or its artist's photo when it has none, over a printed sleeve
+const albumArt = (a, size) => sleeve(a.Name, a.AlbumArtist) + (a.ImageTags?.Primary ? coverImg(a.Id, size, artistOf(a)) : coverImg(artistOf(a), size));
+const trackArt = (t, size) => coverImg(t.albumId, size, t.artistIds?.[0]);
 const mins = t => { t = Math.max(0, Math.floor(t || 0)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
 const ticks = r => (r || 0) / 1e7;
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -507,13 +544,13 @@ const engine = makeEngine({ api: p => jf.api(p), uid, lib: () => lib(), q });
 const ALB_FIELDS = "ProductionYear,Genres";
 const albumsQuery = extra => `/Items?${q({ userId: uid(), ParentId: lib(), Recursive: "true", IncludeItemTypes: "MusicAlbum", Fields: ALB_FIELDS, EnableUserData: "true", ...extra })}`;
 const songsQuery = extra => `/Items?${q({ userId: uid(), ParentId: lib(), Recursive: "true", IncludeItemTypes: "Audio", Fields: "Genres,ProductionYear,PremiereDate", EnableUserData: "true", ...extra })}`;
-const albumCard = a => `<button class="alb" type="button" data-album="${esc(a.Id)}"><span class="cv">${coverImg(a.Id, 300)}</span><b>${esc(a.Name)}</b><small>${esc([a.AlbumArtist, a.ProductionYear].filter(Boolean).join(" · "))}</small></button>`;
-const artistCard = a => `<button class="alb artist" type="button" data-artist="${esc(a.Id)}" data-name="${esc(a.Name)}"><span class="cv">${coverImg(a.Id, 300)}</span><b>${esc(a.Name)}</b></button>`;
+const albumCard = a => `<button class="alb" type="button" data-album="${esc(a.Id)}"><span class="cv">${albumArt(a, 300)}</span><b>${esc(a.Name)}</b><small>${esc([a.AlbumArtist, a.ProductionYear].filter(Boolean).join(" · "))}</small></button>`;
+const artistCard = a => `<button class="alb artist" type="button" data-artist="${esc(a.Id)}" data-name="${esc(a.Name)}"><span class="cv">${sleeve(a.Name)}${coverImg(a.Id, 300)}</span><b>${esc(a.Name)}</b></button>`;
 const grid = (items, card) => items.length ? `<div class="albums">${items.map(card).join("")}</div>` : "";
 const shelf = (title, inner, extra = "") => inner ? `<section class="shelf"><h3>${esc(title)}${extra}</h3>${inner}</section>` : "";
 const row = (items, card) => items.length ? `<div class="row">${items.map(card).join("")}</div>` : "";
 const lists = {};   // song lists on screen, by name, for their play / ♥ / mix / + buttons
-const songCard = (key, i) => t => `<button class="alb song" type="button" data-l="${key}" data-i="${i.n++}"><span class="cv">${coverImg(t.albumId, 300)}</span><b>${esc(t.name)}</b><small>${esc(t.artist)}</small></button>`;
+const songCard = (key, i) => t => `<button class="alb song" type="button" data-l="${key}" data-i="${i.n++}"><span class="cv">${sleeve(t.album || t.name, t.artist)}${trackArt(t, 300)}</span><b>${esc(t.name)}</b><small>${esc(t.artist)}</small></button>`;
 const songRow = (key, list) => { lists[key] = list; const i = { n: 0 }; return row(list, songCard(key, i)); };
 const trackList = (key, list, withAlbum = false) => { lists[key] = list; return `<ol class="tracks">${list.map((t, i) => `<li data-tid="${esc(t.id)}"><button class="tp" type="button" data-l="${key}" data-i="${i}"><span class="n">${withAlbum ? "" : (t.n ?? i + 1)}</span><span class="t">${esc(t.name)}<small>${esc(withAlbum ? [t.artist, t.album].filter(Boolean).join(" · ") : t.artist)}</small></span><span class="d">${mins(t.secs)}</span></button>
   <button class="heart" type="button" data-fav="${esc(t.id)}" aria-pressed="${t.fav}" aria-label="Heart ${esc(t.name)}">♥</button><button class="mixb" type="button" data-mix="${key}:${i}" aria-label="Start a mix from ${esc(t.name)}" title="Mix from this song">✦</button><button class="addq" type="button" data-addq="${key}:${i}" aria-label="Add ${esc(t.name)} to the queue">+</button></li>`).join("")}</ol>`; };
@@ -623,34 +660,50 @@ const VIEWS = {
   async album(v) {
     busy("Opening…");
     const [a, tr] = await Promise.all([
-      jf.api(`/Items?${q({ userId: uid(), Ids: v.id, Fields: ALB_FIELDS, EnableUserData: "true" })}`),
+      jf.api(`/Items?${q({ userId: uid(), Ids: v.id, Fields: "ProductionYear,Genres,Overview,Studios", EnableUserData: "true" })}`),
       jf.api(`/Items?${q({ userId: uid(), ParentId: v.id, IncludeItemTypes: "Audio", Recursive: "true", SortBy: "ParentIndexNumber,IndexNumber,SortName", Fields: "Genres,ProductionYear", EnableUserData: "true" })}`),
     ]);
     const al = a.Items[0] ?? { Name: "Album" };
     const songs = tr.Items.map(track);
     const total = songs.reduce((s, t) => s + t.secs, 0);
-    const artistId = al.AlbumArtists?.[0]?.Id;
+    const artistId = artistOf(al);
     const fav = !!al.UserData?.IsFavorite;
-    return backBtn() + `<div class="albumview"><div class="cvbig">${coverImg(v.id, 440)}</div><div>
-      <h2>${esc(al.Name)}</h2><p class="muted">${artistId ? `<button class="linkbtn" type="button" data-artist="${esc(artistId)}" data-name="${esc(al.AlbumArtist)}">${esc(al.AlbumArtist)}</button> · ` : esc(al.AlbumArtist ? `${al.AlbumArtist} · ` : "")}${esc([al.ProductionYear, `${songs.length} tracks`, `${Math.round(total / 60)} min`].filter(Boolean).join(" · "))}</p>
+    const genres = tidyGenres(al.Genres).slice(0, 5);
+    const label = al.Studios?.[0]?.Name;
+    return backBtn() + `<div class="albumview"><div class="cvbig">${albumArt(al, 440)}</div><div>
+      <h2>${esc(al.Name)}</h2><p class="muted">${artistId ? `<button class="linkbtn" type="button" data-artist="${esc(artistId)}" data-name="${esc(al.AlbumArtist)}">${esc(al.AlbumArtist)}</button> · ` : esc(al.AlbumArtist ? `${al.AlbumArtist} · ` : "")}${esc([al.ProductionYear, `${songs.length} tracks`, `${Math.round(total / 60)} min`, label].filter(Boolean).join(" · "))}</p>
+      ${genres.length ? `<div class="gtags">${genres.map(g => `<span>${esc(g)}</span>`).join("")}</div>` : ""}
       <div class="acts"><button class="b" type="button" data-playl="album">▶ Play</button><button class="b alt" type="button" data-shufl="album">Shuffle</button><button class="b alt" type="button" data-mixl="album">✦ Mix like this</button><button class="b alt" type="button" data-queuel="album">+ Queue all</button><button class="b alt" type="button" data-fav="${esc(v.id)}" aria-pressed="${fav}">♥ ${fav ? "Hearted" : "Heart it"}</button></div>
+      ${al.Overview ? `<div class="about"><h3>About this album</h3>${bio(al.Overview)}</div>` : ""}
       ${trackList("album", songs)}</div></div>`;
   },
   async artist(v) {
     busy("Opening…");
-    const [albs, top, sim] = await Promise.all([
+    const [info, albs, top, sim] = await Promise.all([
+      artistInfo(v.id),
       jf.api(albumsQuery({ AlbumArtistIds: v.id, SortBy: "ProductionYear,SortName", Limit: 200 })),
       jf.api(songsQuery({ ArtistIds: v.id, SortBy: "PlayCount,Random", SortOrder: "Descending", Limit: 40 })),
       jf.api(`/Items/${encodeURIComponent(v.id)}/Similar?${q({ userId: uid(), Limit: 12 })}`).catch(() => ({ Items: [] })),
     ]);
+    const name = info?.Name || v.name;
     const songs = engineChoose(top.Items.map(track), 8);
     const simArtists = (sim.Items || []).filter(x => x.Type === "MusicArtist");
-    return backBtn() + `<div class="ahead"><span class="av">${coverImg(v.id, 240)}</span><div><h2>${esc(v.name)}</h2>
-      <p class="muted">${albs.TotalRecordCount} album${albs.TotalRecordCount === 1 ? "" : "s"}</p>
-      <div class="acts"><button class="b" type="button" data-amix="${esc(v.id)}">✦ Play a mix</button><button class="b alt" type="button" data-ashuf="${esc(v.id)}">Shuffle all their songs</button></div></div></div>`
+    const facts = artistFacts(info);
+    const genres = tidyGenres(info?.Genres).slice(0, 6);
+    const links = (info?.ExternalUrls || []).filter(x => /^https:\/\//.test(x.Url)).slice(0, 3);
+    const backdrop = info?.BackdropImageTags?.length ? `${state.server}/Items/${encodeURIComponent(v.id)}/Images/Backdrop/0?fillWidth=1400&quality=70` : "";
+    const logo = info?.ImageTags?.Logo ? `${state.server}/Items/${encodeURIComponent(v.id)}/Images/Logo?fillWidth=480&quality=90` : "";
+    return backBtn() + `<div class="hero"${backdrop ? ` style="--bd:url('${esc(backdrop)}')"` : ""}>
+      <span class="av">${sleeve(name)}${coverImg(v.id, 320)}</span>
+      <div class="hinfo">${logo ? `<img class="logo" src="${esc(logo)}" alt="${esc(name)}" onerror="this.replaceWith(Object.assign(document.createElement('h2'),{textContent:this.alt}))">` : `<h2>${esc(name)}</h2>`}
+        <p class="facts">${esc([...facts, `${albs.TotalRecordCount} album${albs.TotalRecordCount === 1 ? "" : "s"} here`].join(" · "))}</p>
+        ${genres.length ? `<div class="gtags">${genres.map(g => `<span>${esc(g)}</span>`).join("")}</div>` : ""}
+        <div class="acts"><button class="b" type="button" data-amix="${esc(v.id)}">✦ Play a mix</button><button class="b alt" type="button" data-ashuf="${esc(v.id)}">Shuffle all their songs</button><button class="b alt" type="button" data-fav="${esc(v.id)}" aria-pressed="${!!info?.UserData?.IsFavorite}">♥ ${info?.UserData?.IsFavorite ? "Hearted" : "Heart it"}</button></div>
+      </div></div>`
+      + (info?.Overview ? `<div class="about"><h3>About ${esc(name)}</h3>${bio(info.Overview)}${links.length ? `<p class="muted">More: ${links.map(l => `<a href="${esc(l.Url)}" target="_blank" rel="noopener noreferrer">${esc(l.Name.replace(/ Artist$/, ""))}</a>`).join(" · ")}</p>` : ""}</div>` : "")
       + (songs.length ? `<h3>Top songs</h3>${trackList("top", songs, true)}` : "")
       + (albs.Items.length ? `<h3 style="margin-top:22px">Albums</h3>${grid(albs.Items, albumCard)}` : "")
-      + (simArtists.length ? `<h3 style="margin-top:22px">If you like ${esc(v.name)}</h3>${row(simArtists, artistCard)}` : "");
+      + (simArtists.length ? `<h3 style="margin-top:22px">If you like ${esc(name)}</h3>${row(simArtists, artistCard)}` : "");
   },
   async search(v) {
     const term = v.term;
@@ -665,6 +718,25 @@ const VIEWS = {
       + (songs.length ? `<h3 style="margin-top:20px">Songs</h3>${trackList("found", songs, true)}` : "")
       || `<p class="muted">Nothing found for "${esc(term)}". Ask for the artist in Add music below.</p>`;
   },
+};
+// ── artist and album info ──
+const artistCache = new Map();
+function artistInfo(id) {
+  if (!id) return Promise.resolve(null);
+  if (!artistCache.has(id)) artistCache.set(id, jf.api(`/Items?${q({ userId: uid(), Ids: id, Fields: "Overview,Genres,PremiereDate,EndDate,ProductionLocations,ExternalUrls", EnableUserData: "true" })}`).then(r => r.Items?.[0] || null).catch(() => { artistCache.delete(id); return null; }));
+  return artistCache.get(id);
+}
+const tidyGenres = list => { const seen = new Set(); return (list || []).filter(g => g && !JUNK_GENRE.test(g)).map(g => g.replace(/\b\w/g, c => c.toUpperCase())).filter(g => !seen.has(g.toLowerCase()) && seen.add(g.toLowerCase())); };
+function artistFacts(a) {
+  if (!a) return [];
+  const from = a.PremiereDate ? +a.PremiereDate.slice(0, 4) : 0, to = a.EndDate ? +a.EndDate.slice(0, 4) : 0;
+  const place = (a.ProductionLocations || []).slice(-1)[0];
+  return [from ? (to ? `${from}–${to}` : `Since ${from}`) : "", place || ""].filter(Boolean);
+}
+// a long bio: the first part shows, Read more opens the rest
+const bio = text => {
+  const paras = String(text).split(/\n\s*\n|\r?\n/).map(x => x.trim()).filter(Boolean);
+  return `<div class="bio" data-open="false">${paras.map(p => `<p>${esc(p)}</p>`).join("")}</div>${String(text).length > 320 ? `<button class="linkbtn more2" type="button" data-bio>Read more</button>` : ""}`;
 };
 const engineChoose = (list, n) => { const seen = new Set(); return list.filter(t => { const k = songKey(t); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, n); };
 
@@ -686,7 +758,7 @@ function drawCrate() {
   if (!crate.length) { box.innerHTML = `<p class="muted">The crate's empty.</p>`; return; }
   const shown = Array.from({ length: Math.min(6, crate.length) }, (_, k) => crate[(crateAt + k) % crate.length]);
   const a = shown[0];
-  box.innerHTML = `<div class="sleeves">${shown.map((x, k) => `<button class="sleeve" type="button" style="--k:${k}" data-album="${esc(x.Id)}" aria-label="${esc(x.Name)}"${k ? ` tabindex="-1"` : ""}>${coverImg(x.Id, 300)}</button>`).reverse().join("")}</div>
+  box.innerHTML = `<div class="sleeves">${shown.map((x, k) => `<button class="sleeve" type="button" style="--k:${k}" data-album="${esc(x.Id)}" aria-label="${esc(x.Name)}"${k ? ` tabindex="-1"` : ""}>${albumArt(x, 300)}</button>`).reverse().join("")}</div>
     <div class="info"><h4>${esc(a.Name)}</h4><p>${esc([a.AlbumArtist, a.ProductionYear].filter(Boolean).join(" · "))}</p>
     <div class="acts"><button class="b" type="button" data-cplay="${esc(a.Id)}">▶ Play it</button><button class="b alt" type="button" data-dig="next">Flick on ›</button><button class="b alt" type="button" data-album="${esc(a.Id)}">Look inside</button></div>
     <p class="muted" style="margin-top:10px">${crateAt + 1} of ${crate.length}</p></div>`;
@@ -750,6 +822,7 @@ const listAt = s => { const [k, i] = String(s).split(":"); return [lists[k] || [
 $("view").addEventListener("click", e => {
   const t = e.target, d = sel => t.closest(sel);
   let b;
+  if ((b = d("[data-bio]"))) { const box = b.previousElementSibling, open = box.dataset.open !== "true"; box.dataset.open = String(open); b.textContent = open ? "Show less" : "Read more"; return; }
   if ((b = d("[data-fav]"))) return heart(b.dataset.fav, b);
   if ((b = d("[data-cplay]"))) return mixAndPlay(async () => (await jf.api(songsQuery({ ParentId: b.dataset.cplay, SortBy: "ParentIndexNumber,IndexNumber,SortName" }))).Items.map(track));
   if ((b = d("[data-dig]"))) return b.dataset.dig === "next" ? flick() : newCrate().then(drawCrate).catch(lost);
@@ -815,9 +888,26 @@ function goTo(i) {
   audio.play().catch(() => {});
   reported = t.id;
   drawStrips(); drawBar(); drawQueue(); markNow();
-  jukeMeta();
+  jukeMeta(); drawNowArtist(t);
   if (at >= queue.length - 2 && keepOn()) keepGoing();
 }
+// Who's on the jukebox: the artist's photo, facts and the start of their bio, beside the jukebox
+let nowArtistId = null;
+async function drawNowArtist(t) {
+  const id = t?.artistIds?.[0];
+  if (!id) { $("nowart").hidden = true; nowArtistId = null; return; }
+  if (id === nowArtistId) return;
+  nowArtistId = id;
+  const a = await artistInfo(id);
+  if (nowArtistId !== id) return;
+  if (!a) { $("nowart").hidden = true; return; }
+  const facts = artistFacts(a), g = tidyGenres(a.Genres).slice(0, 2);
+  $("nowart").innerHTML = `<span class="av">${sleeve(a.Name)}${coverImg(id, 160)}</span><div style="min-width:0"><small>ON THE JUKEBOX</small><b>${esc(a.Name)}</b>
+    <div class="f">${esc([...facts, ...g].join(" · "))}</div>${a.Overview ? `<p>${esc(a.Overview)}</p>` : ""}
+    <button class="linkbtn" type="button" data-artist="${esc(id)}" data-name="${esc(a.Name)}">Artist page</button></div>`;
+  $("nowart").hidden = false;
+}
+$("nowart").addEventListener("click", e => { const b = e.target.closest("[data-artist]"); if (!b) return; go({ kind: "artist", id: b.dataset.artist, name: b.dataset.name }); $("browse").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" }); });
 // Keep it going: near the end of the queue, add songs like the last few that played
 const keepOn = () => $("keepon").checked;
 let topping = null;
@@ -858,7 +948,7 @@ $("stack").innerHTML = Array.from({ length: STACK }, (_, i) => `<i style="--i:${
 let swapping = false, swapGen = 0;
 function swapRecord(t, newAlbum) {
   const disc = $("disc"), gen = ++swapGen;
-  const setLabel = () => { $("lbl").innerHTML = (t.albumId ? coverImg(t.albumId, 300) : "") + "<b>D</b>"; };
+  const setLabel = () => { $("lbl").innerHTML = trackArt(t, 300) + "<b>D</b>"; };
   if (calm) return setLabel();
   swapping = true; armUpdate();
   disc.classList.remove("in", "rise", "lifting");
@@ -985,7 +1075,7 @@ function drawBar() {
   $("bar").hidden = !show; document.body.classList.toggle("hasbar", show);
   if (!show) { $("queue").hidden = true; return; }
   $("btitle").textContent = t.name; $("bartist").textContent = [t.artist, t.album].filter(Boolean).join(" · ");
-  $("bcv").innerHTML = coverImg(t.albumId, 120);
+  $("bcv").innerHTML = trackArt(t, 120);
 }
 function drawQueue() {
   $("qlist").innerHTML = queue.map((t, i) => `<li class="${i === at ? "now" : ""}"><button class="go" type="button" data-qgo="${i}">${esc(t.name)}<small>${esc(t.artist)}</small></button>

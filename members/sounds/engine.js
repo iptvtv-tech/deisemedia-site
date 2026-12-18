@@ -109,6 +109,23 @@ export function makeEngine({ api, uid, lib, q }) {
   const items = async extra => (await api(`/Items?${q({ userId: uid(), ParentId: lib(), Recursive: "true", IncludeItemTypes: "Audio", Fields: FIELDS, EnableUserData: "true", ...extra })}`)).Items.map(track);
   const decadeYears = y => Array.from({ length: 10 }, (_, i) => Math.floor(y / 10) * 10 + i).join(",");
 
+  // Many songs have no genre tag of their own: borrow the artist's genres
+  // (Jellyfin fills those from MusicBrainz/AudioDB) so "more like this" still works.
+  const artistGenres = new Map();
+  async function fillGenres(list) {
+    const need = [...new Set(list.filter(t => !t.genres.length).flatMap(t => t.artistIds))].filter(id => !artistGenres.has(id));
+    for (let i = 0; i < need.length; i += 40) {
+      const ids = need.slice(i, i + 40);
+      ids.forEach(id => artistGenres.set(id, []));
+      try {
+        const r = await api(`/Items?${q({ userId: uid(), Ids: ids.join(","), Fields: "Genres" })}`);
+        for (const a of r.Items ?? []) artistGenres.set(a.Id, track({ Genres: a.Genres }).genres);
+      } catch { /* leave them empty */ }
+    }
+    for (const t of list) if (!t.genres.length) t.genres = [...new Set(t.artistIds.flatMap(id => artistGenres.get(id) ?? []))];
+    return list;
+  }
+
   async function candidates(seeds) {
     const jobs = [];
     for (const s of seeds.slice(-2)) jobs.push(api(`/Items/${encodeURIComponent(s.id)}/InstantMix?${q({ userId: uid(), Limit: 80, Fields: FIELDS, EnableUserData: "true" })}`).then(r => r.Items.map(track)));
@@ -118,7 +135,9 @@ export function makeEngine({ api, uid, lib, q }) {
     if (yr) jobs.push(items({ Years: decadeYears(yr), SortBy: "Random", Limit: 60 }));
     jobs.push(items({ SortBy: "Random", Limit: 60 }));
     const lists = await Promise.allSettled(jobs);
-    return lists.flatMap(r => r.status === "fulfilled" ? r.value : []);
+    const all = lists.flatMap(r => r.status === "fulfilled" ? r.value : []);
+    await fillGenres([...seeds, ...all]);
+    return all;
   }
 
   return {
