@@ -155,7 +155,7 @@ export function makeEngine({ api, uid, lib, q }) {
     },
     // A whole artist, best-known songs first, as a mix
     async artistMix(artistId, n = 30) {
-      const own = await items({ ArtistIds: artistId, SortBy: "Random", Limit: 60 });
+      const own = (await items({ ArtistIds: artistId, SortBy: "Random", Limit: 60 })).filter(t => t.artistIds.length ? t.artistIds.includes(artistId) : true);
       if (!own.length) return [];
       const top = [...own].sort((a, b) => b.plays - a.plays || (b.fav - a.fav));
       const seeds = top.slice(0, 2);
