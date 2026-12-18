@@ -1,7 +1,7 @@
 // The DJ corner under the Dance stations: a little party drawn in SVG (no picture files).
 // The lights come up while a Dance station plays; the crowd bounces to the real beat when the page can
 // measure it (--kick, set by the Sounds page) and only sways gently otherwise. Hats and props follow
-// the calendar; the owner picks "party days" for a balloon party. Tap the DJ for an air horn and a cheer.
+// the calendar; the owner picks "party days" for a balloon party. Tap the DJ for a cheer, a bass drop or a new look.
 
 const NS = "http://www.w3.org/2000/svg";
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -128,8 +128,6 @@ const STYLE = `
 .party:not(.lit) .room{opacity:.45}
 .party .lights,.party .lasers,.party .smoke{opacity:0;transition:opacity .8s}
 .party.lit .lights,.party.lit .lasers,.party.lit .smoke{opacity:1}
-.party .spots{transform-box:view-box;transform-origin:180px 26px;animation:spin 9s linear infinite}
-.party .spots circle{fill:var(--pc);opacity:.55}
 .party .lasers{transform-box:view-box;transform-origin:180px 118px;animation:sweep 3.2s ease-in-out infinite alternate}
 .party .lasers path{stroke:currentColor;color:var(--pc);stroke-width:calc(1.4px + var(--kick) * 3.2px);opacity:calc(.5 + var(--kick) * .5);filter:drop-shadow(0 0 calc(2px + var(--kick) * 7px) currentColor)}
 .party.lit .lasers path{animation:lcol 7s linear infinite}
@@ -302,10 +300,6 @@ export function startParty(opts) {
   ]));
   const room = g("room");
   room.append(el("rect", { width: 360, height: 230, fill: "url(#pglow)" }), el("rect", { y: 168, width: 360, height: 62, fill: "url(#pfloor)" }));
-  // moving light spots (the owner asked for no mirror ball)
-  const spots = g("spots lights");
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, d = 60 + (i % 3) * 45; spots.append(el("circle", { cx: 180 + Math.cos(a) * d * 1.4, cy: 26 + Math.abs(Math.sin(a)) * d, r: 2.2 + (i % 3) })); }
-  room.append(spots);
   // lasers from the booth
   const lasers = g("lasers", [-50, -20, 10, 40].map(dx => el("path", { d: `M180 118 L${180 + dx * 4} -40` })));
   room.append(lasers);
@@ -401,29 +395,9 @@ export function startParty(opts) {
   box.append(svg, tag, hypeEl, strobeEl);
   opts.mount.append(box);
 
-  // ── tap the DJ: an air horn (made here, no sound files) and a cheer ──
+  // ── tap the DJ: a cheer, a bass drop, a new look; quick taps fill the hype meter ──
   let actx = null, cheerT = 0;
-  function horn() {
-    try {
-      actx ||= new (window.AudioContext || window.webkitAudioContext)();
-      if (actx.state === "suspended") actx.resume();
-      let vol = 0.9; try { const v = parseFloat(localStorage.getItem("deise-volume")); if (v >= 0 && v <= 1) vol = v; } catch {}
-      const out = actx.createGain(); out.gain.value = 0.16 * vol;
-      const lp = actx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2400;
-      lp.connect(out).connect(actx.destination);
-      const t0 = actx.currentTime;
-      [[0, .14], [.2, .14], [.4, .55]].forEach(([at, len]) => {
-        for (const f of [466, 470, 587]) {
-          const o = actx.createOscillator(), gn = actx.createGain();
-          o.type = "sawtooth"; o.frequency.setValueAtTime(f * 0.97, t0 + at); o.frequency.linearRampToValueAtTime(f, t0 + at + 0.05);
-          gn.gain.setValueAtTime(0, t0 + at); gn.gain.linearRampToValueAtTime(0.33, t0 + at + 0.02); gn.gain.setValueAtTime(0.33, t0 + at + len - 0.04); gn.gain.linearRampToValueAtTime(0, t0 + at + len);
-          o.connect(gn).connect(lp); o.start(t0 + at); o.stop(t0 + at + len + 0.02);
-        }
-      });
-    } catch {}
-  }
   function cheer() {
-    horn();
     if (calm) return;
     box.classList.remove("cheer"); void box.offsetWidth; box.classList.add("cheer"); box.dataset.face = "grin";
     clearTimeout(cheerT); cheerT = setTimeout(() => box.classList.remove("cheer"), 1600);
@@ -431,7 +405,8 @@ export function startParty(opts) {
   // a deep boom for the bass drop
   function boom() {
     try {
-      if (!actx) return;
+      actx ||= new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === "suspended") actx.resume();
       let vol = 0.9; try { const v = parseFloat(localStorage.getItem("deise-volume")); if (v >= 0 && v <= 1) vol = v; } catch {}
       const o = actx.createOscillator(), gn = actx.createGain(), t0 = actx.currentTime;
       o.type = "sine"; o.frequency.setValueAtTime(110, t0); o.frequency.exponentialRampToValueAtTime(38, t0 + 0.7);
@@ -471,7 +446,8 @@ export function startParty(opts) {
   }
   function tap() {
     taps++;
-    horn();
+    // the bass drop's boom plays a second later, so wake the sound up while the tap is fresh
+    try { actx ||= new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch {}
     if (taps % 25 === 0) jelly();
     if (calm) { nextLook(); return; }
     if (box.classList.contains("strobing")) return;
