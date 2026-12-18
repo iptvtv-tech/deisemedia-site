@@ -82,8 +82,18 @@ export const BANDS = [
   ] },
 ];
 
+// Stations whose show and presenter we can show: their page on Onic's web player
+// (Onic's own stations, the Onic-owned locals, and talkSPORT Ireland).
+const ONAIR = {
+  onicrnb: "onicrnb", onichits: "onichits", onic80s: "onic80s", onic90s: "onic90s", onicgold: "onicgold",
+  onicrock: "onicrock", onicalt: "onicalternative", oniccountry: "oniccountry", onicclassical: "onicclassical",
+  onicmovies: "onicmovies", onickids: "onickids", onicseasonal: "onicchristmas",
+  q102: "q102", fm104: "fm104", cork96: "96fm", c103: "c103west", talksport: "talksport", talksport2: "talksport2",
+};
+const NOW_EVERY = 20000;
 const KEEP = "deise-radio";
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clock = iso => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 // The radio lives inside the jukebox cabinet. It draws into these ids:
@@ -101,6 +111,7 @@ export function startRadio(opts = {}) {
   let band = BANDS.find(b => b.id === saved.band) || BANDS[1];
   let idx = Math.max(0, band.stations.findIndex(s => s.id === saved.station));
   let urlAt = 0, on = false, live = false, watchdog = 0, actx = null, drops = 0;
+  let now = null, nowTimer = 0, nowSeq = 0, nowOff = !opts.nowPlaying;
   const st = () => band.stations[idx];
   const save = () => { try { localStorage.setItem(KEEP, JSON.stringify({ band: band.id, station: st().id })); } catch {} };
   const tell = () => opts.onChange?.({ on, live });
@@ -121,9 +132,21 @@ export function startRadio(opts = {}) {
   function drawStation(msg) {
     const s = st(), n = band.stations.length, nx = band.stations[(idx + 1) % n];
     $("rneedle").style.left = pos(idx, n) + "%";
-    $("rbandl").textContent = `${band.label.toUpperCase()} · ${idx + 1} OF ${n}`;
-    $("rname").textContent = s.name;
-    $("rtag").textContent = msg || s.tag;
+    const song = live && now?.now, show = live && now?.show;
+    if (song) {
+      $("rbandl").textContent = "NOW PLAYING";
+      $("rname").textContent = song.song;
+      $("rtag").textContent = msg || `${song.artist} · ${s.name}`;
+    } else if (show) {
+      $("rbandl").textContent = "ON AIR NOW";
+      $("rname").textContent = show.show;
+      $("rtag").textContent = msg || (show.ends ? `${s.name} · until ${clock(show.ends)}` : s.name);
+    } else {
+      $("rbandl").textContent = `${band.label.toUpperCase()} · ${idx + 1} OF ${n}`;
+      $("rname").textContent = s.name;
+      $("rtag").textContent = msg || s.tag;
+    }
+    drawCard(s, song, show);
     $("rnextn").textContent = nx.name;
     $("rnextt").textContent = nx.tag;
     for (const b of $("rpresets").querySelectorAll("[data-st]")) {
@@ -132,13 +155,66 @@ export function startRadio(opts = {}) {
       b.classList.toggle("on", me && live);
     }
   }
+  // the station card in the dial window: an enamel badge with the dial number, or the record's cover
+  function drawCard(s, song, show) {
+    if (!$("rcard")) return;
+    const art = song?.art;
+    const badge = $("rbadge");
+    if (art) {
+      if (badge.dataset.art !== art) {
+        badge.dataset.art = art;
+        badge.textContent = "";
+        const img = new Image();
+        img.alt = ""; img.decoding = "async"; img.referrerPolicy = "no-referrer";
+        img.onerror = () => { if (badge.dataset.art === art) { badge.dataset.art = ""; root.classList.remove("r-art"); badge.textContent = String(idx + 1); } };
+        img.src = art;
+        badge.append(img);
+      }
+    } else {
+      badge.dataset.art = "";
+      badge.textContent = on ? String(idx + 1) : "D";
+    }
+    cls("r-art", !!art);
+    $("rcname").textContent = on ? s.name : "Déise Radio";
+    $("rcsub").textContent = !on ? "Press ▶ to switch on" : song ? `${song.artist} · ${song.song}` : show ? show.show : s.tag;
+    const box = $("ronair");
+    if (box) {
+      box.hidden = !show;
+      if (show) {
+        $("ronairt").textContent = show.show;
+        $("ronairs").textContent = `${s.name}${show.ends ? ` · until ${clock(show.ends)}` : ""}`;
+        const pic = $("ronairp");
+        if (show.photo) { if (pic.getAttribute("src") !== show.photo) pic.src = show.photo; pic.hidden = false; } else pic.hidden = true;
+      }
+    }
+  }
   function drawPower() {
     cls("r-on", on);
     $("rpower").textContent = on ? "■" : "▶";
     $("rpower").setAttribute("aria-label", on ? "Turn the radio off" : "Turn the radio on");
     drawStation();
   }
-  function setLive(v) { live = v; cls("r-locked", v); if (v) cls("r-tuning", false); drawStation(); tell(); }
+  function setLive(v) { live = v; cls("r-locked", v); if (v) cls("r-tuning", false); drawStation(); tell(); if (v) nowPoll(); }
+
+  // ── what's playing: asked of the members' function every 20 s while a station plays ──
+  function nowClear() { clearTimeout(nowTimer); nowSeq++; now = null; }
+  async function nowPoll() {
+    clearTimeout(nowTimer);
+    if (!on || !live || nowOff) return;
+    const seq = ++nowSeq, s = st();
+    try {
+      const d = await opts.nowPlaying(s.urls[urlAt], ONAIR[s.id] ? `onic:${ONAIR[s.id]}` : "");
+      if (seq !== nowSeq) return;
+      const was = JSON.stringify(now);
+      now = d && (d.now || d.show) ? d : null;
+      if (JSON.stringify(now) !== was) { drawStation(); meta(); }
+    } catch (e) {
+      if (seq !== nowSeq) return;
+      // an older members' function without this feature: stop asking for this visit
+      if (/unknown action/i.test(e?.message || "")) { nowOff = true; return; }
+    }
+    if (seq === nowSeq) nowTimer = setTimeout(nowPoll, NOW_EVERY);
+  }
 
   // ── a little static between stations (Web Audio noise, made here, no files) ──
   function crackle() {
@@ -159,6 +235,7 @@ export function startRadio(opts = {}) {
   // ── playing ──
   function tune() {
     clearTimeout(watchdog);
+    nowClear();
     if (live) setLive(false);
     cls("r-tuning", true);
     drawStation("Tuning in…");
@@ -182,7 +259,7 @@ export function startRadio(opts = {}) {
       if (opts.jukebox && !opts.jukebox.paused) opts.jukebox.pause();
       urlAt = 0; drops = 0; crackle(); tune(); keys();
     } else {
-      clearTimeout(watchdog); stopSound();
+      clearTimeout(watchdog); stopSound(); nowClear();
       cls("r-tuning", false); live = false; cls("r-locked", false);
       if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "paused";
     }
@@ -210,7 +287,11 @@ export function startRadio(opts = {}) {
   // ── phone lock screen and media keys ──
   function meta() {
     if (!("mediaSession" in navigator) || !on) return;
-    navigator.mediaSession.metadata = new MediaMetadata({ title: st().name, artist: `Déise Radio · ${band.label}`, album: st().tag, artwork: [{ src: "/logo.png", sizes: "512x512", type: "image/png" }] });
+    const s = st(), song = live && now?.now, show = live && now?.show;
+    const artwork = song?.art ? [{ src: song.art, sizes: "600x600", type: "image/jpeg" }] : [{ src: "/logo.png", sizes: "512x512", type: "image/png" }];
+    navigator.mediaSession.metadata = song
+      ? new MediaMetadata({ title: song.song, artist: song.artist, album: `${s.name} · Déise Radio`, artwork })
+      : new MediaMetadata({ title: show ? show.show : s.name, artist: show ? s.name : `Déise Radio · ${band.label}`, album: show ? "Déise Radio" : s.tag, artwork });
   }
   function keys() {
     if (!("mediaSession" in navigator)) return;
