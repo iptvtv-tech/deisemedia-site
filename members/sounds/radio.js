@@ -8,6 +8,7 @@
 const STW = m => `https://playerservices.streamtheworld.com/api/livestream-redirect/${m}.mp3`;
 const BAUER_IE = m => `https://live-bauerie.sharp-stream.com/${m}`;
 const GLOBAL = m => `https://media-ssl.musicradio.com/${m}`;
+const VIRGIN = m => `https://virgin.live.stream.broadcasting.news/${m}`;
 const ONIC = m => `https://onic.dublin.live.stream.broadcasting.news/stream-${m}`;
 
 export const BANDS = [
@@ -64,10 +65,20 @@ export const BANDS = [
     { id: "onickids", name: "Onic Kids", tag: "Songs for children", urls: [ONIC("kids")] },
     // Onic's changing slot: Christmas now, other themes (Irish, Pride…) through the year
     { id: "onicseasonal", name: "Onic Seasonal", tag: "Onic's theme of the season", urls: [ONIC("innovation")] },
+    { id: "virgin", name: "Virgin Radio UK", tag: "Pop and rock hits", urls: [VIRGIN("stream")] },
+    { id: "virginchilled", name: "Virgin Radio Chilled", tag: "Laid-back music", urls: [VIRGIN("stream-chilled")] },
+    { id: "virgin80s", name: "Virgin Radio 80s", tag: "The 80s", urls: [VIRGIN("stream-80s")] },
+    { id: "virgin90s", name: "Virgin Radio 90s", tag: "The 90s", urls: [VIRGIN("stream-90s")] },
+    { id: "virginlegends", name: "Virgin Radio Legends", tag: "Rock and pop legends", urls: [VIRGIN("stream-legends")] },
+    { id: "virginpride", name: "Virgin Radio Pride", tag: "Pride anthems", urls: [VIRGIN("stream-pride")] },
+    // Virgin's pop-up slot: Christmas now, other themes through the year
+    { id: "virginseasonal", name: "Virgin Radio Seasonal", tag: "Virgin's pop-up station of the season", urls: [VIRGIN("stream-popup")] },
   ] },
-  { id: "sport", label: "Sport", stations: [
+  { id: "sport", label: "Sport & Talk", stations: [
     { id: "talksport", name: "talkSPORT", tag: "Sport talk and live commentary", urls: ["https://radio.talksport.com/stream"] },
     { id: "talksport2", name: "talkSPORT 2", tag: "More live sport", urls: ["https://radio.talksport.com/stream2"] },
+    { id: "timesradio", name: "Times Radio", tag: "News and talk", urls: ["https://times.live.stream.broadcasting.news/stream"] },
+    { id: "talkradio", name: "TalkRadio", tag: "Talk", urls: ["https://talk.live.stream.broadcasting.news/stream"] },
   ] },
 ];
 
