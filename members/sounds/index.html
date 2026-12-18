@@ -854,7 +854,13 @@ $("mreqf").addEventListener("submit", async e => {
   if (term.length < 2) return;
   say($("mreqm"), "Searching…");
   try {
-    found = (await call("music-search", { q: term })).results;
+    // Search MusicBrainz from this browser first: it often turns our server away when busy
+    let artists;
+    try {
+      const r = await fetch(`https://musicbrainz.org/ws/2/artist?query=${encodeURIComponent(term)}&limit=10&fmt=json`, { headers: { Accept: "application/json" } });
+      if (r.ok) artists = ((await r.json()).artists ?? []).map(a => ({ id: a.id, name: a.name, score: a.score, disambiguation: a.disambiguation, country: a.country, type: a.type }));
+    } catch { /* the server will try instead */ }
+    found = (await call("music-search", artists ? { q: term, artists } : { q: term })).results;
     say($("mreqm"), found.length ? "" : "Nothing found. Try another spelling.");
     $("mresults").innerHTML = found.map((r, i) => `<li><span class="t">${esc(r.name)}<small>${esc([r.disambiguation, r.country, r.type].filter(Boolean).join(" · "))}</small></span>
       ${r.have ? `<span class="tag have">On the shelves</span>` : r.asked ? `<span class="tag">Already asked</span>` : `<button class="b alt" type="button" data-ask="${i}">Ask for them</button>`}</li>`).join("");
@@ -865,7 +871,7 @@ $("mresults").addEventListener("click", async e => {
   const r = found[+b.dataset.ask];
   b.disabled = true;
   try {
-    await call("request", { media_type: "artist", mbid: r.mbid });
+    await call("request", { media_type: "artist", mbid: r.mbid, hint: { name: r.name, disambiguation: r.disambiguation, country: r.country } });
     $("mresults").innerHTML = ""; $("mreqi").value = "";
     say($("mreqm"), `Asked for ${r.name}. You'll see it change here when it's approved.`);
     await reload();
