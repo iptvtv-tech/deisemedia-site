@@ -523,7 +523,8 @@ const artistOf = a => a.AlbumArtists?.[0]?.Id || "";
 // an album's cover, or its artist's photo when it has none, over a printed sleeve
 const albumArt = (a, size) => sleeve(a.Name, a.AlbumArtist) + (a.ImageTags?.Primary ? coverImg(a.Id, size, artistOf(a)) : coverImg(artistOf(a), size));
 const trackArt = (t, size) => coverImg(t.albumId, size, t.artistIds?.[0]);
-const mins = t => { t = Math.max(0, Math.floor(t || 0)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
+// (a song Jellyfin converts on the fly has no length in the browser: Infinity, so fall back to 0:00)
+const mins = t => { t = isFinite(t) ? Math.max(0, Math.floor(t || 0)) : 0; return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
 const ticks = r => (r || 0) / 1e7;
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const uid = () => jf.session.userId;
@@ -1201,15 +1202,15 @@ onDeck("timeupdate", () => {
   const len = dur(), left = len - audio.currentTime;
   if (len && left < blendSecs() + 25) preloadNext();
   if (len && !fading && !blending && blendSecs() > 0 && left <= blendSecs() && audio.currentTime > 1 && at + 1 < queue.length && !audio.paused) goTo(at + 1, "blend");
-  if (audio.duration) $("arm").style.setProperty("--prog", Math.min(1, audio.currentTime / audio.duration).toFixed(3));
+  if (len) $("arm").style.setProperty("--prog", Math.min(1, audio.currentTime / len).toFixed(3));
   if (seeking) return;
-  const d = audio.duration || now()?.secs || 0;
+  const d = len;
   $("bcur").textContent = mins(audio.currentTime);
   $("bdur").textContent = mins(d);
   $("bseek").value = d ? Math.round(audio.currentTime / d * 1000) : 0;
 });
-$("bseek").addEventListener("input", () => { seeking = true; const d = audio.duration || now()?.secs || 0; $("bcur").textContent = mins($("bseek").value / 1000 * d); });
-$("bseek").addEventListener("change", () => { const d = audio.duration || now()?.secs || 0; if (d) audio.currentTime = $("bseek").value / 1000 * d; seeking = false; });
+$("bseek").addEventListener("input", () => { seeking = true; const d = dur(); $("bcur").textContent = mins($("bseek").value / 1000 * d); });
+$("bseek").addEventListener("change", () => { const d = dur(); if (d) audio.currentTime = $("bseek").value / 1000 * d; seeking = false; });
 
 function toggle() {
   if (!now()) return startSomething();
