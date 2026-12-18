@@ -316,6 +316,11 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .qtools form{display:flex;gap:6px;flex:1}
 .qtools form input{flex:1;min-height:40px;font-size:15px}
 .qtools form .b{min-height:40px;padding:0 12px}
+.qtools .blend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;flex-basis:100%;font-size:14px;color:var(--gold2)}
+.qtools .blend label{flex-basis:auto}
+.qtools .blend input{flex:1;min-width:120px;accent-color:var(--gold)}
+.qtools .blend output{min-width:3.2em;font-weight:700;color:var(--gold)}
+.qtools .blend small{flex-basis:100%;font-size:12px;opacity:.8}
 .qtools .msg{flex-basis:100%;margin:0;min-height:0;font-size:13px}
 /* printed sleeve: shows when there's no cover or artist photo */
 .cv,.cvbig,.sleeve,.av,#bcv,.lbl{isolation:isolate}
@@ -490,12 +495,15 @@ body.hasbar .tojb{--barh:104px}
 <div class="queue" id="queue" hidden><h3>Queue <button class="x" type="button" id="qclose" aria-label="Close the queue">✕</button></h3>
   <div class="qtools">
     <label><input type="checkbox" id="keepon" checked> Keep it going: add songs like these when the queue runs out</label>
+    <div class="blend"><label for="xfade">Blend songs</label><input id="xfade" type="range" min="0" max="12" step="1" value="5"><output id="xfadev" for="xfade">5 s</output>
+      <small id="xfaden">The next song fades in as this one fades out. 0 = straight after, no gap.</small></div>
     <form id="savef"><label for="saven" hidden>Playlist name</label><input id="saven" placeholder="Save the queue as a playlist" maxlength="60"><button class="b" type="submit">Save</button></form>
     <p class="msg" id="savem" role="status"></p>
   </div>
   <ol id="qlist"></ol></div>
 <button class="tojb" type="button" id="tojb" hidden>▲ Back to the jukebox</button>
 <audio id="audio" preload="auto"></audio>
+<audio id="audio2" preload="auto"></audio>
 
 <script type="module">
 import { startRoom, state, jf, $, esc, say, call, reload, fmtDate } from "/members/members.js";
@@ -515,7 +523,8 @@ const artistOf = a => a.AlbumArtists?.[0]?.Id || "";
 // an album's cover, or its artist's photo when it has none, over a printed sleeve
 const albumArt = (a, size) => sleeve(a.Name, a.AlbumArtist) + (a.ImageTags?.Primary ? coverImg(a.Id, size, artistOf(a)) : coverImg(artistOf(a), size));
 const trackArt = (t, size) => coverImg(t.albumId, size, t.artistIds?.[0]);
-const mins = t => { t = Math.max(0, Math.floor(t || 0)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
+// (a song Jellyfin converts on the fly has no length in the browser: Infinity, so fall back to 0:00)
+const mins = t => { t = isFinite(t) ? Math.max(0, Math.floor(t || 0)) : 0; return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
 const ticks = r => (r || 0) / 1e7;
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const uid = () => jf.session.userId;
@@ -851,12 +860,19 @@ if ("IntersectionObserver" in window) new IntersectionObserver(([en]) => { $("to
 $("tojb").addEventListener("click", () => $("jb").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" }));
 
 // ── the jukebox and the player ────────────────────────────────────
-const audio = $("audio");
+// Two decks, like a DJ: one plays while the other loads the next song in the queue, so it starts
+// with no gap, and the two can blend (crossfade). `audio` is always the deck that's playing now.
+const decks = [$("audio"), $("audio2")];
+let audio = decks[0];
+const other = () => decks[0] === audio ? decks[1] : decks[0];
+// every deck event goes through here, and only the playing deck's events count
+const onDeck = (type, fn) => decks.forEach(d => d.addEventListener(type, e => { if (e.target === audio) fn(e); }));
 let radioLive = false, mode = "records"; // the radio built into the jukebox (set up further down)
 let queue = [], at = -1, reported = null;
 const now = () => queue[at];
-const streamUrl = t => `${jf.session.server}/Audio/${encodeURIComponent(t.id)}/universal?${q({
-  UserId: uid(), DeviceId: jf.deviceId(), MaxStreamingBitrate: "320000",
+const streamUrl = (t, deck = audio) => `${jf.session.server}/Audio/${encodeURIComponent(t.id)}/universal?${q({
+  // each deck its own device id, so loading the next song never stops the one that's playing
+  UserId: uid(), DeviceId: jf.deviceId() + (deck === decks[1] ? "-b" : ""), MaxStreamingBitrate: "320000",
   Container: "opus,webm|opus,mp3,aac,m4a|aac,m4b|aac,flac,webma,webm|webma,wav,ogg",
   TranscodingContainer: "mp3", TranscodingProtocol: "http", AudioCodec: "mp3", ApiKey: jf.session.token })}`;
 
@@ -875,17 +891,79 @@ function report(kind) {
   const body = JSON.stringify({ ItemId: t.id, PositionTicks: Math.floor((audio.currentTime || 0) * 1e7), CanSeek: true, PlayMethod: "DirectStream", IsPaused: audio.paused });
   jf.api(kind === "stop" ? "/Sessions/Playing/Stopped" : "/Sessions/Playing", { method: "POST", body }).catch(() => {});
 }
-function goTo(i) {
+// ── gapless play and blending ──
+// Blend length in seconds (0 = back to back with no gap), kept per browser.
+let xfade = 5;
+try { const v = parseInt(localStorage.getItem("deise-xfade"), 10); if (v >= 0 && v <= 12) xfade = v; } catch {}
+// iPhones and iPads ignore audio.volume, so a fade can't be heard there: they play straight after instead
+const canFade = (() => { const a = new Audio(); try { a.volume = 0.5; } catch {} return a.volume === 0.5; })();
+const blendSecs = () => canFade ? xfade : 0;
+let fading = null, blending = false; // fading: { from, timer } while two songs overlap
+const dur = (d = audio) => (isFinite(d.duration) && d.duration > 0) ? d.duration : (now()?.secs || 0);
+function loadDeck(d, t) {
+  if (realMeters || hooked.has(d)) d.crossOrigin = "anonymous"; else d.removeAttribute("crossorigin");
+  d.dataset.tid = t.id;
+  d.src = streamUrl(t, d);
+}
+function clearDeck(d) { d.pause(); d.removeAttribute("src"); delete d.dataset.tid; try { d.load(); } catch {} }
+// Load the next song on the spare deck shortly before it's needed
+function preloadNext() {
+  const n = queue[at + 1], d = other();
+  if (!n || fading || d.dataset.tid === n.id) return;
+  d.volume = 0; loadDeck(d, n); d.load();
+}
+// Stop any blend that's under way: the old deck goes quiet, the new one to full volume
+function endFade() {
+  if (!fading) return;
+  if (fading.from === audio) { clearInterval(fading.timer); fading = null; return; }
+  clearInterval(fading.timer); clearDeck(fading.from); fading = null;
+  audio.volume = vol;
+}
+// Start the next song on the spare deck and blend into it over `secs` seconds
+function blendTo(i, secs) {
+  const d = other(), t = queue[i];
+  if (d.dataset.tid !== t.id) loadDeck(d, t);
+  d.volume = secs > 0 ? 0 : vol;
+  const from = audio;
+  endFade();
+  audio = d; // the new deck is now the one that's playing (its events count from here)
+  blending = true;
+  return d.play().then(() => {
+    blending = false;
+    if (audio !== d) return true;
+    if (secs > 0) {
+      const t0 = performance.now();
+      fading = { from, timer: setInterval(() => {
+        const k = Math.min(1, (performance.now() - t0) / (secs * 1000));
+        // equal-power curve: the overall loudness stays level through the blend
+        from.volume = vol * Math.cos(k * Math.PI / 2);
+        audio.volume = vol * Math.sin(k * Math.PI / 2);
+        if (k >= 1) endFade();
+      }, 50) };
+    } else clearDeck(from);
+    return true;
+  }, () => { blending = false; if (audio === d) audio = from; return false; });
+}
+async function goTo(i, how = "jump") {
   if (!jf.ok || i < 0 || i >= queue.length) return;
   if (reported) report("stop");
   const before = now();
   at = i;
   const t = now();
   swapRecord(t, !before || before.albumId !== t.albumId);
-  if (realMeters) audio.crossOrigin = "anonymous"; else audio.removeAttribute("crossorigin");
-  audio.src = streamUrl(t);
   if (actx?.state === "suspended") actx.resume().catch(() => {});
-  audio.play().catch(() => {});
+  // The next song from the spare deck: blended at the end of a song, straight in when skipping
+  const ready = other().dataset.tid === t.id;
+  let done = false;
+  if (how === "blend" || (ready && audio.src)) done = await blendTo(i, how === "blend" ? blendSecs() : 0);
+  if (at !== i) return; // someone pressed something else meanwhile
+  if (!done) {
+    endFade();
+    clearDeck(other());
+    loadDeck(audio, t);
+    audio.volume = vol;
+    audio.play().catch(() => {});
+  }
   reported = t.id;
   drawStrips(); drawBar(); drawQueue(); markNow();
   jukeMeta(); drawNowArtist(t);
@@ -922,6 +1000,13 @@ function keepGoing(wait = false) {
 }
 try { $("keepon").checked = localStorage.getItem("deise-keep-going") !== "off"; } catch {}
 $("keepon").addEventListener("change", () => { try { localStorage.setItem("deise-keep-going", $("keepon").checked ? "on" : "off"); } catch {} if ($("keepon").checked && now() && at >= queue.length - 2) keepGoing(); });
+function drawXfade() {
+  $("xfade").value = xfade;
+  $("xfadev").textContent = xfade ? `${xfade} s` : "No gap";
+  if (!canFade) { $("xfade").disabled = true; $("xfadev").textContent = "No gap"; $("xfaden").textContent = "On this device songs play straight after each other with no gap (blending needs a computer or Android)."; }
+}
+drawXfade();
+$("xfade").addEventListener("input", () => { xfade = +$("xfade").value; drawXfade(); try { localStorage.setItem("deise-xfade", String(xfade)); } catch {} });
 // Save the queue as a Jellyfin playlist (it shows in Finamp and the Picture House too)
 $("savef").addEventListener("submit", async e => {
   e.preventDefault();
@@ -1006,6 +1091,7 @@ const touchy = /iPad|iPhone|iPod|Android/.test(navigator.userAgent) || (navigato
 // computer, and radio stations whose streams allow it (radio.js MEASURABLE). Everything else
 // (phones, the other stations) leaves them still rather than faking a beat.
 const canMeasure = !touchy && matchMedia("(pointer: fine)").matches && "AudioContext" in window;
+const hooked = new Set(); // decks wired to the analyser (they must keep crossOrigin from then on)
 let realMeters = canMeasure, jbHooked = false, radioSynced = () => false, partyEl = null;
 let actx = null, analyser = null, freq = null, raf = 0, bassAvg = 0.2, kick = 0;
 function ensureCtx() {
@@ -1019,8 +1105,8 @@ function ensureCtx() {
   } catch { actx = null; analyser = null; return false; }
 }
 function hookAnalyser() {
-  if (!realMeters || jbHooked || !audio.crossOrigin || !ensureCtx()) return;
-  try { actx.createMediaElementSource(audio).connect(analyser); jbHooked = true; } catch { realMeters = false; }
+  if (!realMeters || hooked.has(audio) || !audio.crossOrigin || !ensureCtx()) { jbHooked = hooked.has(audio); return; }
+  try { actx.createMediaElementSource(audio).connect(analyser); hooked.add(audio); jbHooked = true; } catch { realMeters = false; }
 }
 function hookRadio(el) {
   if (!ensureCtx()) return;
@@ -1093,32 +1179,38 @@ function playingUi() {
   for (const b of [$("kplay"), $("bplay")]) { b.textContent = on ? "⏸" : "▶"; b.setAttribute("aria-label", on ? "Pause" : "Play"); }
   if ("mediaSession" in navigator) navigator.mediaSession.playbackState = on ? "playing" : "paused";
 }
-audio.addEventListener("playing", () => { playingUi(); report("start"); if (now()) history.add(now().id); });
-audio.addEventListener("pause", playingUi);
-audio.addEventListener("ended", async () => {
+onDeck("playing", () => { playingUi(); report("start"); if (now()) history.add(now().id); });
+onDeck("pause", () => { endFade(); playingUi(); });
+onDeck("ended", async () => {
   if (at + 1 >= queue.length && keepOn()) await keepGoing(true);
-  if (at + 1 < queue.length) goTo(at + 1); else { report("stop"); reported = null; playingUi(); }
+  if (at + 1 < queue.length) goTo(at + 1, "blend"); else { report("stop"); reported = null; playingUi(); }
 });
+// the spare deck failing to load is fine: the next song then loads the ordinary way
+decks.forEach(d => d.addEventListener("error", () => { if (d !== audio) clearDeck(d); }));
 let fails = 0;
-audio.addEventListener("playing", () => { fails = 0; hookAnalyser(); if (actx?.state === "suspended") actx.resume().catch(() => {}); });
-audio.addEventListener("error", () => {
+onDeck("playing", () => { fails = 0; hookAnalyser(); if (actx?.state === "suspended") actx.resume().catch(() => {}); });
+onDeck("error", () => {
   if (!now()) return;
   // The server wouldn't let the page read the sound: play it plainly, with the meters on their own
-  if (audio.crossOrigin && !jbHooked) { realMeters = false; audio.removeAttribute("crossorigin"); audio.src = streamUrl(now()); audio.play().catch(() => {}); return; }
+  if (audio.crossOrigin && !hooked.has(audio)) { realMeters = false; audio.removeAttribute("crossorigin"); audio.src = streamUrl(now()); audio.play().catch(() => {}); return; }
   if (++fails < 3 && at + 1 < queue.length) return setTimeout(() => goTo(at + 1), 800);
   fails = 0; $("sNow").textContent = "Couldn't play that"; $("sNowA").textContent = "Try again, or reconnect the player";
 });
 let seeking = false;
-audio.addEventListener("timeupdate", () => {
-  if (audio.duration) $("arm").style.setProperty("--prog", Math.min(1, audio.currentTime / audio.duration).toFixed(3));
+onDeck("timeupdate", () => {
+  // near the end: load the next song, then start the blend so the music never stops
+  const len = dur(), left = len - audio.currentTime;
+  if (len && left < blendSecs() + 25) preloadNext();
+  if (len && !fading && !blending && blendSecs() > 0 && left <= blendSecs() && audio.currentTime > 1 && at + 1 < queue.length && !audio.paused) goTo(at + 1, "blend");
+  if (len) $("arm").style.setProperty("--prog", Math.min(1, audio.currentTime / len).toFixed(3));
   if (seeking) return;
-  const d = audio.duration || now()?.secs || 0;
+  const d = len;
   $("bcur").textContent = mins(audio.currentTime);
   $("bdur").textContent = mins(d);
   $("bseek").value = d ? Math.round(audio.currentTime / d * 1000) : 0;
 });
-$("bseek").addEventListener("input", () => { seeking = true; const d = audio.duration || now()?.secs || 0; $("bcur").textContent = mins($("bseek").value / 1000 * d); });
-$("bseek").addEventListener("change", () => { const d = audio.duration || now()?.secs || 0; if (d) audio.currentTime = $("bseek").value / 1000 * d; seeking = false; });
+$("bseek").addEventListener("input", () => { seeking = true; const d = dur(); $("bcur").textContent = mins($("bseek").value / 1000 * d); });
+$("bseek").addEventListener("change", () => { const d = dur(); if (d) audio.currentTime = $("bseek").value / 1000 * d; seeking = false; });
 
 function toggle() {
   if (!now()) return startSomething();
@@ -1136,11 +1228,11 @@ function jukeKeys() {
   navigator.mediaSession.setActionHandler("nexttrack", next);
 }
 jukeKeys();
-audio.addEventListener("play", () => { jukeKeys(); jukeMeta(); if (mode === "radio") setMode("records"); });
+onDeck("play", () => { jukeKeys(); jukeMeta(); if (mode === "radio") setMode("records"); });
 
 // ── the radio: same cabinet, a RECORDS | RADIO switch like an old radiogram ──
 let partySync = () => {};
-const radio = startRadio({ root: $("jb"), jukebox: audio, onSyncPlayer: canMeasure ? hookRadio : null, nowPlaying: (url, show) => call("radio-now", { url, show }), onChange: s => { radioLive = s.live; playingUi(); syncBand(); partySync(); } });
+const radio = startRadio({ root: $("jb"), jukebox: { get paused() { return decks.every(d => d.paused); }, pause() { endFade(); audio.pause(); }, addEventListener: (t, f) => decks.forEach(d => d.addEventListener(t, f)) }, onSyncPlayer: canMeasure ? hookRadio : null, nowPlaying: (url, show) => call("radio-now", { url, show }), onChange: s => { radioLive = s.live; playingUi(); syncBand(); partySync(); } });
 radioSynced = () => radio.synced;
 // the DJ corner under the Dance stations
 const partyMount = document.createElement("div");
@@ -1166,7 +1258,7 @@ function setMode(m) {
 // one volume for records and radio, kept for next time
 let vol = 0.9;
 try { const v = parseFloat(localStorage.getItem("deise-volume")); if (v >= 0 && v <= 1) vol = v; } catch {}
-function setVol(v) { vol = v; audio.volume = v; radio.volume = v; }
+function setVol(v) { vol = v; if (!fading) audio.volume = v; radio.volume = v; }
 setVol(vol); $("vol").value = Math.round(vol * 100);
 $("vol").addEventListener("input", () => { setVol($("vol").value / 100); try { localStorage.setItem("deise-volume", String(vol)); } catch {} });
 $("mode").addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (b && b.dataset.mode !== mode) setMode(b.dataset.mode); });
