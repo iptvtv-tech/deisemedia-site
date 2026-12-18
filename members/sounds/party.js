@@ -1,0 +1,346 @@
+// The DJ corner under the Dance stations: a little party drawn in SVG (no picture files).
+// The lights come up while a Dance station plays; the crowd bounces to the real beat when the page can
+// measure it (--kick, set by the Sounds page) and only sways gently otherwise. Hats and props follow
+// the calendar; the owner picks "party days" for a balloon party. Tap the DJ for an air horn and a cheer.
+
+const NS = "http://www.w3.org/2000/svg";
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// light colours for each Dance station (by station id); anything else gets the Dance key's purple
+const COLOURS = { centreforce: "#ff4d6d", capdance: "#4fc3f7", heartdance: "#ff6fb5", capxtra: "#ffd25e", onicrnb: "#c58cff" };
+
+// ── the calendar ──
+function easter(y) { // Anonymous Gregorian algorithm
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, month - 1, day);
+}
+export function seasonFor(now = new Date()) {
+  const m = now.getMonth() + 1, d = now.getDate();
+  if ((m === 12 && d === 31) || (m === 1 && d === 1)) return "newyear";
+  if (m === 12) return "xmas";
+  if (m === 3 && d >= 16 && d <= 18) return "paddy";
+  if (m === 10 && d >= 24) return "halloween";
+  const e = easter(now.getFullYear()), diff = Math.round((new Date(now.getFullYear(), m - 1, d) - e) / 864e5);
+  if (diff >= -3 && diff <= 1) return "easter";
+  if (m >= 6 && m <= 8) return "summer";
+  return "";
+}
+
+// ── drawing helpers ──
+const el = (tag, attrs = {}, kids = []) => {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  for (const c of kids) n.append(c);
+  return n;
+};
+const g = (cls, kids = [], attrs = {}) => el("g", { class: cls, ...attrs }, kids);
+
+// a hat (or glasses) for a head of radius r centred on 0,0
+function hat(season, r) {
+  switch (season) {
+    case "xmas": return g("hat", [
+      el("path", { d: `M${-r} ${-r * 0.55} Q0 ${-r * 2.6} ${r * 1.5} ${-r * 1.1} L${r} ${-r * 0.55}Z`, fill: "#d62839" }),
+      el("rect", { x: -r * 1.1, y: -r * 0.8, width: r * 2.2, height: r * 0.5, rx: r * 0.25, fill: "#fff" }),
+      el("circle", { cx: r * 1.5, cy: -r * 1.1, r: r * 0.32, fill: "#fff" })]);
+    case "newyear": return g("hat", [
+      el("path", { d: `M${-r * 0.75} ${-r * 0.7} L0 ${-r * 2.5} L${r * 0.75} ${-r * 0.7}Z`, fill: "#ffd25e" }),
+      el("path", { d: `M${-r * 0.5} ${-r * 1.3} L${r * 0.5} ${-r * 1.3}M${-r * 0.25} ${-r * 1.9} L${r * 0.25} ${-r * 1.9}`, stroke: "#c58cff", "stroke-width": r * 0.22 }),
+      el("circle", { cx: 0, cy: -r * 2.5, r: r * 0.3, fill: "#ff4d6d" })]);
+    case "paddy": return g("hat", [
+      el("rect", { x: -r * 1.3, y: -r * 0.85, width: r * 2.6, height: r * 0.3, rx: r * 0.15, fill: "#1f7a3a" }),
+      el("rect", { x: -r * 0.85, y: -r * 2.1, width: r * 1.7, height: r * 1.3, fill: "#2a9d4b" }),
+      el("rect", { x: -r * 0.85, y: -r * 1.15, width: r * 1.7, height: r * 0.28, fill: "#ffd25e" })]);
+    case "halloween": return g("hat", [
+      el("ellipse", { cx: 0, cy: -r * 0.75, rx: r * 1.6, ry: r * 0.3, fill: "#151018" }),
+      el("path", { d: `M${-r * 0.8} ${-r * 0.8} L${r * 0.4} ${-r * 2.8} L${r * 0.8} ${-r * 0.8}Z`, fill: "#231a2c" }),
+      el("rect", { x: -r * 0.8, y: -r * 1.15, width: r * 1.6, height: r * 0.25, fill: "#ff8a1f" })]);
+    case "easter": return g("hat", [
+      el("ellipse", { cx: -r * 0.45, cy: -r * 1.7, rx: r * 0.32, ry: r * 0.95, fill: "#fff" }),
+      el("ellipse", { cx: r * 0.45, cy: -r * 1.7, rx: r * 0.32, ry: r * 0.95, fill: "#fff" }),
+      el("ellipse", { cx: -r * 0.45, cy: -r * 1.7, rx: r * 0.14, ry: r * 0.65, fill: "#ffb3c7" }),
+      el("ellipse", { cx: r * 0.45, cy: -r * 1.7, rx: r * 0.14, ry: r * 0.65, fill: "#ffb3c7" })]);
+    case "summer": return g("hat", [
+      el("rect", { x: -r * 0.9, y: -r * 0.25, width: r * 0.8, height: r * 0.45, rx: r * 0.18, fill: "#111" }),
+      el("rect", { x: r * 0.1, y: -r * 0.25, width: r * 0.8, height: r * 0.45, rx: r * 0.18, fill: "#111" }),
+      el("path", { d: `M${-r * 0.1} ${-r * 0.1} L${r * 0.1} ${-r * 0.1}`, stroke: "#111", "stroke-width": r * 0.15 })]);
+    default: return g("hat");
+  }
+}
+
+// one dancer: a rounded stick figure, ~46 high, feet at 0,0
+function dancer(i, colour, season) {
+  const s = { stroke: colour, "stroke-width": 6, "stroke-linecap": "round", fill: "none" };
+  const head = g("head", [el("circle", { cx: 0, cy: 0, r: 6.5, fill: colour }), hat(season, 6.5)], { transform: "translate(0 -40)" });
+  return g(`dancer d${i}`, [g("kick", [g(`move m${i % 3}`, [
+    el("path", { d: "M0 -31 L0 -16", ...s }),
+    g("arm al", [el("path", { d: "M0 -29 L-9 -20 L-12 -30", ...s, "stroke-width": 4.5 })]),
+    g("arm ar", [el("path", { d: "M0 -29 L9 -20 L12 -30", ...s, "stroke-width": 4.5 })]),
+    g("leg ll", [el("path", { d: "M0 -16 L-6 -7 L-6 0", ...s, "stroke-width": 5 })]),
+    g("leg lr", [el("path", { d: "M0 -16 L6 -7 L7 0", ...s, "stroke-width": 5 })]),
+    head,
+  ])])]);
+}
+
+function speakerStack(x) {
+  const box = (y, h, big) => [
+    el("rect", { x, y, width: 40, height: h, rx: 4, fill: "#2a1308", stroke: "#8a5a2a", "stroke-width": 1.5 }),
+    g("cone", [el("circle", { cx: x + 20, cy: y + h / 2, r: big ? 14 : 9, fill: "#111", stroke: "#d6aa52", "stroke-width": 1.5 }),
+      el("circle", { cx: x + 20, cy: y + h / 2, r: big ? 4 : 3, fill: "#444" })]),
+  ];
+  return g("stack", [...box(96, 28, false), ...box(126, 44, true)]);
+}
+
+const STYLE = `
+.party{position:relative;margin:16px 0 0;border-radius:14px;overflow:hidden;border:1px solid #5a1c22;background:#0b0306;--pc:#c58cff;--kick:0;max-width:520px}
+#rside:not([data-rband=dance]) .party{display:none}
+.party svg{display:block;width:100%;height:auto}
+.party svg *{transform-box:fill-box}
+.party .room{transition:opacity .8s}
+.party:not(.lit) .room{opacity:.45}
+.party .lights,.party .lasers,.party .smoke{opacity:0;transition:opacity .8s}
+.party.lit .lights,.party.lit .lasers,.party.lit .smoke{opacity:1}
+.party .spots{transform-box:view-box;transform-origin:180px 26px;animation:spin 9s linear infinite}
+.party .spots circle{fill:var(--pc);opacity:.55}
+.party .ball{animation:spin 4s linear infinite;transform-origin:center}
+.party .lasers{transform-box:view-box;transform-origin:180px 118px;animation:sweep 3.2s ease-in-out infinite alternate}
+.party .lasers path{stroke:var(--pc);stroke-width:1.6;opacity:.75;filter:drop-shadow(0 0 3px var(--pc))}
+.party .smoke ellipse{fill:#fff;opacity:0;animation:puff 9s ease-in-out infinite}
+.party .smoke ellipse:nth-child(2){animation-delay:-3s}.party .smoke ellipse:nth-child(3){animation-delay:-6s}
+.party .cone{transform:scale(calc(1 + var(--kick) * .28));transform-origin:center}
+.party .djkick{transform:translateY(calc(var(--kick) * 3px))}
+.party .dancer .kick{transform:translateY(calc(var(--kick) * -6px))}
+.party .dancer{transition:opacity .6s,transform .6s}
+.party[data-crowd="3"] .d3,.party[data-crowd="3"] .d4,.party[data-crowd="4"] .d4{opacity:0;transform:translateY(14px)}
+.party .rec{animation:groove 1.8s linear infinite}
+.party:not(.lit) .rec{animation-duration:6s}
+.party .djhit:focus{outline:none}.party .djhit:focus-visible{outline:2px solid var(--pc)}
+.party.lit .djnod{animation:nod 1.4s ease-in-out infinite;transform-origin:50% 100%}
+.party.lit .scratch{animation:scratch .7s ease-in-out infinite alternate;transform-origin:87% 12%}
+.party .fader{transform-origin:75% 0}
+.party.lit .fader{animation:fader 5s ease-in-out infinite}
+.party:not(.lit) .fader{animation:sip 6s ease-in-out infinite}
+.party .cup{opacity:0}.party:not(.lit) .cup{opacity:1}
+.party.lit .m0{animation:bounce 1.1s ease-in-out infinite}
+.party.lit .m1{animation:sway 1.7s ease-in-out infinite alternate;transform-origin:50% 100%}
+.party.lit .m2{animation:twist 2.4s ease-in-out infinite;transform-origin:50% 100%}
+.party .al{transform-origin:100% 10%}.party .ar{transform-origin:0 10%}
+.party.lit .m2 .al{animation:armupL 1.2s ease-in-out infinite alternate}
+.party.lit .m0 .ar{animation:armupR 1.5s ease-in-out infinite alternate}
+.party.cheer .arm{animation:none!important}
+.party.cheer .al{transform:rotate(75deg)}
+.party.cheer .ar{transform:rotate(-75deg)}
+.party .burst rect{opacity:0}
+.party.cheer .burst rect{animation:burst 1.4s ease-out forwards}
+.party .fall>*{animation:fall linear infinite}
+.party .balloons{display:none}.party.bday .balloons{display:inline}
+.party .balloons>g{animation:float 3s ease-in-out infinite alternate}
+.party .banner{display:none}.party.bday .banner{display:inline}
+.party .djhit{cursor:pointer}
+.partyed{margin-top:12px}.partyed summary{cursor:pointer;font-weight:700}
+.partyed form{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.partyed input{min-height:40px;padding:0 10px;border-radius:8px;border:1px solid var(--line,#5a1c22);background:#1c0609;color:inherit;font:inherit}
+.partyed ul{list-style:none;padding:0;margin:6px 0}.partyed li{padding:4px 0}.partyed li button{background:none;border:0;color:var(--gold2,#ffd25e);text-decoration:underline;cursor:pointer;font:inherit}
+.party .tag{position:absolute;left:10px;top:8px;font:800 11px/1 Poppins,sans-serif;letter-spacing:.14em;color:var(--pc);text-shadow:0 0 8px var(--pc)}
+@keyframes groove{to{stroke-dashoffset:-46}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes sweep{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
+@keyframes puff{0%,100%{opacity:0;transform:translateX(0) scale(.8)}40%{opacity:.16}70%{opacity:.08;transform:translateX(18px) scale(1.3)}}
+@keyframes nod{50%{transform:translateY(2px) rotate(2deg)}}
+@keyframes scratch{from{transform:rotate(-10deg)}to{transform:rotate(10deg)}}
+@keyframes fader{0%,60%,100%{transform:rotate(0)}10%,40%{transform:rotate(6deg)}75%,90%{transform:rotate(-190deg)}}
+@keyframes sip{0%,55%,100%{transform:rotate(0)}65%,85%{transform:rotate(118deg)}}
+@keyframes bounce{50%{transform:translateY(-4px)}}
+@keyframes sway{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+@keyframes twist{0%,100%{transform:scaleX(1)}50%{transform:scaleX(-1)}}
+@keyframes armupL{from{transform:rotate(0)}to{transform:rotate(70deg)}}
+@keyframes armupR{from{transform:rotate(0)}to{transform:rotate(-70deg)}}
+@keyframes burst{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--bx),var(--by)) rotate(400deg)}}
+@keyframes fall{from{transform:translateY(-30px)}to{transform:translateY(250px)}}
+@keyframes float{from{transform:translateY(0)}to{transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){.party *{animation:none!important;transition:none!important}}
+`;
+
+// The party itself. opts.mount: where to put it; opts.admin: show the party-day editor.
+export function startParty(opts) {
+  if (!document.getElementById("party-style")) document.head.append(Object.assign(document.createElement("style"), { id: "party-style", textContent: STYLE }));
+  const forced = /#party-(\w+)/.exec(location.hash)?.[1] || "";
+  const season = forced && forced !== "bday" ? forced : seasonFor();
+  const box = Object.assign(document.createElement("div"), { className: "party", id: "party" });
+  box.dataset.crowd = "4";
+  const tag = Object.assign(document.createElement("span"), { className: "tag", textContent: "THE DJ CORNER" });
+
+  const svg = el("svg", { viewBox: "0 0 360 230", role: "img", "aria-label": "A little DJ party: a DJ at two turntables, speakers and a dancing crowd" });
+  // back wall and floor
+  svg.append(el("defs", {}, [
+    el("radialGradient", { id: "pglow", cx: "50%", cy: "45%", r: "70%" }, [el("stop", { offset: "0", "stop-color": "#3a0f22" }), el("stop", { offset: "1", "stop-color": "#0b0306" })]),
+    el("linearGradient", { id: "pfloor", x1: 0, y1: 0, x2: 0, y2: 1 }, [el("stop", { offset: "0", "stop-color": "#1b0a12" }), el("stop", { offset: "1", "stop-color": "#060205" })]),
+    el("filter", { id: "pblur" }, [el("feGaussianBlur", { stdDeviation: 6 })]),
+  ]));
+  const room = g("room");
+  room.append(el("rect", { width: 360, height: 230, fill: "url(#pglow)" }), el("rect", { y: 168, width: 360, height: 62, fill: "url(#pfloor)" }));
+  // mirror ball and its spots
+  const spots = g("spots lights");
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, d = 60 + (i % 3) * 45; spots.append(el("circle", { cx: 180 + Math.cos(a) * d * 1.4, cy: 26 + Math.abs(Math.sin(a)) * d, r: 2.2 + (i % 3) })); }
+  const ballFacets = g("ball", [el("circle", { cx: 180, cy: 26, r: 12, fill: "#cfd6e0" }),
+    ...[-8, -4, 0, 4, 8].map(y => el("path", { d: `M168 ${26 + y} L192 ${26 + y}`, stroke: "#7d8794", "stroke-width": .7 })),
+    ...[-8, -4, 0, 4, 8].map(x => el("path", { d: `M${180 + x} 14 L${180 + x} 38`, stroke: "#7d8794", "stroke-width": .7 }))]);
+  room.append(spots, el("path", { d: "M180 0 L180 14", stroke: "#888", "stroke-width": 1 }), ballFacets);
+  // lasers from the booth
+  const lasers = g("lasers", [-50, -20, 10, 40].map(dx => el("path", { d: `M180 118 L${180 + dx * 4} -40` })));
+  room.append(lasers);
+  // smoke
+  room.append(g("smoke", [el("ellipse", { cx: 90, cy: 172, rx: 60, ry: 12, filter: "url(#pblur)" }), el("ellipse", { cx: 260, cy: 176, rx: 70, ry: 12, filter: "url(#pblur)" }), el("ellipse", { cx: 180, cy: 182, rx: 80, ry: 10, filter: "url(#pblur)" })]));
+  // speaker stacks
+  room.append(speakerStack(62), speakerStack(258));
+  // the DJ (behind the booth)
+  const dj = g("djkick", [g("djnod", [
+    el("rect", { x: 164, y: 80, width: 32, height: 44, rx: 10, fill: "#2b2440" }),
+    g("djhead", [el("circle", { cx: 180, cy: 66, r: 13, fill: "#e8b88f" }),
+      el("path", { d: "M167 63 Q180 44 193 63", stroke: "#111", "stroke-width": 3, fill: "none" }),
+      el("rect", { x: 163, y: 60, width: 6, height: 11, rx: 3, fill: "#111" }), el("rect", { x: 191, y: 60, width: 6, height: 11, rx: 3, fill: "#111" }),
+      g("", [hat(season, 13)], { transform: "translate(180 66)" })]),
+    g("scratch", [el("path", { d: "M167 88 L150 104 L143 112", stroke: "#2b2440", "stroke-width": 7, "stroke-linecap": "round", fill: "none" }), el("circle", { cx: 143, cy: 112, r: 4, fill: "#e8b88f" })]),
+    g("fader", [el("path", { d: "M193 88 L190 104 L185 112", stroke: "#2b2440", "stroke-width": 7, "stroke-linecap": "round", fill: "none" }), el("circle", { cx: 185, cy: 112, r: 4, fill: "#e8b88f" }),
+      el("rect", { class: "cup", x: 181, y: 104, width: 8, height: 10, rx: 1.5, fill: "#ff4d6d" })]),
+  ])]);
+  room.append(dj);
+  // the booth with two turntables and a mixer
+  // turntables seen from the front: the record's shine runs round the groove (a moving dash)
+  const deck = (cx) => [el("ellipse", { cx, cy: 115, rx: 22, ry: 7, fill: "#1a1a1a", stroke: "#d6aa52", "stroke-width": 1 }),
+    el("ellipse", { cx, cy: 115, rx: 16, ry: 5, fill: "#0d0d0d" }),
+    el("ellipse", { class: "rec", cx, cy: 115, rx: 11, ry: 3.5, fill: "none", stroke: "#888", "stroke-width": 1.2, "stroke-dasharray": "6 40", pathLength: 46 }),
+    el("ellipse", { cx, cy: 115, rx: 3.5, ry: 1.3, fill: "var(--pc)" })];
+  room.append(
+    el("rect", { x: 112, y: 112, width: 136, height: 10, rx: 3, fill: "#6a3a18" }),
+    ...deck(140), ...deck(220),
+    el("rect", { x: 170, y: 110, width: 20, height: 9, rx: 2, fill: "#222", stroke: "#888", "stroke-width": .8 }),
+    el("rect", { x: 112, y: 122, width: 136, height: 48, rx: 4, fill: "#3a1a0a", stroke: "#d6aa52", "stroke-width": 1.5 }),
+    el("text", { x: 180, y: 151, "text-anchor": "middle", fill: "#d6aa52", "font-family": "Poppins,sans-serif", "font-weight": 800, "font-size": 13, "letter-spacing": 3 }, ["DÉISE"]));
+  // seasonal props on the floor
+  const props = g("props");
+  if (season === "halloween") for (const x of [124, 236]) props.append(el("ellipse", { cx: x, cy: 172, rx: 9, ry: 7, fill: "#ff8a1f" }), el("rect", { x: x - 1.5, y: 163, width: 3, height: 4, fill: "#2a9d4b" }));
+  if (season === "easter") for (const [x, c] of [[120, "#ffd25e"], [132, "#c58cff"], [240, "#7fe0a0"]]) props.append(el("ellipse", { cx: x, cy: 172, rx: 5, ry: 7, fill: c }));
+  if (season === "xmas") props.append(el("path", { d: "M34 170 L46 140 L58 170Z", fill: "#1f7a3a" }), el("circle", { cx: 46, cy: 140, r: 2.5, fill: "#ffd25e" }));
+  room.append(props);
+  // the crowd (5 dancers; the station decides how many are in)
+  const crowdCols = ["#7fe0a0", "#ffd25e", "#4fc3f7", "#ff6fb5", "#f0e6d2"];
+  const crowd = g("crowd");
+  [[44, 0], [112, 1], [182, 2], [252, 3], [318, 4]].forEach(([x, i]) => { crowd.append(g("", [dancer(i, crowdCols[i], season)], { transform: `translate(${x} 224)` })); });
+  room.append(crowd);
+  // falling bits for the season
+  const fall = g("fall");
+  const bit = { xmas: (x) => el("circle", { cx: x, cy: 0, r: 1.8, fill: "#fff" }),
+    newyear: (x, i) => el("rect", { x, y: 0, width: 3, height: 5, fill: ["#ffd25e", "#ff4d6d", "#4fc3f7", "#7fe0a0"][i % 4] }),
+    paddy: (x) => el("text", { x, y: 0, "font-size": 10, fill: "#2a9d4b" }, ["☘"]) }[season];
+  if (bit) for (let i = 0; i < 16; i++) { const b = bit(10 + (i * 97) % 340, i); b.style.animationDuration = `${5 + (i % 5)}s`; b.style.animationDelay = `${-i * 0.7}s`; fall.append(b); }
+  room.append(fall);
+  // balloons and a banner on party days
+  const balloons = g("balloons");
+  [[30, "#ff4d6d"], [56, "#ffd25e"], [306, "#4fc3f7"], [332, "#c58cff"]].forEach(([x, c], i) => balloons.append(g("", [
+    el("path", { d: `M${x} 70 Q${x - 4} 100 ${x} 130`, stroke: "#bbb", "stroke-width": .8, fill: "none" }),
+    el("ellipse", { cx: x, cy: 58, rx: 10, ry: 13, fill: c }), el("ellipse", { cx: x - 3, cy: 53, rx: 2.5, ry: 4, fill: "#fff8" })], { style: `animation-delay:${-i * .7}s` })));
+  const bannerText = el("text", { x: 180, y: 58, "text-anchor": "middle", fill: "#1c0609", "font-family": "Poppins,sans-serif", "font-weight": 800, "font-size": 11 }, [""]);
+  const banner = g("banner", [el("rect", { x: 92, y: 46, width: 176, height: 17, rx: 4, fill: "#ffd25e" }), bannerText]);
+  room.append(balloons, banner);
+  // confetti burst for the cheer
+  const burst = g("burst");
+  for (let i = 0; i < 18; i++) { const r = el("rect", { x: 178, y: 110, width: 4, height: 6, fill: ["#ffd25e", "#ff4d6d", "#4fc3f7", "#7fe0a0", "#c58cff"][i % 5] }); const a = -Math.PI * (0.1 + 0.8 * i / 17); r.style.setProperty("--bx", `${Math.cos(a) * 150}px`); r.style.setProperty("--by", `${Math.sin(a) * 110}px`); burst.append(r); }
+  room.append(burst);
+  // a big invisible tap target over the DJ
+  const hit = el("rect", { class: "djhit", x: 150, y: 44, width: 60, height: 70, fill: "transparent", role: "button", tabindex: "0", "aria-label": "Tap the DJ" });
+  room.append(hit);
+  svg.append(room);
+  box.append(svg, tag);
+  opts.mount.append(box);
+
+  // ── tap the DJ: an air horn (made here, no sound files) and a cheer ──
+  let actx = null, cheerT = 0;
+  function horn() {
+    try {
+      actx ||= new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === "suspended") actx.resume();
+      let vol = 0.9; try { const v = parseFloat(localStorage.getItem("deise-volume")); if (v >= 0 && v <= 1) vol = v; } catch {}
+      const out = actx.createGain(); out.gain.value = 0.16 * vol;
+      const lp = actx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2400;
+      lp.connect(out).connect(actx.destination);
+      const t0 = actx.currentTime;
+      [[0, .14], [.2, .14], [.4, .55]].forEach(([at, len]) => {
+        for (const f of [466, 470, 587]) {
+          const o = actx.createOscillator(), gn = actx.createGain();
+          o.type = "sawtooth"; o.frequency.setValueAtTime(f * 0.97, t0 + at); o.frequency.linearRampToValueAtTime(f, t0 + at + 0.05);
+          gn.gain.setValueAtTime(0, t0 + at); gn.gain.linearRampToValueAtTime(0.33, t0 + at + 0.02); gn.gain.setValueAtTime(0.33, t0 + at + len - 0.04); gn.gain.linearRampToValueAtTime(0, t0 + at + len);
+          o.connect(gn).connect(lp); o.start(t0 + at); o.stop(t0 + at + len + 0.02);
+        }
+      });
+    } catch {}
+  }
+  function cheer() {
+    horn();
+    if (calm) return;
+    box.classList.remove("cheer"); void box.offsetWidth; box.classList.add("cheer");
+    clearTimeout(cheerT); cheerT = setTimeout(() => box.classList.remove("cheer"), 1600);
+  }
+  hit.addEventListener("click", cheer);
+  hit.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); cheer(); } });
+
+  // ── party days ──
+  let days = [];
+  function drawDays() {
+    const now = new Date(), key = `${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const today = forced === "bday" ? { name: "" } : days.find(d => d.date === key);
+    box.classList.toggle("bday", !!today);
+    bannerText.textContent = today ? (today.name ? `Happy birthday, ${today.name}!` : "It's a party!") : "";
+    if (admin) drawEditor();
+  }
+
+  // admin: pick the party days
+  let admin = null;
+  if (opts.save) {
+    admin = Object.assign(document.createElement("details"), { className: "card partyed", hidden: true });
+    admin.innerHTML = `<summary>Party days (admins)</summary><p class="muted">On these days the DJ corner gets balloons and a banner. Leave the name blank for "It's a party!".</p>
+      <form class="pdform"><input type="date" class="pdd" aria-label="Day" required><input type="text" class="pdn" maxlength="40" placeholder="Name (optional)" aria-label="Name"><button class="b" type="submit">Add</button></form>
+      <ul class="pdlist"></ul><p class="msg pdmsg" role="status"></p>`;
+    opts.mount.append(admin);
+    const msg = admin.querySelector(".pdmsg");
+    const push = async next => {
+      msg.textContent = "Saving…";
+      try { days = (await opts.save(next)) || next; msg.textContent = "Saved."; drawDays(); }
+      catch (e) { msg.textContent = e.message || "Couldn't save."; }
+    };
+    admin.querySelector(".pdform").addEventListener("submit", e => {
+      e.preventDefault();
+      const v = admin.querySelector(".pdd").value; if (!v) return;
+      const date = v.slice(5), name = admin.querySelector(".pdn").value.trim();
+      push([...days.filter(d => d.date !== date), { date, name }]);
+      admin.querySelector(".pdn").value = "";
+    });
+    admin.querySelector(".pdlist").addEventListener("click", e => {
+      const b = e.target.closest("[data-del]"); if (b) push(days.filter(d => d.date !== b.dataset.del));
+    });
+  }
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function drawEditor() {
+    const ul = admin.querySelector(".pdlist");
+    ul.replaceChildren(...days.map(d => {
+      const li = document.createElement("li");
+      li.textContent = `${Number(d.date.slice(3))} ${MONTHS[Number(d.date.slice(0, 2)) - 1]}${d.name ? ` · ${d.name}` : ""} `;
+      const del = Object.assign(document.createElement("button"), { type: "button", className: "linkish", textContent: "Remove" });
+      del.dataset.del = d.date; li.append(del); return li;
+    }));
+    if (!days.length) ul.innerHTML = `<li class="muted">No party days yet.</li>`;
+  }
+
+  return {
+    el: box,
+    // lit: a Dance station is playing; station: its id
+    update({ lit, station }) {
+      box.classList.toggle("lit", !!lit);
+      box.style.setProperty("--pc", (lit && COLOURS[station]) || "#c58cff");
+      const i = Object.keys(COLOURS).indexOf(station);
+      box.dataset.crowd = lit ? String(3 + ((i < 0 ? 1 : i) % 3)) : "3";
+    },
+    set days(v) { days = Array.isArray(v) ? v : []; drawDays(); },
+    set admin(v) { if (admin) admin.hidden = !v; },
+  };
+}
