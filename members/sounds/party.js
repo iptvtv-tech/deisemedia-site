@@ -122,6 +122,7 @@ const STYLE = `
 .party{position:relative;margin:16px 0 0;border-radius:14px;overflow:hidden;border:1px solid #5a1c22;background:#0b0306;--pc:#c58cff;--kick:0;max-width:520px}
 #rside:not([data-rband=dance]) .party{display:none}
 .party svg{display:block;width:100%;height:auto}
+.party{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .party svg *{transform-box:fill-box}
 .party .room{transition:opacity .8s}
 .party:not(.lit) .room{opacity:.45}
@@ -486,6 +487,10 @@ export function startParty(opts) {
     else if (r === 1) drop();
     else { nextLook(); cheer(); }
   }
+  // fast taps must not select text or open the browser's copy / search pop-up
+  box.addEventListener("mousedown", e => { if (e.detail > 1) e.preventDefault(); });
+  box.addEventListener("selectstart", e => e.preventDefault());
+  box.addEventListener("dblclick", e => { e.preventDefault(); getSelection()?.removeAllRanges(); });
   hit.addEventListener("click", tap);
   hit.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tap(); } });
 
