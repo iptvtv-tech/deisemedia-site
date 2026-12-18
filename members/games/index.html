@@ -452,7 +452,9 @@ function play(id) {
   playing = id;
   const crt = $("crt");
   crt.classList.add("playing");
-  crt.innerHTML = `<iframe title="${esc(g.title)}" src="${TC}/games/${encodeURIComponent(id)}/?embed=1&deise=${encodeURIComponent(location.origin)}" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe>`;
+  // Arcade games live at tcarcade.com/games/<id>/; Classics that play in the cabinet (Block Drop) bring their own path
+  const path = /^classics\/[a-z0-9-]{2,40}$/.test(g.path || "") ? g.path : `games/${encodeURIComponent(id)}`;
+  crt.innerHTML = `<iframe title="${esc(g.title)}" src="${TC}/${path}/?embed=1&deise=${encodeURIComponent(location.origin)}" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe>`;
   $("kplay").disabled = true; $("kbig").disabled = false; $("kstop").disabled = false;
   fitGame();
   say($("saved"), "");
