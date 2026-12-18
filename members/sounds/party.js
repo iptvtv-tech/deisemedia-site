@@ -72,7 +72,7 @@ function hat(season, r) {
 // one dancer: a rounded stick figure, ~46 high, feet at 0,0
 function dancer(i, colour, season) {
   const s = { stroke: colour, "stroke-width": 6, "stroke-linecap": "round", fill: "none" };
-  const head = g("head", [el("circle", { cx: 0, cy: 0, r: 6.5, fill: colour }), hat(season, 6.5)], { transform: "translate(0 -40)" });
+  const head = g("head", [g("hb", [el("circle", { cx: 0, cy: 0, r: 6.5, fill: colour }), hat(season, 6.5)])], { transform: "translate(0 -40)" });
   return g(`dancer d${i}`, [g("kick", [g(`move m${i}`, [
     el("path", { d: "M0 -31 L0 -16", ...s }),
     g("arm al", [el("path", { d: "M0 -29 L-9 -20 L-12 -30", ...s, "stroke-width": 4.5 })]),
@@ -81,6 +81,32 @@ function dancer(i, colour, season) {
     g("leg lr", [el("path", { d: "M0 -16 L6 -7 L7 0", ...s, "stroke-width": 5 })]),
     head,
   ])])]);
+}
+
+// the DJ's face: eyes that blink behind his glasses, brows and a mouth for each expression
+function djFace(season) {
+  const ink = { stroke: "#2a1a10", "stroke-width": 1.3, "stroke-linecap": "round", fill: "none" };
+  const parts = [
+    el("ellipse", { cx: 171.5, cy: 70, rx: 2.2, ry: 1.3, fill: "#f09a8a", opacity: 0.55 }),
+    el("ellipse", { cx: 188.5, cy: 70, rx: 2.2, ry: 1.3, fill: "#f09a8a", opacity: 0.55 }),
+    g("eyes", [el("circle", { class: "eye", cx: 175, cy: 64.5, r: 1.3, fill: "#1a1a1a" }), el("circle", { class: "eye", cx: 185, cy: 64.5, r: 1.3, fill: "#1a1a1a" })]),
+    g("brow bl", [el("path", { d: "M171.5 59.2 Q175 57.6 178 59", ...ink })]),
+    g("brow br", [el("path", { d: "M182 59 Q185 57.6 188.5 59.2", ...ink })]),
+    el("path", { d: "M180 66 L179.2 69 L180.6 69", ...ink, "stroke-width": 0.9 }),
+    el("path", { class: "mo mo-calm", d: "M177 72.6 Q180 73.8 183 72.6", ...ink }),
+    el("path", { class: "mo mo-smile", d: "M175.8 71.8 Q180 75.6 184.2 71.8", ...ink }),
+    el("path", { class: "mo mo-grin", d: "M175.2 71.4 L184.8 71.4 Q180 78 175.2 71.4 Z", fill: "#6a1b1b", stroke: "#2a1a10", "stroke-width": 0.9 }),
+    el("ellipse", { class: "mo mo-ooh", cx: 180, cy: 73, rx: 1.6, ry: 2.1, fill: "#6a1b1b" }),
+    el("path", { class: "mo mo-cool", d: "M176.5 72.8 Q180.5 74 183.8 71.2", ...ink }),
+  ];
+  // in summer his sunglasses come from the hat, so no specs here
+  if (season !== "summer") parts.push(g("specs", [
+    el("rect", { x: 170.2, y: 61, width: 9.6, height: 7, rx: 2.4, fill: "#bfe6ff", "fill-opacity": 0.25, stroke: "#111", "stroke-width": 1.4 }),
+    el("rect", { x: 180.2, y: 61, width: 9.6, height: 7, rx: 2.4, fill: "#bfe6ff", "fill-opacity": 0.25, stroke: "#111", "stroke-width": 1.4 }),
+    el("path", { d: "M171.5 62.5 L174 62.5", stroke: "#fff", "stroke-width": 0.8, opacity: 0.7, "stroke-linecap": "round" }),
+    el("path", { d: "M181.5 62.5 L184 62.5", stroke: "#fff", "stroke-width": 0.8, opacity: 0.7, "stroke-linecap": "round" }),
+    el("path", { d: "M167 63.5 L170.2 63.5 M189.8 63.5 L193 63.5", stroke: "#111", "stroke-width": 1.2 })]));
+  return g("face", parts);
 }
 
 function speakerStack(x) {
@@ -105,7 +131,9 @@ const STYLE = `
 .party .spots circle{fill:var(--pc);opacity:.55}
 .party .ball{animation:spin 4s linear infinite;transform-origin:center}
 .party .lasers{transform-box:view-box;transform-origin:180px 118px;animation:sweep 3.2s ease-in-out infinite alternate}
-.party .lasers path{stroke:var(--pc);stroke-width:1.6;opacity:.75;filter:drop-shadow(0 0 3px var(--pc))}
+.party .lasers path{stroke:currentColor;color:var(--pc);stroke-width:calc(1.4px + var(--kick) * 3.2px);opacity:calc(.5 + var(--kick) * .5);filter:drop-shadow(0 0 calc(2px + var(--kick) * 7px) currentColor)}
+.party.lit .lasers path{animation:lcol 7s linear infinite}
+.party .lasers path:nth-child(2){animation-delay:-1.75s}.party .lasers path:nth-child(3){animation-delay:-3.5s}.party .lasers path:nth-child(4){animation-delay:-5.25s}
 .party .smoke ellipse{fill:#fff;opacity:0;animation:puff 9s ease-in-out infinite}
 .party .smoke ellipse:nth-child(2){animation-delay:-3s}.party .smoke ellipse:nth-child(3){animation-delay:-6s}
 .party .cone{transform:scale(calc(1 + var(--kick) * .28));transform-origin:center}
@@ -124,9 +152,23 @@ const STYLE = `
 .party.lit .fader{animation:fader 5s ease-in-out infinite}
 .party:not(.lit) .fader{animation:sip 6s ease-in-out infinite}
 .party .cup{opacity:0}.party:not(.lit) .cup{opacity:1}
+.party .eye{transform-origin:center;animation:blink 4.6s infinite}
+.party .eyes{transition:transform .3s}
+.party .brow{transition:transform .3s;transform-origin:center}
+.party .mo{opacity:0;transition:opacity .25s}
+.party[data-face=calm] .mo-calm,.party[data-face=smile] .mo-smile,.party[data-face=grin] .mo-grin,.party[data-face=ooh] .mo-ooh,.party[data-face=cool] .mo-cool{opacity:1}
+.party[data-face=ooh] .brow,.party[data-face=grin] .brow{transform:translateY(-1.6px)}
+.party[data-face=cool] .br{transform:translateY(-2px) rotate(-8deg)}.party[data-face=cool] .bl{transform:translateY(.6px)}
+.party[data-face=calm] .eyes{transform:translateY(.6px)}
+.party.cheer .brow{transform:translateY(-2.2px)}
 .party .al{transform-origin:100% 10%}.party .ar{transform-origin:0 10%}
 .party .ll{transform-origin:100% 0}.party .lr{transform-origin:0 0}
 .party .move{transform-origin:50% 100%}
+/* livelier: every head bobs and every dancer steps, at their own speed */
+.party .hb{transform-origin:50% 100%}
+.party.lit .hb{animation:headbob var(--sp,1s) ease-in-out infinite}
+.party.lit .move .ll{animation:stepL var(--sp,1s) ease-in-out infinite}.party.lit .move .lr{animation:stepR var(--sp,1s) ease-in-out infinite}
+.party .m0{--sp:.55s}.party .m1{--sp:.85s}.party .m2{--sp:.6s}.party .m3{--sp:.45s}.party .m4{--sp:.8s}.party .m5{--sp:.6s}.party .m6{--sp:.5s}.party .m7{--sp:.7s}.party .m8{--sp:.3s}
 /* every dancer has their own dance */
 .party.lit .m0{animation:bounce 1.1s ease-in-out infinite}
 .party.lit .m0 .ar{animation:armupR 1.5s ease-in-out infinite alternate}
@@ -149,6 +191,14 @@ const STYLE = `
 .party.lit .m8{animation:shimmy .3s ease-in-out infinite alternate}
 .party.lit .m8 .al{animation:armupL 2s ease-in-out infinite alternate}.party.lit .m8 .ar{animation:armupR 2s ease-in-out infinite alternate}
 .party.lit .m8 .ll{animation:knee .6s ease-in-out infinite alternate}.party.lit .m8 .lr{animation:knee .6s ease-in-out infinite alternate-reverse}
+/* the routine: everyone does the same moves together, then back to their own */
+.party.lit.routine .crowd .move{animation:rtBody 4s ease-in-out 3!important}
+.party.lit.routine .crowd .al{animation:rtL 4s ease-in-out 3!important}
+.party.lit.routine .crowd .ar{animation:rtR 4s ease-in-out 3!important}
+.party.lit.routine .crowd .ll{animation:rtLegL 4s ease-in-out 3!important}
+.party.lit.routine .crowd .lr{animation:rtLegR 4s ease-in-out 3!important}
+.party.lit.routine .crowd .hb{animation:headbob .5s ease-in-out infinite!important}
+.party.party.cheer .crowd .dancer .arm{animation:none!important}
 .party.cheer .arm{animation:none!important}
 .party.cheer .al{transform:rotate(75deg)}
 .party.cheer .ar{transform:rotate(-75deg)}
@@ -171,8 +221,8 @@ const STYLE = `
 @keyframes scratch{from{transform:rotate(-10deg)}to{transform:rotate(10deg)}}
 @keyframes fader{0%,60%,100%{transform:rotate(0)}10%,40%{transform:rotate(6deg)}75%,90%{transform:rotate(-190deg)}}
 @keyframes sip{0%,55%,100%{transform:rotate(0)}65%,85%{transform:rotate(118deg)}}
-@keyframes bounce{50%{transform:translateY(-4px)}}
-@keyframes sway{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+@keyframes bounce{50%{transform:translateY(-7px)}}
+@keyframes sway{from{transform:rotate(-12deg)}to{transform:rotate(12deg)}}
 @keyframes twist{0%,100%{transform:scaleX(1)}50%{transform:scaleX(-1)}}
 @keyframes armupL{from{transform:rotate(0)}to{transform:rotate(70deg)}}
 @keyframes armupR{from{transform:rotate(0)}to{transform:rotate(-70deg)}}
@@ -183,7 +233,17 @@ const STYLE = `
 @keyframes robotR{0%,50%{transform:rotate(-90deg)}25%{transform:rotate(0)}75%{transform:rotate(-45deg)}}
 @keyframes lean{from{transform:skewX(-8deg)}to{transform:skewX(8deg)}}
 @keyframes point{from{transform:rotate(-110deg)}to{transform:rotate(20deg)}}
-@keyframes bob{50%{transform:translateY(-2px)}}
+@keyframes bob{50%{transform:translateY(-4px)}}
+@keyframes headbob{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(9deg) translateY(1px)}}
+@keyframes stepL{0%,100%{transform:rotate(0)}50%{transform:rotate(16deg)}}
+@keyframes stepR{0%,100%{transform:rotate(0)}50%{transform:rotate(-16deg)}}
+@keyframes blink{0%,93%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes lcol{0%,100%{color:#ff4d6d}20%{color:#4fc3f7}40%{color:#7fe0a0}60%{color:#ffd25e}80%{color:#c58cff}}
+@keyframes rtBody{0%,100%{transform:translate(0,0)}12%{transform:translate(-4px,0)}25%{transform:translate(4px,0)}37%{transform:translate(0,-10px)}45%{transform:translate(0,0) scaleY(.9)}55%{transform:scaleX(-1)}65%{transform:scaleX(1)}80%{transform:translateY(2px) scaleY(.88)}90%{transform:translateY(-5px)}}
+@keyframes rtL{0%,100%{transform:rotate(0)}12%,25%{transform:rotate(150deg)}37%{transform:rotate(170deg)}50%{transform:rotate(60deg)}65%{transform:rotate(100deg)}80%{transform:rotate(30deg)}90%{transform:rotate(160deg)}}
+@keyframes rtR{0%,100%{transform:rotate(0)}12%{transform:rotate(-30deg)}25%{transform:rotate(-150deg)}37%{transform:rotate(-170deg)}50%{transform:rotate(-60deg)}65%{transform:rotate(-100deg)}80%{transform:rotate(-30deg)}90%{transform:rotate(-160deg)}}
+@keyframes rtLegL{0%,100%,30%,70%{transform:rotate(0)}12%{transform:rotate(30deg)}45%{transform:rotate(14deg)}80%{transform:rotate(22deg)}}
+@keyframes rtLegR{0%,100%,30%,70%{transform:rotate(0)}25%{transform:rotate(-30deg)}45%{transform:rotate(-14deg)}80%{transform:rotate(-22deg)}}
 @keyframes runL{0%,100%{transform:rotate(-30deg)}50%{transform:rotate(30deg)}}
 @keyframes runR{0%,100%{transform:rotate(30deg)}50%{transform:rotate(-30deg)}}
 @keyframes waveL{0%,100%{transform:rotate(0)}25%{transform:rotate(80deg)}50%{transform:rotate(40deg)}}
@@ -234,6 +294,7 @@ export function startParty(opts) {
     g("djhead", [el("circle", { cx: 180, cy: 66, r: 13, fill: "#e8b88f" }),
       el("path", { d: "M167 63 Q180 44 193 63", stroke: "#111", "stroke-width": 3, fill: "none" }),
       el("rect", { x: 163, y: 60, width: 6, height: 11, rx: 3, fill: "#111" }), el("rect", { x: 191, y: 60, width: 6, height: 11, rx: 3, fill: "#111" }),
+      djFace(season),
       g("", [hat(season, 13)], { transform: "translate(180 66)" })]),
     g("scratch", [el("path", { d: "M167 88 L150 104 L143 112", stroke: "#2b2440", "stroke-width": 7, "stroke-linecap": "round", fill: "none" }), el("circle", { cx: 143, cy: 112, r: 4, fill: "#e8b88f" })]),
     g("fader", [el("path", { d: "M193 88 L190 104 L185 112", stroke: "#2b2440", "stroke-width": 7, "stroke-linecap": "round", fill: "none" }), el("circle", { cx: 185, cy: 112, r: 4, fill: "#e8b88f" }),
@@ -319,7 +380,7 @@ export function startParty(opts) {
   function cheer() {
     horn();
     if (calm) return;
-    box.classList.remove("cheer"); void box.offsetWidth; box.classList.add("cheer");
+    box.classList.remove("cheer"); void box.offsetWidth; box.classList.add("cheer"); box.dataset.face = "grin";
     clearTimeout(cheerT); cheerT = setTimeout(() => box.classList.remove("cheer"), 1600);
   }
   hit.addEventListener("click", cheer);
@@ -375,7 +436,25 @@ export function startParty(opts) {
   // Every 9 to 18 minutes one dancer on the floor leaves and one who isn't there arrives.
   // #party-swap makes it every 6 to 12 seconds, for trying it out.
   const quick = /party-swap/.test(location.hash);
+  // Every 2 to 4 minutes the crowd does a routine together for 12 seconds (#party-swap: every 25 s).
+  let inRoutine = false;
+  function routine() {
+    if (reduced() || !box.classList.contains("lit")) return;
+    inRoutine = true; box.classList.add("routine");
+    setTimeout(() => { box.classList.remove("routine"); inRoutine = false; }, 12000);
+  }
+  (function nextRoutine() {
+    setTimeout(() => { routine(); nextRoutine(); }, quick ? 25000 : (2 + Math.random() * 2) * 60000);
+  })();
+  // the DJ's expression changes every few seconds while he plays; calm while he sips
+  const FACES = ["smile", "grin", "ooh", "cool", "smile", "grin"];
+  box.dataset.face = "calm";
+  setInterval(() => {
+    if (box.classList.contains("cheer")) return;
+    box.dataset.face = box.classList.contains("lit") ? FACES[Math.floor(Math.random() * FACES.length)] : "calm";
+  }, 3200);
   function swap() {
+    if (inRoutine) { setTimeout(swap, 13000); return; }
     const shown = Number(box.dataset.crowd) || 3;
     const i = Math.floor(Math.random() * shown);
     const away = crowdCols.map((_, id) => id).filter(id => !onFloor.includes(id));
@@ -404,6 +483,7 @@ export function startParty(opts) {
     // lit: a Dance station is playing; station: its id
     update({ lit, station }) {
       box.classList.toggle("lit", !!lit);
+      if (!lit) box.dataset.face = "calm"; else if (box.dataset.face === "calm") box.dataset.face = "smile";
       box.style.setProperty("--pc", (lit && COLOURS[station]) || "#c58cff");
       const i = Object.keys(COLOURS).indexOf(station);
       box.dataset.crowd = lit ? String(3 + ((i < 0 ? 1 : i) % 3)) : "3";
