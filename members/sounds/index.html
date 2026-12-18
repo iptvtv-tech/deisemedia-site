@@ -392,6 +392,7 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 <script type="module">
 import { startRoom, state, jf, $, esc, say, call, reload, fmtDate } from "/members/members.js";
 import { startRadio } from "/members/sounds/radio.js";
+import { startParty } from "/members/sounds/party.js";
 
 // The Jellyfin "Music" library (used until the function sends its own id)
 const MUSIC_LIBRARY = "7e64e319657a9516ec78490da03edccb";
@@ -634,7 +635,7 @@ const touchy = /iPad|iPhone|iPod|Android/.test(navigator.userAgent) || (navigato
 // computer, and radio stations whose streams allow it (radio.js MEASURABLE). Everything else
 // (phones, the other stations) leaves them still rather than faking a beat.
 const canMeasure = !touchy && matchMedia("(pointer: fine)").matches && "AudioContext" in window;
-let realMeters = canMeasure, jbHooked = false, radioSynced = () => false;
+let realMeters = canMeasure, jbHooked = false, radioSynced = () => false, partyEl = null;
 let actx = null, analyser = null, freq = null, raf = 0, bassAvg = 0.2, kick = 0;
 function ensureCtx() {
   if (actx) return true;
@@ -681,6 +682,7 @@ function meterFrame(ts) {
   }
   kick = hit > kick ? Math.min(1, hit) : kick * 0.86;
   rig.style.setProperty("--kick", kick.toFixed(3));
+  partyEl?.style.setProperty("--kick", kick.toFixed(3));
   const tweet = (lvl[9] + lvl[10] + lvl[11] + lvl[12]) / 4;
   rig.style.setProperty("--thump", bass.toFixed(3));
   rig.style.setProperty("--mid", Math.min(1, ((lvl[5] + lvl[6] + lvl[7] + lvl[8]) / 4) * 1.3).toFixed(3));
@@ -763,8 +765,15 @@ jukeKeys();
 audio.addEventListener("play", () => { jukeKeys(); jukeMeta(); if (mode === "radio") setMode("records"); });
 
 // ── the radio: same cabinet, a RECORDS | RADIO switch like an old radiogram ──
-const radio = startRadio({ root: $("jb"), jukebox: audio, onSyncPlayer: canMeasure ? hookRadio : null, nowPlaying: (url, show) => call("radio-now", { url, show }), onChange: s => { radioLive = s.live; playingUi(); syncBand(); } });
+let partySync = () => {};
+const radio = startRadio({ root: $("jb"), jukebox: audio, onSyncPlayer: canMeasure ? hookRadio : null, nowPlaying: (url, show) => call("radio-now", { url, show }), onChange: s => { radioLive = s.live; playingUi(); syncBand(); partySync(); } });
 radioSynced = () => radio.synced;
+// the DJ corner under the Dance stations
+const partyMount = document.createElement("div");
+$("rpresets").after(partyMount);
+const party = startParty({ mount: partyMount, save: async days => (await call("party-days", { days })).partyDays });
+partyEl = party.el;
+partySync = () => party.update({ lit: radio.live && radio.band === "dance", station: radio.station });
 function syncBand() {
   const b = $("jb").dataset.rband;
   $("rside").dataset.rband = b;
@@ -882,6 +891,7 @@ startRoom({
   draw(d) {
     data = d;
     drawConnect(); drawRecord(); drawAsk(); drawAdmin();
+    party.days = d.partyDays; party.admin = !!d.admin;
     if (first && !calm) { $("jb").classList.add("warm"); setTimeout(() => $("jb").classList.remove("warm"), 2200); }
     if (first && jf.ok) showTab("new");
     first = false;

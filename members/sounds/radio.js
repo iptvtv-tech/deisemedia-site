@@ -335,5 +335,5 @@ export function startRadio(opts = {}) {
   });
 
   drawBand(); drawPower();
-  return { power, get on() { return on; }, get live() { return live; }, get synced() { return live && audio === sync; }, set volume(v) { plain.volume = sync.volume = v; } };
+  return { power, get on() { return on; }, get live() { return live; }, get synced() { return live && audio === sync; }, get band() { return band.id; }, get station() { return st().id; }, set volume(v) { plain.volume = sync.volume = v; } };
 }
