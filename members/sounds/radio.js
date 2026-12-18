@@ -8,6 +8,8 @@
 const STW = m => `https://playerservices.streamtheworld.com/api/livestream-redirect/${m}.mp3`;
 const BAUER_IE = m => `https://live-bauerie.sharp-stream.com/${m}`;
 const GLOBAL = m => `https://media-ssl.musicradio.com/${m}`;
+const VIRGIN = m => `https://virgin.live.stream.broadcasting.news/${m}`;
+const ONIC = m => `https://onic.dublin.live.stream.broadcasting.news/stream-${m}`;
 
 export const BANDS = [
   { id: "dance", label: "Dance", stations: [
@@ -15,6 +17,7 @@ export const BANDS = [
     { id: "capdance", name: "Capital Dance", tag: "Non-stop dance hits", urls: [GLOBAL("CapitalDanceMP3"), "https://icecast.thisisdax.com/CapitalDanceMP3"] },
     { id: "heartdance", name: "Heart Dance", tag: "Feel-good dance anthems", urls: [GLOBAL("HeartDanceMP3")] },
     { id: "capxtra", name: "Capital XTRA", tag: "Hip-hop, R&B and club", urls: [GLOBAL("CapitalXTRANationalMP3")] },
+    { id: "onicrnb", name: "Onic RnB", tag: "R&B, old and new", urls: [ONIC("rnb")] },
   ], links: [
     { name: "BBC Radio 1 Dance", tag: "Opens BBC Sounds (the BBC may only play it in the UK)", href: "https://www.bbc.co.uk/sounds/play/live/bbc_radio_one_dance" },
   ] },
@@ -37,6 +40,7 @@ export const BANDS = [
     { id: "q102", name: "Q102", tag: "Dublin", urls: ["https://wg.cdn.tibus.net/q102MP3128", "https://onic.dublin.live.stream.broadcasting.news/stream-q102"] },
     { id: "spin", name: "SPIN 1038", tag: "Dublin's hit music", urls: [BAUER_IE("SP")] },
     { id: "spinsw", name: "SPIN South West", tag: "Limerick, Clare and Kerry", urls: [BAUER_IE("SW")] },
+    { id: "onichits", name: "Onic Hits", tag: "Non-stop hits", urls: [ONIC("hits")] },
   ] },
   { id: "variety", label: "Variety", stations: [
     { id: "heart80s", name: "Heart 80s", tag: "Nothing but the 80s", urls: [GLOBAL("Heart80sMP3")] },
@@ -50,6 +54,31 @@ export const BANDS = [
     { id: "smoothchill", name: "Smooth Chill", tag: "Laid-back and chilled", urls: [GLOBAL("SmoothChillMP3")] },
     { id: "jazz24", name: "Jazz24", tag: "Jazz around the clock", urls: ["https://knkx-live-a.edge.audiocdn.com/6285_128k", "https://knkx-live-a.edge.audiocdn.com/6285_64k"] },
     { id: "lyric", name: "RTÉ lyric fm", tag: "Classical, jazz and more", urls: ["https://icecast.rte.ie/lyric"] },
+    { id: "onic80s", name: "Onic 80s", tag: "The 80s, non-stop", urls: [ONIC("80s")] },
+    { id: "onic90s", name: "Onic 90s", tag: "The 90s, non-stop", urls: [ONIC("90s")] },
+    { id: "onicgold", name: "Onic Gold", tag: "Golden oldies", urls: [ONIC("gold")] },
+    { id: "onicrock", name: "Onic Rock", tag: "Rock classics", urls: [ONIC("rock")] },
+    { id: "onicalt", name: "Onic Alternative", tag: "Indie and alternative", urls: [ONIC("alternative")] },
+    { id: "oniccountry", name: "Onic Country", tag: "Country music", urls: [ONIC("country")] },
+    { id: "onicclassical", name: "Onic Classical", tag: "Classical favourites", urls: [ONIC("classical")] },
+    { id: "onicmovies", name: "Onic Movies", tag: "Film soundtracks", urls: [ONIC("movies")] },
+    { id: "onickids", name: "Onic Kids", tag: "Songs for children", urls: [ONIC("kids")] },
+    // Onic's changing slot: Christmas now, other themes (Irish, Pride…) through the year
+    { id: "onicseasonal", name: "Onic Seasonal", tag: "Onic's theme of the season", urls: [ONIC("innovation")] },
+    { id: "virgin", name: "Virgin Radio UK", tag: "Pop and rock hits", urls: [VIRGIN("stream")] },
+    { id: "virginchilled", name: "Virgin Radio Chilled", tag: "Laid-back music", urls: [VIRGIN("stream-chilled")] },
+    { id: "virgin80s", name: "Virgin Radio 80s", tag: "The 80s", urls: [VIRGIN("stream-80s")] },
+    { id: "virgin90s", name: "Virgin Radio 90s", tag: "The 90s", urls: [VIRGIN("stream-90s")] },
+    { id: "virginlegends", name: "Virgin Radio Legends", tag: "Rock and pop legends", urls: [VIRGIN("stream-legends")] },
+    { id: "virginpride", name: "Virgin Radio Pride", tag: "Pride anthems", urls: [VIRGIN("stream-pride")] },
+    // Virgin's pop-up slot: Christmas now, other themes through the year
+    { id: "virginseasonal", name: "Virgin Radio Seasonal", tag: "Virgin's pop-up station of the season", urls: [VIRGIN("stream-popup")] },
+  ] },
+  { id: "sport", label: "Sport & Talk", stations: [
+    { id: "talksport", name: "talkSPORT", tag: "Sport talk and live commentary", urls: ["https://radio.talksport.com/stream"] },
+    { id: "talksport2", name: "talkSPORT 2", tag: "More live sport", urls: ["https://radio.talksport.com/stream2"] },
+    { id: "timesradio", name: "Times Radio", tag: "News and talk", urls: ["https://times.live.stream.broadcasting.news/stream"] },
+    { id: "talkradio", name: "TalkRadio", tag: "Talk", urls: ["https://talk.live.stream.broadcasting.news/stream"] },
   ] },
 ];
 
