@@ -254,6 +254,73 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .pre.ext .num{background:transparent;border:1px solid var(--rc);color:var(--rc)}
 .rnote{margin-top:14px;font-size:13px}
 @media(max-width:540px){.presets{grid-template-columns:1fr 1fr;gap:8px}.pre{padding:8px;gap:8px;min-height:54px}.pre .num{width:26px;height:26px;font-size:12px}.pre b{font-size:14px}.pre small{font-size:12px}}
+
+/* ── the record shop: shelves, letters, chips, crate, time machine ── */
+.tabs{position:sticky;top:0;z-index:5;padding:10px 0;background:linear-gradient(var(--bg) 80%,transparent)}
+@media(min-width:900px){.tabs{top:57px}}
+@media(max-width:640px){.tabs{position:static;gap:6px}.tabs button{min-height:40px;padding:0 12px;font-size:14px}.tabs form{flex-basis:100%}}
+.letters{display:flex;flex-wrap:wrap;gap:4px;margin:-4px 0 16px}
+.letters button{min-width:34px;min-height:38px;border-radius:8px;border:1px solid var(--line);background:#1c0609;color:var(--gold2);font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.letters button[aria-pressed=true]{background:var(--gold);color:#2a0a0e;border-color:var(--gold)}
+@media(max-width:640px){.letters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}.letters button{flex:none}}
+.shelf{margin:0 0 26px}
+.shelf h3{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.shelf h3 .x2{margin-left:auto;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--gold);background:transparent;color:var(--gold2);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(128px,30vw,156px);gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;scrollbar-width:thin;scrollbar-color:var(--gold) transparent;overscroll-behavior-x:contain}
+.row>*{scroll-snap-align:start}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.chips button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.chips button:hover{border-color:var(--gold)}
+.chips button small{color:var(--dim);font-weight:400;margin-left:4px}
+.chips.dec button{background:#1c0609;border-color:var(--gold);color:var(--gold2)}
+/* the time machine: a dial of decades; tap one and the jukebox plays that decade */
+.tm{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 26px;padding:12px 14px;border-radius:14px;border:2px solid #8a6a3a;background:linear-gradient(#2a1a0a,#140a04)}
+.tm b{color:var(--gold);font-size:15px;letter-spacing:.12em;text-transform:uppercase}
+.tm .dial{position:relative;flex:1 1 320px;display:flex;justify-content:space-between;gap:4px;padding:6px 4px 14px;border-radius:8px;background:radial-gradient(ellipse at 50% 80%,#ffcf7a26,transparent 70%),#120904;box-shadow:inset 0 0 12px #000}
+.tm .dial::after{content:"";position:absolute;left:6px;right:6px;bottom:6px;height:4px;background:repeating-linear-gradient(90deg,#f0d48a88 0 1px,transparent 1px 6px)}
+.tm .dial button{flex:1;min-height:40px;border:0;border-radius:6px;background:transparent;color:var(--gold2);font:inherit;font-weight:800;font-size:15px;cursor:pointer}
+.tm .dial button[aria-pressed=true]{background:var(--gold);color:#2a0a0e;box-shadow:0 0 14px #ffcf7a88}
+.tm .dial button:disabled{opacity:.3;cursor:default}
+.tm small{flex-basis:100%;color:var(--dim);font-size:13px}
+/* crate digging: lean through the sleeves one at a time */
+.crate{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:20px;align-items:center;margin:0 0 26px}
+@media(max-width:560px){.crate{grid-template-columns:1fr}}
+.sleeves{position:relative;aspect-ratio:1/1.12;perspective:900px}
+.sleeve{position:absolute;left:0;right:0;bottom:0;aspect-ratio:1;border:0;padding:0;border-radius:4px;overflow:hidden;background:linear-gradient(135deg,#5a121b,#1c0609);box-shadow:0 -2px 0 #0006,0 10px 20px #000a;cursor:pointer;transform-origin:50% 100%;transform:translateY(calc(var(--k) * -3.4%)) scale(calc(1 - var(--k) * .035));z-index:calc(10 - var(--k));filter:brightness(calc(1 - var(--k) * .14));transition:transform .45s cubic-bezier(.4,0,.2,1),filter .45s}
+.sleeve img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sleeve b{position:absolute;left:8px;right:8px;bottom:8px;font-size:13px;color:var(--gold2);text-shadow:0 1px 3px #000}
+.sleeve.flip{transform:rotateX(-82deg) translateY(4%);filter:brightness(.5)}
+.calm .sleeve,.calm .sleeve.flip{transition:none}
+.crate .info h4{margin:0 0 2px;font-size:20px;color:var(--gold2)}
+.crate .info p{margin:0 0 12px;color:var(--dim)}
+.crate .info .acts{margin:0}
+/* songs as cards on a shelf */
+.song .cv{border-radius:6px}
+.song .cv::after{content:"▶";position:absolute;right:6px;bottom:6px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#000a;color:var(--gold2);font-size:14px}
+/* hearts and mix buttons on the track rows */
+.heart,.mixb{flex:none;min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--dim);font-size:18px;cursor:pointer}
+.heart[aria-pressed=true]{color:#ff6b7a;border-color:#ff6b7a}
+.mixb{color:var(--gold2);font-size:16px}
+@media(max-width:480px){.heart,.mixb,.addq{min-width:40px}ol.tracks .d{display:none}}
+.b.alt[aria-pressed=true]{background:#4a141a;border-color:#ff6b7a;color:#ffb3bb}
+/* artist page */
+.ahead{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.ahead .av{width:120px;height:120px;flex:none;border-radius:50%;overflow:hidden;position:relative;background:linear-gradient(135deg,#5a121b,#1c0609);border:2px solid var(--gold)}
+.ahead .av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ahead h2{margin:0 0 4px}
+.ahead .acts{margin:8px 0 0}
+/* the queue: keep it going, save it */
+.qtools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.qtools label{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--gold2);cursor:pointer;flex-basis:100%}
+.qtools label input{width:20px;height:20px;min-height:0;accent-color:var(--gold)}
+.qtools form{display:flex;gap:6px;flex:1}
+.qtools form input{flex:1;min-height:40px;font-size:15px}
+.qtools form .b{min-height:40px;padding:0 12px}
+.qtools .msg{flex-basis:100%;margin:0;min-height:0;font-size:13px}
+/* back up to the jukebox */
+.tojb{position:fixed;left:max(3vw,12px);bottom:calc(var(--barh,16px) + env(safe-area-inset-bottom));z-index:19;min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--gold);background:#2a0a0e;color:var(--gold2);font:inherit;font-weight:700;box-shadow:0 8px 20px #000a;cursor:pointer}
+body.hasbar .tojb{--barh:104px}
+@media(max-width:760px){body.hasbar .tojb{--barh:142px}}
 </style>
 </head>
 <body>
@@ -334,11 +401,14 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
   <section class="band" id="browse" aria-label="Browse the music">
     <div class="wrap">
       <div class="tabs" id="tabs">
-        <button type="button" data-tab="new" aria-pressed="true">New</button>
+        <button type="button" data-tab="home" aria-pressed="true">Shelves</button>
         <button type="button" data-tab="albums" aria-pressed="false">Albums A–Z</button>
-        <button type="button" data-tab="artists" aria-pressed="false">Artists</button>
-        <form id="sf" role="search"><label for="sq" hidden>Search music</label><input id="sq" placeholder="Search songs, albums, artists" autocomplete="off" maxlength="80"><button class="b" type="submit">Search</button></form>
+        <button type="button" data-tab="artists" aria-pressed="false">Artists A–Z</button>
+        <button type="button" data-tab="genres" aria-pressed="false">Genres &amp; decades</button>
+        <button type="button" data-tab="mine" aria-pressed="false">♥ My records</button>
+        <form id="sf" role="search"><label for="sq" hidden>Search music</label><input id="sq" type="search" placeholder="Search songs, albums, artists" autocomplete="off" maxlength="80"><button class="b" type="submit">Search</button></form>
       </div>
+      <div class="letters" id="letters" role="group" aria-label="Jump to a letter" hidden></div>
       <div id="view"><p class="muted">Connect the player above to browse the music.</p></div>
     </div>
   </section>
@@ -386,13 +456,21 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
   </div>
   <div class="pos"><span id="bcur">0:00</span><input id="bseek" type="range" min="0" max="1000" value="0" aria-label="Position in the track"><span id="bdur">0:00</span><button class="qb" type="button" id="bq" aria-expanded="false">Queue</button></div>
 </div>
-<div class="queue" id="queue" hidden><h3>Queue <button class="x" type="button" id="qclose" aria-label="Close the queue">✕</button></h3><ol id="qlist"></ol></div>
+<div class="queue" id="queue" hidden><h3>Queue <button class="x" type="button" id="qclose" aria-label="Close the queue">✕</button></h3>
+  <div class="qtools">
+    <label><input type="checkbox" id="keepon" checked> Keep it going: add songs like these when the queue runs out</label>
+    <form id="savef"><label for="saven" hidden>Playlist name</label><input id="saven" placeholder="Save the queue as a playlist" maxlength="60"><button class="b" type="submit">Save</button></form>
+    <p class="msg" id="savem" role="status"></p>
+  </div>
+  <ol id="qlist"></ol></div>
+<button class="tojb" type="button" id="tojb" hidden>▲ Back to the jukebox</button>
 <audio id="audio" preload="auto"></audio>
 
 <script type="module">
 import { startRoom, state, jf, $, esc, say, call, reload, fmtDate } from "/members/members.js";
 import { startRadio } from "/members/sounds/radio.js";
 import { startParty } from "/members/sounds/party.js";
+import { makeEngine, track, choose, songKey, history } from "/members/sounds/engine.js";
 
 // The Jellyfin "Music" library (used until the function sends its own id)
 const MUSIC_LIBRARY = "7e64e319657a9516ec78490da03edccb";
@@ -421,108 +499,283 @@ $("conf").addEventListener("submit", async e => {
   try { await jf.login(data.name, pw); $("conp").value = ""; say($("conm"), ""); }
   catch (err) { say($("conm"), err.message, true); }
 });
-addEventListener("jf-ready", () => { drawConnect(); showTab(tab); });
+addEventListener("jf-ready", () => { drawConnect(); go({ kind: tab }, false); });
 function lost(err) { if (err?.signedOut) drawConnect(); else $("view").innerHTML = `<p class="msg bad">${esc(err.message)}</p>`; }
 
-// ── browsing ──────────────────────────────────────────────────────
-let tab = "new", page = 0;
+// ── the record shop: shelves, A–Z, genres and decades, crate digging, artist pages ──
+const engine = makeEngine({ api: p => jf.api(p), uid, lib: () => lib(), q });
+const ALB_FIELDS = "ProductionYear,Genres";
+const albumsQuery = extra => `/Items?${q({ userId: uid(), ParentId: lib(), Recursive: "true", IncludeItemTypes: "MusicAlbum", Fields: ALB_FIELDS, EnableUserData: "true", ...extra })}`;
+const songsQuery = extra => `/Items?${q({ userId: uid(), ParentId: lib(), Recursive: "true", IncludeItemTypes: "Audio", Fields: "Genres,ProductionYear,PremiereDate", EnableUserData: "true", ...extra })}`;
 const albumCard = a => `<button class="alb" type="button" data-album="${esc(a.Id)}"><span class="cv">${coverImg(a.Id, 300)}</span><b>${esc(a.Name)}</b><small>${esc([a.AlbumArtist, a.ProductionYear].filter(Boolean).join(" · "))}</small></button>`;
 const artistCard = a => `<button class="alb artist" type="button" data-artist="${esc(a.Id)}" data-name="${esc(a.Name)}"><span class="cv">${coverImg(a.Id, 300)}</span><b>${esc(a.Name)}</b></button>`;
-const albumsQuery = extra => `/Items?${q({ userId: uid(), ParentId: lib(), Recursive: "true", IncludeItemTypes: "MusicAlbum", Fields: "ProductionYear", EnableUserData: "false", ...extra })}`;
+const grid = (items, card) => items.length ? `<div class="albums">${items.map(card).join("")}</div>` : "";
+const shelf = (title, inner, extra = "") => inner ? `<section class="shelf"><h3>${esc(title)}${extra}</h3>${inner}</section>` : "";
+const row = (items, card) => items.length ? `<div class="row">${items.map(card).join("")}</div>` : "";
+const lists = {};   // song lists on screen, by name, for their play / ♥ / mix / + buttons
+const songCard = (key, i) => t => `<button class="alb song" type="button" data-l="${key}" data-i="${i.n++}"><span class="cv">${coverImg(t.albumId, 300)}</span><b>${esc(t.name)}</b><small>${esc(t.artist)}</small></button>`;
+const songRow = (key, list) => { lists[key] = list; const i = { n: 0 }; return row(list, songCard(key, i)); };
+const trackList = (key, list, withAlbum = false) => { lists[key] = list; return `<ol class="tracks">${list.map((t, i) => `<li data-tid="${esc(t.id)}"><button class="tp" type="button" data-l="${key}" data-i="${i}"><span class="n">${withAlbum ? "" : (t.n ?? i + 1)}</span><span class="t">${esc(t.name)}<small>${esc(withAlbum ? [t.artist, t.album].filter(Boolean).join(" · ") : t.artist)}</small></span><span class="d">${mins(t.secs)}</span></button>
+  <button class="heart" type="button" data-fav="${esc(t.id)}" aria-pressed="${t.fav}" aria-label="Heart ${esc(t.name)}">♥</button><button class="mixb" type="button" data-mix="${key}:${i}" aria-label="Start a mix from ${esc(t.name)}" title="Mix from this song">✦</button><button class="addq" type="button" data-addq="${key}:${i}" aria-label="Add ${esc(t.name)} to the queue">+</button></li>`).join("")}</ol>`; };
+const DECADES = [1960, 1970, 1980, 1990, 2000, 2010, 2020];
+const decName = d => `${String(d).slice(2)}s`;
+const decYears = d => Array.from({ length: 10 }, (_, i) => d + i).join(",");
+const JUNK_GENRE = /^<?unknown>?$|^misc$|^other$|^sketch$/i;
 
-async function showTab(t, more = false) {
-  if (!jf.ok) return drawConnect();
-  tab = t; page = more ? page + 1 : 0;
-  for (const b of $("tabs").querySelectorAll("[data-tab]")) b.setAttribute("aria-pressed", String(b.dataset.tab === t));
-  const size = 60, start = page * size;
-  if (!more) $("view").innerHTML = `<p class="muted">Finding records…</p>`;
-  try {
-    let html = "", total = 0;
-    if (t === "artists") {
-      const r = await jf.api(`/Artists/AlbumArtists?${q({ userId: uid(), ParentId: lib(), SortBy: "SortName", Limit: size, StartIndex: start, EnableUserData: "false" })}`);
-      html = r.Items.map(artistCard).join(""); total = r.TotalRecordCount;
-    } else {
-      const r = await jf.api(albumsQuery(t === "new"
-        ? { SortBy: "DateCreated", SortOrder: "Descending", Limit: size, StartIndex: start }
-        : { SortBy: "SortName", Limit: size, StartIndex: start }));
-      html = r.Items.map(albumCard).join(""); total = r.TotalRecordCount;
-    }
-    const grid = more ? $("view").querySelector(".albums") : null;
-    if (grid) grid.insertAdjacentHTML("beforeend", html);
-    else $("view").innerHTML = html ? `<div class="albums">${html}</div>` : `<p class="muted">Nothing on the shelves yet.</p>`;
-    $("view").querySelector(".more")?.remove();
-    if (start + size < total) $("view").insertAdjacentHTML("beforeend", `<button class="b alt more" type="button" id="more">Show more</button>`);
-  } catch (err) { lost(err); }
+// Where you are in the shop, so ← Back goes to the last place
+let viewNow = { kind: "home" }, trail = [], tab = "home";
+let decadeCount = null;   // albums per decade, counted once a visit
+async function decadesHere() {
+  if (decadeCount) return decadeCount;
+  const r = await jf.api(albumsQuery({ Limit: 3000, EnableUserData: "false", Fields: "ProductionYear" }));
+  decadeCount = {};
+  for (const a of r.Items) if (a.ProductionYear) { const d = Math.floor(a.ProductionYear / 10) * 10; decadeCount[d] = (decadeCount[d] || 0) + 1; }
+  return decadeCount;
 }
-$("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) { $("sq").value = ""; showTab(b.dataset.tab); } });
 
-$("sf").addEventListener("submit", async e => {
-  e.preventDefault();
+function go(v, push = true) {
   if (!jf.ok) return drawConnect();
-  const term = $("sq").value.trim();
-  if (term.length < 2) return;
-  for (const b of $("tabs").querySelectorAll("[data-tab]")) b.setAttribute("aria-pressed", "false");
-  $("view").innerHTML = `<p class="muted">Searching…</p>`;
+  if (push && viewNow) trail.push(viewNow);
+  viewNow = v;
+  const t = ["home", "albums", "artists", "genres", "mine"].includes(v.kind) ? v.kind : null;
+  if (t) { tab = t; if (!push) trail = []; }
+  for (const b of $("tabs").querySelectorAll("[data-tab]")) b.setAttribute("aria-pressed", String(b.dataset.tab === (v.kind === "search" ? "" : tab)));
+  drawLetters(v);
+  render(v);
+}
+const back = () => go(trail.pop() || { kind: tab }, false);
+const backBtn = () => trail.length ? `<button class="b alt backb" type="button" id="back">← Back</button>` : "";
+const busy = text => { $("view").innerHTML = `<p class="muted">${text}</p>`; };
+
+async function render(v) {
+  const gen = ++renderGen;
   try {
+    const html = await (VIEWS[v.kind] || VIEWS.home)(v);
+    if (gen !== renderGen) return;
+    $("view").innerHTML = html;
+    markNow();
+    if (v.kind === "home") drawCrate();
+  } catch (err) { if (gen === renderGen) lost(err); }
+}
+let renderGen = 0;
+
+const VIEWS = {
+  async home() {
+    busy("Dusting the shelves…");
+    const [fresh, mine, played, decs] = await Promise.all([
+      jf.api(albumsQuery({ SortBy: "DateCreated", SortOrder: "Descending", Limit: 16 })),
+      jf.api(albumsQuery({ Filters: "IsFavorite", SortBy: "SortName", Limit: 16 })),
+      jf.api(songsQuery({ Filters: "IsPlayed", SortBy: "PlayCount,DatePlayed", SortOrder: "Descending", Limit: 16 })),
+      decadesHere(),
+    ]);
+    await newCrate();
+    const tm = `<div class="tm"><b>Time machine</b><div class="dial" role="group" aria-label="Play a decade">${DECADES.map(d => `<button type="button" data-tm="${d}" aria-pressed="${tmOn === d}"${decadeCount[d] ? "" : " disabled"}>${decName(d)}</button>`).join("")}</div><small id="tmm">Turn the dial: the jukebox plays songs from that decade, and keeps going.</small></div>`;
+    const decShelves = await Promise.all(DECADES.filter(d => (decs[d] || 0) >= 2).reverse().slice(0, 4).map(async d =>
+      shelf(`The ${decName(d)}`, row((await jf.api(albumsQuery({ Years: decYears(d), SortBy: "Random", Limit: 14 }))).Items, albumCard), ` <button class="x2" type="button" data-dec="${d}">All</button>`)));
+    return tm
+      + `<section class="shelf"><h3>Dig the crate <button class="x2" type="button" data-dig="new">New crate</button></h3><div class="crate" id="crate"></div></section>`
+      + shelf("Just added", row(fresh.Items, albumCard), ` <button class="x2" type="button" data-tab="albums">A–Z</button>`)
+      + shelf("♥ Your records", row(mine.Items, albumCard))
+      + shelf("Played most", songRow("played", played.Items.map(track)))
+      + decShelves.join("")
+      || `<p class="muted">Nothing on the shelves yet.</p>`;
+  },
+  async albums(v) {
+    busy("Finding records…");
+    const r = await jf.api(albumsQuery({ SortBy: "SortName", Limit: 300, ...letterFilter(v.letter) }));
+    return `<h3>${v.letter ? `Albums: ${esc(v.letter)}` : "All albums"} <small class="muted">${r.TotalRecordCount}</small></h3>` + (grid(r.Items, albumCard) || `<p class="muted">No albums under ${esc(v.letter)}.</p>`);
+  },
+  async artists(v) {
+    busy("Finding artists…");
+    const r = await jf.api(`/Artists/AlbumArtists?${q({ userId: uid(), ParentId: lib(), SortBy: "SortName", Limit: 300, EnableUserData: "false", ...letterFilter(v.letter) })}`);
+    return `<h3>${v.letter ? `Artists: ${esc(v.letter)}` : "All artists"} <small class="muted">${r.TotalRecordCount}</small></h3>` + (grid(r.Items, artistCard) || `<p class="muted">No artists under ${esc(v.letter)}.</p>`);
+  },
+  async genres() {
+    busy("Sorting the racks…");
+    const [g, decs] = await Promise.all([jf.api(`/MusicGenres?${q({ userId: uid(), ParentId: lib(), SortBy: "SortName", Limit: 200 })}`), decadesHere()]);
+    const gs = g.Items.filter(x => !JUNK_GENRE.test(x.Name));
+    return `<h3>Decades</h3><div class="chips dec">${DECADES.filter(d => decs[d]).map(d => `<button type="button" data-dec="${d}">The ${decName(d)}<small>${decs[d]}</small></button>`).join("") || `<p class="muted">No years on the records yet.</p>`}</div>`
+      + `<h3>Genres</h3><div class="chips">${gs.map(x => `<button type="button" data-genre="${esc(x.Id)}" data-name="${esc(x.Name)}">${esc(x.Name)}</button>`).join("") || `<p class="muted">No genres on the records yet.</p>`}</div>`;
+  },
+  async genre(v) {
+    busy("Opening the rack…");
+    const r = await jf.api(albumsQuery({ GenreIds: v.id, SortBy: "SortName", Limit: 300 }));
+    return backBtn() + `<h2>${esc(v.name)}</h2><div class="acts"><button class="b" type="button" data-gmix="${esc(v.id)}">▶ Play ${esc(v.name)}</button></div>` + (grid(r.Items, albumCard) || `<p class="muted">No albums in ${esc(v.name)}.</p>`);
+  },
+  async decade(v) {
+    busy("Winding the clock back…");
+    const r = await jf.api(albumsQuery({ Years: decYears(v.start), SortBy: "ProductionYear,SortName", Limit: 300 }));
+    return backBtn() + `<h2>The ${decName(v.start)}</h2><div class="acts"><button class="b" type="button" data-tm="${v.start}">▶ Play the ${decName(v.start)}</button></div>` + (grid(r.Items, albumCard) || `<p class="muted">No albums from the ${decName(v.start)}.</p>`);
+  },
+  async mine() {
+    busy("Fetching your records…");
+    const [al, so, ar] = await Promise.all([
+      jf.api(albumsQuery({ Filters: "IsFavorite", SortBy: "SortName", Limit: 200 })),
+      jf.api(songsQuery({ Filters: "IsFavorite", SortBy: "SortName", Limit: 300 })),
+      jf.api(`/Artists?${q({ userId: uid(), ParentId: lib(), Filters: "IsFavorite", SortBy: "SortName", Limit: 100 })}`).catch(() => ({ Items: [] })),
+    ]);
+    const songs = so.Items.map(track);
+    if (!al.Items.length && !songs.length && !ar.Items.length) return `<p class="muted">Nothing hearted yet. Tap ♥ on a song or an album and it lands here, on every device you use (Finamp and the Picture House too).</p>`;
+    return (songs.length ? `<h3>Songs</h3><div class="acts"><button class="b" type="button" data-playl="mine">▶ Play</button><button class="b alt" type="button" data-shufl="mine">Shuffle</button></div>${trackList("mine", songs, true)}` : "")
+      + (al.Items.length ? `<h3 style="margin-top:22px">Albums</h3>${grid(al.Items, albumCard)}` : "")
+      + (ar.Items.length ? `<h3 style="margin-top:22px">Artists</h3>${grid(ar.Items, artistCard)}` : "");
+  },
+  async album(v) {
+    busy("Opening…");
+    const [a, tr] = await Promise.all([
+      jf.api(`/Items?${q({ userId: uid(), Ids: v.id, Fields: ALB_FIELDS, EnableUserData: "true" })}`),
+      jf.api(`/Items?${q({ userId: uid(), ParentId: v.id, IncludeItemTypes: "Audio", Recursive: "true", SortBy: "ParentIndexNumber,IndexNumber,SortName", Fields: "Genres,ProductionYear", EnableUserData: "true" })}`),
+    ]);
+    const al = a.Items[0] ?? { Name: "Album" };
+    const songs = tr.Items.map(track);
+    const total = songs.reduce((s, t) => s + t.secs, 0);
+    const artistId = al.AlbumArtists?.[0]?.Id;
+    const fav = !!al.UserData?.IsFavorite;
+    return backBtn() + `<div class="albumview"><div class="cvbig">${coverImg(v.id, 440)}</div><div>
+      <h2>${esc(al.Name)}</h2><p class="muted">${artistId ? `<button class="linkbtn" type="button" data-artist="${esc(artistId)}" data-name="${esc(al.AlbumArtist)}">${esc(al.AlbumArtist)}</button> · ` : esc(al.AlbumArtist ? `${al.AlbumArtist} · ` : "")}${esc([al.ProductionYear, `${songs.length} tracks`, `${Math.round(total / 60)} min`].filter(Boolean).join(" · "))}</p>
+      <div class="acts"><button class="b" type="button" data-playl="album">▶ Play</button><button class="b alt" type="button" data-shufl="album">Shuffle</button><button class="b alt" type="button" data-mixl="album">✦ Mix like this</button><button class="b alt" type="button" data-queuel="album">+ Queue all</button><button class="b alt" type="button" data-fav="${esc(v.id)}" aria-pressed="${fav}">♥ ${fav ? "Hearted" : "Heart it"}</button></div>
+      ${trackList("album", songs)}</div></div>`;
+  },
+  async artist(v) {
+    busy("Opening…");
+    const [albs, top, sim] = await Promise.all([
+      jf.api(albumsQuery({ AlbumArtistIds: v.id, SortBy: "ProductionYear,SortName", Limit: 200 })),
+      jf.api(songsQuery({ ArtistIds: v.id, SortBy: "PlayCount,Random", SortOrder: "Descending", Limit: 40 })),
+      jf.api(`/Items/${encodeURIComponent(v.id)}/Similar?${q({ userId: uid(), Limit: 12 })}`).catch(() => ({ Items: [] })),
+    ]);
+    const songs = engineChoose(top.Items.map(track), 8);
+    const simArtists = (sim.Items || []).filter(x => x.Type === "MusicArtist");
+    return backBtn() + `<div class="ahead"><span class="av">${coverImg(v.id, 240)}</span><div><h2>${esc(v.name)}</h2>
+      <p class="muted">${albs.TotalRecordCount} album${albs.TotalRecordCount === 1 ? "" : "s"}</p>
+      <div class="acts"><button class="b" type="button" data-amix="${esc(v.id)}">✦ Play a mix</button><button class="b alt" type="button" data-ashuf="${esc(v.id)}">Shuffle all their songs</button></div></div></div>`
+      + (songs.length ? `<h3>Top songs</h3>${trackList("top", songs, true)}` : "")
+      + (albs.Items.length ? `<h3 style="margin-top:22px">Albums</h3>${grid(albs.Items, albumCard)}` : "")
+      + (simArtists.length ? `<h3 style="margin-top:22px">If you like ${esc(v.name)}</h3>${row(simArtists, artistCard)}` : "");
+  },
+  async search(v) {
+    const term = v.term;
     const [ar, al, so] = await Promise.all([
       jf.api(`/Artists/AlbumArtists?${q({ userId: uid(), ParentId: lib(), SearchTerm: term, Limit: 12, EnableUserData: "false" })}`),
       jf.api(albumsQuery({ SearchTerm: term, Limit: 24, SortBy: "SortName" })),
-      jf.api(`/Items?${q({ userId: uid(), ParentId: lib(), Recursive: "true", IncludeItemTypes: "Audio", SearchTerm: term, Limit: 30, EnableUserData: "false" })}`),
+      jf.api(songsQuery({ SearchTerm: term, Limit: 30 })),
     ]);
-    songs = so.Items.map(track);
-    $("view").innerHTML = (ar.Items.length ? `<h3>Artists</h3><div class="albums">${ar.Items.map(artistCard).join("")}</div>` : "")
-      + (al.Items.length ? `<h3 style="margin-top:20px">Albums</h3><div class="albums">${al.Items.map(albumCard).join("")}</div>` : "")
-      + (songs.length ? `<h3 style="margin-top:20px">Songs</h3>${trackList(songs, true)}` : "")
+    const songs = so.Items.map(track);
+    return (ar.Items.length ? `<h3>Artists</h3>${grid(ar.Items, artistCard)}` : "")
+      + (al.Items.length ? `<h3 style="margin-top:20px">Albums</h3>${grid(al.Items, albumCard)}` : "")
+      + (songs.length ? `<h3 style="margin-top:20px">Songs</h3>${trackList("found", songs, true)}` : "")
       || `<p class="muted">Nothing found for "${esc(term)}". Ask for the artist in Add music below.</p>`;
-    markNow();
-  } catch (err) { lost(err); }
-});
+  },
+};
+const engineChoose = (list, n) => { const seen = new Set(); return list.filter(t => { const k = songKey(t); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, n); };
 
-let songs = [];   // the tracks in the list on screen, for the play and + buttons
-const track = i => ({ id: i.Id, name: i.Name, artist: (i.Artists ?? [])[0] || i.AlbumArtist || "", album: i.Album || "", albumId: i.AlbumId || i.ParentId || "", secs: ticks(i.RunTimeTicks), n: i.IndexNumber });
-const trackList = (list, withAlbum = false) => `<ol class="tracks">${list.map((t, i) => `<li data-tid="${esc(t.id)}"><button class="tp" type="button" data-play="${i}"><span class="n">${withAlbum ? "" : (t.n ?? i + 1)}</span><span class="t">${esc(t.name)}<small>${esc(withAlbum ? [t.artist, t.album].filter(Boolean).join(" · ") : t.artist)}</small></span><span class="d">${mins(t.secs)}</span></button>
-  <button class="addq" type="button" data-addq="${i}" aria-label="Add ${esc(t.name)} to the queue">+</button></li>`).join("")}</ol>`;
+// A–Z: jump to a letter (# for numbers and symbols)
+const LETTERS = ["#", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+const letterFilter = l => !l ? {} : l === "#" ? { NameLessThan: "A" } : { NameStartsWith: l };
+function drawLetters(v) {
+  const on = v.kind === "albums" || v.kind === "artists";
+  $("letters").hidden = !on;
+  if (on) $("letters").innerHTML = `<button type="button" data-letter="" aria-pressed="${!v.letter}">All</button>` + LETTERS.map(l => `<button type="button" data-letter="${l}" aria-pressed="${v.letter === l}">${l}</button>`).join("");
+}
+$("letters").addEventListener("click", e => { const b = e.target.closest("[data-letter]"); if (b) go({ kind: tab, letter: b.dataset.letter || "" }, false); });
 
-async function openAlbum(id) {
-  $("view").innerHTML = `<p class="muted">Opening…</p>`;
+// Crate digging: a dozen random albums, flicked through one at a time
+let crate = [], crateAt = 0;
+async function newCrate() { crate = (await jf.api(albumsQuery({ SortBy: "Random", Limit: 12 }))).Items; crateAt = 0; }
+function drawCrate() {
+  const box = $("crate"); if (!box) return;
+  if (!crate.length) { box.innerHTML = `<p class="muted">The crate's empty.</p>`; return; }
+  const shown = Array.from({ length: Math.min(6, crate.length) }, (_, k) => crate[(crateAt + k) % crate.length]);
+  const a = shown[0];
+  box.innerHTML = `<div class="sleeves">${shown.map((x, k) => `<button class="sleeve" type="button" style="--k:${k}" data-album="${esc(x.Id)}" aria-label="${esc(x.Name)}"${k ? ` tabindex="-1"` : ""}>${coverImg(x.Id, 300)}</button>`).reverse().join("")}</div>
+    <div class="info"><h4>${esc(a.Name)}</h4><p>${esc([a.AlbumArtist, a.ProductionYear].filter(Boolean).join(" · "))}</p>
+    <div class="acts"><button class="b" type="button" data-cplay="${esc(a.Id)}">▶ Play it</button><button class="b alt" type="button" data-dig="next">Flick on ›</button><button class="b alt" type="button" data-album="${esc(a.Id)}">Look inside</button></div>
+    <p class="muted" style="margin-top:10px">${crateAt + 1} of ${crate.length}</p></div>`;
+}
+function flick() {
+  const front = $("crate")?.querySelector('.sleeve[style="--k:0"]');
+  crateAt = (crateAt + 1) % crate.length;
+  if (!front || calm) return drawCrate();
+  front.classList.add("flip");
+  setTimeout(drawCrate, 380);
+}
+
+// The time machine: tap a decade, the jukebox plays it and keeps going
+let tmOn = null;
+async function timeMachine(d) {
+  tmOn = d;
+  for (const b of document.querySelectorAll("[data-tm]")) b.setAttribute("aria-pressed", String(+b.dataset.tm === d));
+  const m = $("tmm"); if (m) m.textContent = `Winding back to the ${decName(d)}…`;
   try {
-    const [a, tr] = await Promise.all([
-      jf.api(`/Items?${q({ userId: uid(), Ids: id, Fields: "ProductionYear" })}`),
-      jf.api(`/Items?${q({ userId: uid(), ParentId: id, IncludeItemTypes: "Audio", Recursive: "true", SortBy: "ParentIndexNumber,IndexNumber,SortName", EnableUserData: "false" })}`),
-    ]);
-    const al = a.Items[0] ?? { Name: "Album" };
-    songs = tr.Items.map(track);
-    const total = songs.reduce((s, t) => s + t.secs, 0);
-    $("view").innerHTML = `<button class="b alt backb" type="button" id="back">← Back</button>
-      <div class="albumview"><div class="cvbig">${coverImg(id, 440)}</div><div>
-        <h2>${esc(al.Name)}</h2><p class="muted">${esc([al.AlbumArtist, al.ProductionYear, `${songs.length} tracks`, `${Math.round(total / 60)} min`].filter(Boolean).join(" · "))}</p>
-        <div class="acts"><button class="b" type="button" data-playall="0">▶ Play</button><button class="b alt" type="button" data-playall="shuffle">Shuffle</button><button class="b alt" type="button" data-queueall>+ Queue all</button></div>
-        ${trackList(songs)}</div></div>`;
-    markNow();
-    $("browse").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    const list = await engine.decade(d, 40);
+    if (!list.length) { if (m) m.textContent = `Nothing from the ${decName(d)} on the shelves yet.`; return; }
+    playList(list, 0);
+    if (m) m.textContent = `Now playing the ${decName(d)}. It keeps going with more like it.`;
   } catch (err) { lost(err); }
 }
-async function openArtist(id, name) {
-  $("view").innerHTML = `<p class="muted">Opening…</p>`;
+
+// Hearts: kept in Jellyfin, so they show in Finamp and the Picture House too
+async function heart(id, btn) {
+  const on = btn.getAttribute("aria-pressed") !== "true";
+  btn.setAttribute("aria-pressed", String(on));
+  if (btn.classList.contains("b")) btn.textContent = on ? "♥ Hearted" : "♥ Heart it";
   try {
-    const r = await jf.api(albumsQuery({ AlbumArtistIds: id, SortBy: "ProductionYear,SortName" }));
-    $("view").innerHTML = `<button class="b alt backb" type="button" id="back">← Back</button><h2>${esc(name)}</h2>
-      ${r.Items.length ? `<div class="albums">${r.Items.map(albumCard).join("")}</div>` : `<p class="muted">No albums yet.</p>`}`;
+    try { await jf.api(`/Users/${encodeURIComponent(uid())}/FavoriteItems/${encodeURIComponent(id)}`, { method: on ? "POST" : "DELETE" }); }
+    catch (e) { if (e.signedOut) throw e; await jf.api(`/UserFavoriteItems/${encodeURIComponent(id)}?${q({ userId: uid() })}`, { method: on ? "POST" : "DELETE" }); }
+    for (const l of Object.values(lists)) for (const t of l) if (t.id === id) t.fav = on;
+    for (const t of queue) if (t.id === id) t.fav = on;
+  } catch (err) { btn.setAttribute("aria-pressed", String(!on)); if (err.signedOut) lost(err); }
+}
+
+async function mixAndPlay(make, label) {
+  try {
+    const list = await make();
+    if (!list.length) return;
+    playList(list, 0);
   } catch (err) { lost(err); }
 }
+
+$("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) { $("sq").value = ""; trail = []; go({ kind: b.dataset.tab }, false); } });
+// search as you type (and on Enter)
+let typing = 0;
+function search() {
+  const term = $("sq").value.trim();
+  if (term.length < 2) { if (viewNow.kind === "search") go({ kind: tab }, false); return; }
+  if (viewNow.kind === "search") viewNow.term = term, render(viewNow);
+  else go({ kind: "search", term });
+}
+$("sq").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(search, 350); });
+$("sf").addEventListener("submit", e => { e.preventDefault(); clearTimeout(typing); if (!jf.ok) return drawConnect(); search(); });
+
+const listAt = s => { const [k, i] = String(s).split(":"); return [lists[k] || [], +i]; };
 $("view").addEventListener("click", e => {
-  const t = e.target;
-  const alb = t.closest("[data-album]"), art = t.closest("[data-artist]");
-  if (alb) return openAlbum(alb.dataset.album);
-  if (art) return openArtist(art.dataset.artist, art.dataset.name);
-  if (t.closest("#back")) return showTab(tab);
-  if (t.closest("#more")) return showTab(tab, true);
-  const pl = t.closest("[data-play]"); if (pl) return playList(songs, +pl.dataset.play);
-  const pa = t.closest("[data-playall]"); if (pa) return pa.dataset.playall === "shuffle" ? playList(shuffled(songs), 0) : playList(songs, 0);
-  if (t.closest("[data-queueall]")) return addToQueue(songs);
-  const aq = t.closest("[data-addq]"); if (aq) { addToQueue([songs[+aq.dataset.addq]]); aq.textContent = "✓"; }
+  const t = e.target, d = sel => t.closest(sel);
+  let b;
+  if ((b = d("[data-fav]"))) return heart(b.dataset.fav, b);
+  if ((b = d("[data-cplay]"))) return mixAndPlay(async () => (await jf.api(songsQuery({ ParentId: b.dataset.cplay, SortBy: "ParentIndexNumber,IndexNumber,SortName" }))).Items.map(track));
+  if ((b = d("[data-dig]"))) return b.dataset.dig === "next" ? flick() : newCrate().then(drawCrate).catch(lost);
+  if ((b = d("[data-album]"))) return go({ kind: "album", id: b.dataset.album });
+  if ((b = d("[data-artist]"))) return go({ kind: "artist", id: b.dataset.artist, name: b.dataset.name });
+  if ((b = d("[data-genre]"))) return go({ kind: "genre", id: b.dataset.genre, name: b.dataset.name });
+  if ((b = d("[data-dec]"))) return go({ kind: "decade", start: +b.dataset.dec });
+  if ((b = d("[data-tm]"))) return timeMachine(+b.dataset.tm);
+  if ((b = d("[data-tab]"))) return go({ kind: b.dataset.tab }, false);
+  if (d("#back")) return back();
+  if ((b = d("[data-mix]"))) { const [l, i] = listAt(b.dataset.mix); return mixAndPlay(async () => [l[i], ...await engine.mixFrom(l[i], 30)]); }
+  if ((b = d("[data-addq]"))) { const [l, i] = listAt(b.dataset.addq); addToQueue([l[i]]); b.textContent = "✓"; return; }
+  if ((b = d("[data-l]"))) return playList(lists[b.dataset.l], +b.dataset.i);
+  if ((b = d("[data-playl]"))) return playList(lists[b.dataset.playl], 0);
+  if ((b = d("[data-shufl]"))) return playList(shuffled(lists[b.dataset.shufl]), 0);
+  if ((b = d("[data-queuel]"))) return addToQueue(lists[b.dataset.queuel]);
+  if ((b = d("[data-mixl]"))) { const l = lists[b.dataset.mixl]; return mixAndPlay(async () => [...l.slice(0, 1), ...await engine.mixFrom(l.slice(0, 3), 30, new Set(l.map(x => x.id)))]); }
+  if ((b = d("[data-gmix]"))) return mixAndPlay(async () => choose((await jf.api(songsQuery({ GenreIds: b.dataset.gmix, SortBy: "Random", Limit: 150 }))).Items.map(track), [], 40));
+  if ((b = d("[data-amix]"))) return mixAndPlay(() => engine.artistMix(b.dataset.amix, 30));
+  if ((b = d("[data-ashuf]"))) return mixAndPlay(async () => choose((await jf.api(songsQuery({ ArtistIds: b.dataset.ashuf, SortBy: "Random", Limit: 300 }))).Items.map(track), [], 300));
 });
 const shuffled = list => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+// Back to the jukebox: a button that shows once the jukebox has scrolled out of sight
+if ("IntersectionObserver" in window) new IntersectionObserver(([en]) => { $("tojb").hidden = en.isIntersecting; }, { threshold: 0.05 }).observe($("jb"));
+$("tojb").addEventListener("click", () => $("jb").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" }));
 
 // ── the jukebox and the player ────────────────────────────────────
 const audio = $("audio");
@@ -563,7 +816,35 @@ function goTo(i) {
   reported = t.id;
   drawStrips(); drawBar(); drawQueue(); markNow();
   jukeMeta();
+  if (at >= queue.length - 2 && keepOn()) keepGoing();
 }
+// Keep it going: near the end of the queue, add songs like the last few that played
+const keepOn = () => $("keepon").checked;
+let topping = null;
+function keepGoing(wait = false) {
+  if (!topping) {
+    const seeds = queue.slice(Math.max(0, at - 2), at + 1);
+    topping = engine.mixFrom(seeds, 12, new Set(queue.map(t => t.id)))
+      .then(more => { if (more.length) { queue.push(...more); drawStrips(); drawQueue(); } })
+      .catch(() => {}).finally(() => { topping = null; });
+  }
+  return wait ? topping : null;
+}
+try { $("keepon").checked = localStorage.getItem("deise-keep-going") !== "off"; } catch {}
+$("keepon").addEventListener("change", () => { try { localStorage.setItem("deise-keep-going", $("keepon").checked ? "on" : "off"); } catch {} if ($("keepon").checked && now() && at >= queue.length - 2) keepGoing(); });
+// Save the queue as a Jellyfin playlist (it shows in Finamp and the Picture House too)
+$("savef").addEventListener("submit", async e => {
+  e.preventDefault();
+  const name = $("saven").value.trim();
+  if (!queue.length) return say($("savem"), "The queue is empty.", true);
+  if (!name) return say($("savem"), "Give the playlist a name.", true);
+  say($("savem"), "Saving…");
+  try {
+    await jf.api("/Playlists", { method: "POST", body: JSON.stringify({ Name: name, Ids: queue.map(t => t.id), UserId: uid(), MediaType: "Audio" }) });
+    $("saven").value = "";
+    say($("savem"), `Saved "${name}" with ${queue.length} songs. Find it under Playlists in Finamp or the Picture House.`);
+  } catch (err) { say($("savem"), err.message, true); }
+});
 function jukeMeta() {
   const t = now();
   if (!t || !("mediaSession" in navigator)) return;
@@ -722,9 +1003,12 @@ function playingUi() {
   for (const b of [$("kplay"), $("bplay")]) { b.textContent = on ? "⏸" : "▶"; b.setAttribute("aria-label", on ? "Pause" : "Play"); }
   if ("mediaSession" in navigator) navigator.mediaSession.playbackState = on ? "playing" : "paused";
 }
-audio.addEventListener("playing", () => { playingUi(); report("start"); });
+audio.addEventListener("playing", () => { playingUi(); report("start"); if (now()) history.add(now().id); });
 audio.addEventListener("pause", playingUi);
-audio.addEventListener("ended", () => { if (at + 1 < queue.length) goTo(at + 1); else { report("stop"); reported = null; playingUi(); } });
+audio.addEventListener("ended", async () => {
+  if (at + 1 >= queue.length && keepOn()) await keepGoing(true);
+  if (at + 1 < queue.length) goTo(at + 1); else { report("stop"); reported = null; playingUi(); }
+});
 let fails = 0;
 audio.addEventListener("playing", () => { fails = 0; hookAnalyser(); if (actx?.state === "suspended") actx.resume().catch(() => {}); });
 audio.addEventListener("error", () => {
@@ -812,8 +1096,7 @@ $("qlist").addEventListener("click", e => {
 async function pickForMe() {
   if (!jf.ok) return drawConnect();
   try {
-    const r = await jf.api(`/Items?${q({ userId: uid(), ParentId: lib(), Recursive: "true", IncludeItemTypes: "Audio", SortBy: "Random", Limit: 50, EnableUserData: "false" })}`);
-    playList(r.Items.map(track), 0);
+    playList(await engine.anything(50), 0);
   } catch (err) { lost(err); }
 }
 $("kshuf").addEventListener("click", pickForMe);
@@ -893,7 +1176,7 @@ startRoom({
     drawConnect(); drawRecord(); drawAsk(); drawAdmin();
     party.days = d.partyDays; party.admin = !!d.admin;
     if (first && !calm) { $("jb").classList.add("warm"); setTimeout(() => $("jb").classList.remove("warm"), 2200); }
-    if (first && jf.ok) showTab("new");
+    if (first && jf.ok) go({ kind: "home" }, false);
     first = false;
   },
 });
