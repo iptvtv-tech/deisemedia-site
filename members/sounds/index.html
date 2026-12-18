@@ -870,7 +870,8 @@ const onDeck = (type, fn) => decks.forEach(d => d.addEventListener(type, e => { 
 let radioLive = false, mode = "records"; // the radio built into the jukebox (set up further down)
 let queue = [], at = -1, reported = null;
 const now = () => queue[at];
-const streamUrl = (t, deck = audio) => `${jf.session.server}/Audio/${encodeURIComponent(t.id)}/universal?${q({
+const streamUrl = (t, deck = audio, start = 0) => `${jf.session.server}/Audio/${encodeURIComponent(t.id)}/universal?${q({
+  ...(start > 0 ? { StartTimeTicks: String(Math.floor(start * 1e7)) } : {}),
   // each deck its own device id, so loading the next song never stops the one that's playing
   UserId: uid(), DeviceId: jf.deviceId() + (deck === decks[1] ? "-b" : ""), MaxStreamingBitrate: "320000",
   Container: "opus,webm|opus,mp3,aac,m4a|aac,m4b|aac,flac,webma,webm|webma,wav,ogg",
@@ -888,7 +889,7 @@ function addToQueue(list) {
 // Tell Jellyfin what's playing, so plays count and "now playing" shows on the server
 function report(kind) {
   const t = queue.find(x => x.id === reported); if (!t || !jf.ok) return;
-  const body = JSON.stringify({ ItemId: t.id, PositionTicks: Math.floor((audio.currentTime || 0) * 1e7), CanSeek: true, PlayMethod: "DirectStream", IsPaused: audio.paused });
+  const body = JSON.stringify({ ItemId: t.id, PositionTicks: Math.floor(pos() * 1e7), CanSeek: true, PlayMethod: "DirectStream", IsPaused: audio.paused });
   jf.api(kind === "stop" ? "/Sessions/Playing/Stopped" : "/Sessions/Playing", { method: "POST", body }).catch(() => {});
 }
 // ── gapless play and blending ──
@@ -900,10 +901,31 @@ const canFade = (() => { const a = new Audio(); try { a.volume = 0.5; } catch {}
 const blendSecs = () => canFade ? xfade : 0;
 let fading = null, blending = false; // fading: { from, timer } while two songs overlap
 const dur = (d = audio) => (isFinite(d.duration) && d.duration > 0) ? d.duration : (now()?.secs || 0);
-function loadDeck(d, t) {
+// A song Jellyfin converts as it plays (FLAC, or anything over 320 kbps) comes as one long stream
+// with no length, and phones can't jump about in it: to move, the page asks Jellyfin for a new
+// stream that starts at that point, and remembers where it started (`off`).
+const live = (d = audio) => !(isFinite(d.duration) && d.duration > 0);
+const pos = (d = audio) => (+d.dataset.off || 0) + (d.currentTime || 0);
+function loadDeck(d, t, start = 0) {
   if (realMeters || hooked.has(d)) d.crossOrigin = "anonymous"; else d.removeAttribute("crossorigin");
   d.dataset.tid = t.id;
-  d.src = streamUrl(t, d);
+  d.dataset.off = String(start);
+  d.src = streamUrl(t, d, start);
+}
+function seekTo(secs) {
+  const t = now(); if (!t) return;
+  secs = Math.max(0, secs);
+  if (!live() && audio.seekable?.length) { audio.currentTime = secs; return; }
+  endFade(); clearDeck(other());
+  loadDeck(audio, t, secs);
+  audio.play().catch(() => {});
+}
+// Play after a pause. A converted stream that sat paused may have been closed by the server,
+// so it restarts from where it stopped instead of hanging.
+function resume() {
+  if (!now()) return;
+  if (live() && audio.paused && pos() > 1 && (Date.now() - (audio._pausedAt || 0)) > 3000) return seekTo(pos());
+  audio.play().catch(() => {});
 }
 function clearDeck(d) { d.pause(); d.removeAttribute("src"); delete d.dataset.tid; try { d.load(); } catch {} }
 // Load the next song on the spare deck shortly before it's needed
@@ -1180,7 +1202,7 @@ function playingUi() {
   if ("mediaSession" in navigator) navigator.mediaSession.playbackState = on ? "playing" : "paused";
 }
 onDeck("playing", () => { playingUi(); report("start"); if (now()) history.add(now().id); });
-onDeck("pause", () => { endFade(); playingUi(); });
+onDeck("pause", () => { audio._pausedAt = Date.now(); endFade(); playingUi(); });
 onDeck("ended", async () => {
   if (at + 1 >= queue.length && keepOn()) await keepGoing(true);
   if (at + 1 < queue.length) goTo(at + 1, "blend"); else { report("stop"); reported = null; playingUi(); }
@@ -1192,37 +1214,37 @@ onDeck("playing", () => { fails = 0; hookAnalyser(); if (actx?.state === "suspen
 onDeck("error", () => {
   if (!now()) return;
   // The server wouldn't let the page read the sound: play it plainly, with the meters on their own
-  if (audio.crossOrigin && !hooked.has(audio)) { realMeters = false; audio.removeAttribute("crossorigin"); audio.src = streamUrl(now()); audio.play().catch(() => {}); return; }
+  if (audio.crossOrigin && !hooked.has(audio)) { realMeters = false; audio.removeAttribute("crossorigin"); audio.dataset.off = "0"; audio.src = streamUrl(now()); audio.play().catch(() => {}); return; }
   if (++fails < 3 && at + 1 < queue.length) return setTimeout(() => goTo(at + 1), 800);
   fails = 0; $("sNow").textContent = "Couldn't play that"; $("sNowA").textContent = "Try again, or reconnect the player";
 });
 let seeking = false;
 onDeck("timeupdate", () => {
   // near the end: load the next song, then start the blend so the music never stops
-  const len = dur(), left = len - audio.currentTime;
+  const len = dur(), at0 = pos(), left = len - at0;
   if (len && left < blendSecs() + 25) preloadNext();
-  if (len && !fading && !blending && blendSecs() > 0 && left <= blendSecs() && audio.currentTime > 1 && at + 1 < queue.length && !audio.paused) goTo(at + 1, "blend");
-  if (len) $("arm").style.setProperty("--prog", Math.min(1, audio.currentTime / len).toFixed(3));
+  if (len && !fading && !blending && blendSecs() > 0 && left <= blendSecs() && at0 > 1 && at + 1 < queue.length && !audio.paused) goTo(at + 1, "blend");
+  if (len) $("arm").style.setProperty("--prog", Math.min(1, at0 / len).toFixed(3));
   if (seeking) return;
   const d = len;
-  $("bcur").textContent = mins(audio.currentTime);
+  $("bcur").textContent = mins(at0);
   $("bdur").textContent = mins(d);
-  $("bseek").value = d ? Math.round(audio.currentTime / d * 1000) : 0;
+  $("bseek").value = d ? Math.round(Math.min(1, at0 / d) * 1000) : 0;
 });
 $("bseek").addEventListener("input", () => { seeking = true; const d = dur(); $("bcur").textContent = mins($("bseek").value / 1000 * d); });
-$("bseek").addEventListener("change", () => { const d = dur(); if (d) audio.currentTime = $("bseek").value / 1000 * d; seeking = false; });
+$("bseek").addEventListener("change", () => { const d = dur(); if (d) seekTo($("bseek").value / 1000 * d); seeking = false; });
 
 function toggle() {
   if (!now()) return startSomething();
-  audio.paused ? audio.play().catch(() => {}) : audio.pause();
+  audio.paused ? resume() : audio.pause();
 }
-const prev = () => { if (audio.currentTime > 4) audio.currentTime = 0; else goTo(at - 1); };
+const prev = () => { if (pos() > 4) seekTo(0); else goTo(at - 1); };
 const next = () => goTo(at + 1);
 for (const [id, fn] of [["kplay", toggle], ["bplay", toggle], ["kprev", prev], ["bprev", prev], ["knext", next], ["bnext", next]]) $(id).addEventListener("click", fn);
 // the phone's media keys belong to whichever of the jukebox and the radio played last
 function jukeKeys() {
   if (!("mediaSession" in navigator)) return;
-  navigator.mediaSession.setActionHandler("play", () => audio.play());
+  navigator.mediaSession.setActionHandler("play", resume);
   navigator.mediaSession.setActionHandler("pause", () => audio.pause());
   navigator.mediaSession.setActionHandler("previoustrack", prev);
   navigator.mediaSession.setActionHandler("nexttrack", next);
