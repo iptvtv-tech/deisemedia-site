@@ -16,7 +16,7 @@ export const BANDS = [
     { id: "heartdance", name: "Heart Dance", tag: "Feel-good dance anthems", urls: [GLOBAL("HeartDanceMP3")] },
     { id: "capxtra", name: "Capital XTRA", tag: "Hip-hop, R&B and club", urls: [GLOBAL("CapitalXTRANationalMP3")] },
   ], links: [
-    { name: "BBC Radio 1 Dance", tag: "Opens on BBC Sounds", href: "https://www.bbc.co.uk/sounds/play/live/bbc_radio_one_dance" },
+    { name: "BBC Radio 1 Dance", tag: "Opens BBC Sounds (the BBC may only play it in the UK)", href: "https://www.bbc.co.uk/sounds/play/live/bbc_radio_one_dance" },
   ] },
   { id: "irish", label: "Irish", stations: [
     { id: "wlr", name: "WLR FM", tag: "Waterford's own", urls: [STW("WLR_FM")] },
