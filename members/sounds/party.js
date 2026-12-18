@@ -206,11 +206,12 @@ const STYLE = `
 .party .balloons{display:none}.party.bday .balloons{display:inline}
 .party .balloons>g{animation:float 3s ease-in-out infinite alternate}
 .party .banner{display:none}.party.bday .banner{display:inline}
+.party.bday .hype{top:auto;bottom:8px}
 .party .djhit{cursor:pointer}
 .partyed{margin-top:12px}.partyed summary{cursor:pointer;font-weight:700}
 .partyed form{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.partyed input{min-height:40px;padding:0 10px;border-radius:8px;border:1px solid var(--line,#5a1c22);background:#1c0609;color:inherit;font:inherit}
 .partyed ul{list-style:none;padding:0;margin:6px 0}.partyed li{padding:4px 0}.partyed li button{background:none;border:0;color:var(--gold2,#ffd25e);text-decoration:underline;cursor:pointer;font:inherit}
-.party .tag{position:absolute;left:10px;top:8px;font:800 11px/1 Poppins,sans-serif;letter-spacing:.14em;color:var(--pc);text-shadow:0 0 8px var(--pc)}
+.party .tag{position:absolute;left:8px;top:7px;font:800 8px/1 Poppins,sans-serif;letter-spacing:.1em;color:var(--pc);text-shadow:0 0 8px var(--pc)}
 @keyframes groove{to{stroke-dashoffset:-46}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes sweep{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
@@ -370,8 +371,8 @@ export function startParty(opts) {
   [[30, "#ff4d6d"], [56, "#ffd25e"], [306, "#4fc3f7"], [332, "#c58cff"]].forEach(([x, c], i) => balloons.append(g("", [
     el("path", { d: `M${x} 70 Q${x - 4} 100 ${x} 130`, stroke: "#bbb", "stroke-width": .8, fill: "none" }),
     el("ellipse", { cx: x, cy: 58, rx: 10, ry: 13, fill: c }), el("ellipse", { cx: x - 3, cy: 53, rx: 2.5, ry: 4, fill: "#fff8" })], { style: `animation-delay:${-i * .7}s` })));
-  const bannerText = el("text", { x: 180, y: 58, "text-anchor": "middle", fill: "#1c0609", "font-family": "Poppins,sans-serif", "font-weight": 800, "font-size": 11 }, [""]);
-  const banner = g("banner", [el("rect", { x: 92, y: 46, width: 176, height: 17, rx: 4, fill: "#ffd25e" }), bannerText]);
+  const bannerText = el("text", { x: 180, y: 16.5, "text-anchor": "middle", fill: "#1c0609", "font-family": "Poppins,sans-serif", "font-weight": 800, "font-size": 10 }, [""]);
+  const banner = g("banner", [el("rect", { x: 104, y: 5, width: 152, height: 16, rx: 4, fill: "#ffd25e" }), bannerText]);
   room.append(balloons, banner);
   // confetti burst for the cheer
   const burst = g("burst");
@@ -473,6 +474,9 @@ export function startParty(opts) {
     const today = forced === "bday" ? { name: "" } : days.find(d => d.date === key);
     box.classList.toggle("bday", !!today);
     bannerText.textContent = today ? (today.name ? `Happy birthday, ${today.name}!` : "It's a party!") : "";
+    // a long name squeezes to fit the banner
+    bannerText.removeAttribute("textLength");
+    if (bannerText.textContent.length > 24) { bannerText.setAttribute("textLength", "144"); bannerText.setAttribute("lengthAdjust", "spacingAndGlyphs"); }
     if (admin) drawEditor();
   }
 
