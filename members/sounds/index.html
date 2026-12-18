@@ -105,6 +105,8 @@
   .spk{gap:4px;padding:16px 8px 14px}.wf{width:40%}.md{width:27%}.tw{width:16%}.port{display:none}
 }
 .jvol{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#f0d48a}
+.jvol[hidden]{display:none}
+#jvolhw{margin-bottom:0;letter-spacing:.06em}
 .jvol input{width:min(220px,60%);min-height:0;height:24px;padding:0;border:0;background:none;accent-color:var(--gold)}
 /* warm-up on arrival, then the lights breathe while paused */
 .jb.warm .jb-arch::before{animation:flicker 1.7s linear both}
@@ -401,7 +403,8 @@ body.hasbar .tojb{--barh:104px}
             <button type="button" data-band="variety" aria-pressed="false">Variety</button>
             <button type="button" data-band="sport" aria-pressed="false">Sport &amp; Talk</button>
           </div>
-          <label class="jvol"><span>Volume</span><input id="vol" type="range" min="0" max="100" value="90"></label>
+          <label class="jvol" id="jvol"><span>Volume</span><input id="vol" type="range" min="0" max="100" value="90"></label>
+          <p class="jvol" id="jvolhw" hidden><span>Volume: use your phone's buttons</span></p>
           <div class="grille" aria-hidden="true"><div class="meters" id="meters"></div></div>
         </div>
       </div>
@@ -897,7 +900,8 @@ function report(kind) {
 let xfade = 5;
 try { const v = parseInt(localStorage.getItem("deise-xfade"), 10); if (v >= 0 && v <= 12) xfade = v; } catch {}
 // iPhones and iPads ignore audio.volume, so a fade can't be heard there: they play straight after instead
-const canFade = (() => { const a = new Audio(); try { a.volume = 0.5; } catch {} return a.volume === 0.5; })();
+const appleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const canFade = !appleTouch && (() => { const a = new Audio(); try { a.volume = 0.5; } catch {} return a.volume === 0.5; })();
 const blendSecs = () => canFade ? xfade : 0;
 let fading = null, blending = false; // fading: { from, timer } while two songs overlap
 const dur = (d = audio) => (isFinite(d.duration) && d.duration > 0) ? d.duration : (now()?.secs || 0);
@@ -1282,6 +1286,8 @@ let vol = 0.9;
 try { const v = parseFloat(localStorage.getItem("deise-volume")); if (v >= 0 && v <= 1) vol = v; } catch {}
 function setVol(v) { vol = v; if (!fading) audio.volume = v; radio.volume = v; }
 setVol(vol); $("vol").value = Math.round(vol * 100);
+// iPhones and iPads only let their own buttons set the volume, so the slider would do nothing there
+if (!canFade) { $("jvol").hidden = true; $("jvolhw").hidden = false; }
 $("vol").addEventListener("input", () => { setVol($("vol").value / 100); try { localStorage.setItem("deise-volume", String(vol)); } catch {} });
 $("mode").addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (b && b.dataset.mode !== mode) setMode(b.dataset.mode); });
 $("rbands").addEventListener("click", () => setTimeout(syncBand));
