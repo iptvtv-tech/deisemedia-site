@@ -19,9 +19,12 @@
 .jb{position:relative;width:min(100%,440px);margin:0 auto}
 .jb-body{position:relative;border-radius:200px 200px 18px 18px;padding:22px 22px 20px;background:linear-gradient(90deg,#5a2a14,#8a4a20 18%,#a35a26 50%,#8a4a20 82%,#5a2a14);box-shadow:0 0 70px #f0d48a22,0 30px 60px #000c}
 .jb-arch{position:relative;border-radius:180px 180px 10px 10px;padding:14px;background:#1a0508}
-.jb-arch::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:8px;background:conic-gradient(from 0deg,#ff5a5a,#ffd25e,#7fe0a0,#4fc3f7,#c58cff,#ff5a5a);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;filter:saturate(.7) brightness(.8)}
-.jb.playing .jb-arch::before{animation:huey 5s linear infinite;filter:saturate(1.1) brightness(1.1) drop-shadow(0 0 8px #ffd25e)}
-@keyframes huey{to{filter:hue-rotate(360deg) saturate(1.1) brightness(1.1) drop-shadow(0 0 8px #ffd25e)}}
+.jb-arch::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:calc(8px + var(--kick,0) * 5px);background:conic-gradient(from var(--spin),#ff5a5a,#ffd25e,#7fe0a0,#4fc3f7,#c58cff,#ff5a5a);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;filter:saturate(.7) brightness(.8)}
+/* the LED strip: colours chase round the arch while music plays, and it flares on every bass beat */
+@property --spin{syntax:"<angle>";inherits:false;initial-value:0deg}
+.jb.playing .jb-arch::before{animation:chase 3s linear infinite;filter:saturate(calc(1.1 + var(--kick,0) * .7)) brightness(calc(1.05 + var(--kick,0) * .65)) drop-shadow(0 0 calc(7px + var(--kick,0) * 20px) #ffd25e)}
+@keyframes chase{to{--spin:360deg}}
+@media(prefers-reduced-motion:reduce){.jb.playing .jb-arch::before{animation:none}}
 .jb-window{position:relative;aspect-ratio:1/0.82;border-radius:160px 160px 6px 6px;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#3a1018,#0b0204 75%);box-shadow:inset 0 0 40px #000}
 .jb-window::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,#ffffff14 0 18%,transparent 30%);pointer-events:none}
 .stack{position:absolute;left:12%;right:12%;bottom:4%;height:12%;display:flex;gap:3%;align-items:flex-end;justify-content:center}
