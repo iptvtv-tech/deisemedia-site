@@ -132,61 +132,50 @@ export function startRadio(opts = {}) {
   function drawStation(msg) {
     const s = st(), n = band.stations.length, nx = band.stations[(idx + 1) % n];
     $("rneedle").style.left = pos(idx, n) + "%";
-    const song = live && now?.now, show = live && now?.show;
-    if (song) {
-      $("rbandl").textContent = "NOW PLAYING";
-      $("rname").textContent = song.song;
-      $("rtag").textContent = msg || `${song.artist} · ${s.name}`;
-    } else if (show) {
-      $("rbandl").textContent = "ON AIR NOW";
-      $("rname").textContent = show.show;
-      $("rtag").textContent = msg || (show.ends ? `${s.name} · until ${clock(show.ends)}` : s.name);
-    } else {
-      $("rbandl").textContent = `${band.label.toUpperCase()} · ${idx + 1} OF ${n}`;
-      $("rname").textContent = s.name;
-      $("rtag").textContent = msg || s.tag;
-    }
-    drawCard(s, song, show);
+    $("rbandl").textContent = `${band.label.toUpperCase()} · ${idx + 1} OF ${n}`;
+    $("rname").textContent = s.name;
+    $("rtag").textContent = msg || s.tag;
     $("rnextn").textContent = nx.name;
     $("rnextt").textContent = nx.tag;
+    drawCard(s, msg);
     for (const b of $("rpresets").querySelectorAll("[data-st]")) {
       const me = +b.dataset.st === idx;
       b.setAttribute("aria-pressed", String(me));
       b.classList.toggle("on", me && live);
     }
   }
-  // the station card in the dial window: an enamel badge with the dial number, or the record's cover
-  function drawCard(s, song, show) {
-    if (!$("rcard")) return;
-    const art = song?.art;
+  // The now-playing card in the dial window: the one place for what's on.
+  // Song: its cover, title and artist. Show: its picture, name and end time.
+  // Otherwise the station on an enamel badge with its dial number.
+  function drawCard(s, msg) {
+    const song = on && live && now?.now, show = on && live && now?.show;
+    const pic = song?.art || (!song && show?.photo) || "";
     const badge = $("rbadge");
-    if (art) {
-      if (badge.dataset.art !== art) {
-        badge.dataset.art = art;
+    if (pic) {
+      if (badge.dataset.pic !== pic) {
+        badge.dataset.pic = pic;
         badge.textContent = "";
         const img = new Image();
         img.alt = ""; img.decoding = "async"; img.referrerPolicy = "no-referrer";
-        img.onerror = () => { if (badge.dataset.art === art) { badge.dataset.art = ""; root.classList.remove("r-art"); badge.textContent = String(idx + 1); } };
-        img.src = art;
+        img.onerror = () => { if (badge.dataset.pic === pic) { badge.dataset.pic = ""; root.classList.remove("r-art"); badge.textContent = String(idx + 1); } };
+        img.src = pic;
         badge.append(img);
       }
     } else {
-      badge.dataset.art = "";
+      badge.dataset.pic = "";
       badge.textContent = on ? String(idx + 1) : "D";
     }
-    cls("r-art", !!art);
-    $("rcname").textContent = on ? s.name : "Déise Radio";
-    $("rcsub").textContent = !on ? "Press ▶ to switch on" : song ? `${song.artist} · ${song.song}` : show ? show.show : s.tag;
-    const box = $("ronair");
-    if (box) {
-      box.hidden = !show;
-      if (show) {
-        $("ronairt").textContent = show.show;
-        $("ronairs").textContent = `${s.name}${show.ends ? ` · until ${clock(show.ends)}` : ""}`;
-        const pic = $("ronairp");
-        if (show.photo) { if (pic.getAttribute("src") !== show.photo) pic.src = show.photo; pic.hidden = false; } else pic.hidden = true;
-      }
-    }
+    cls("r-art", !!pic);
+    badge.classList.toggle("logo", !!pic && !song);
+    const name = s.name.toUpperCase();
+    const [label, title, sub] = !on ? ["DÉISE RADIO", "Switch me on", "Press ▶ below"]
+      : song ? ["NOW PLAYING", song.song, song.artist]
+      : show ? ["ON AIR NOW", show.show, show.ends ? `Until ${clock(show.ends)}` : s.tag]
+      : [`${band.label.toUpperCase()} · ${idx + 1} OF ${band.stations.length}`, s.name, s.tag];
+    $("rclabel").textContent = label;
+    $("rwband").textContent = on && (song || show) ? `${name} · ${band.label.toUpperCase()}` : band.label.toUpperCase();
+    $("rcname").textContent = title;
+    $("rcsub").textContent = msg || sub;
   }
   function drawPower() {
     cls("r-on", on);
