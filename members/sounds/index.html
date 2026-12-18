@@ -624,36 +624,48 @@ function armUpdate() {
 }
 
 // Level meters behind the grille. On a computer they follow the real music (Web Audio);
-// on phones and tablets they dance on their own, so music keeps playing with the screen locked.
+// on phones and tablets (where measuring would stop music with the screen locked) they stay still.
 const BARS = 16;
 $("meters").innerHTML = "<i></i>".repeat(BARS);
 const rig = $("rig"); // the jukebox and its speakers share the beat
 const bars = [...$("meters").children], lvl = new Array(BARS).fill(0.04);
 const touchy = /iPad|iPhone|iPod|Android/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-let realMeters = !touchy && matchMedia("(pointer: fine)").matches && "AudioContext" in window;
+// The speakers, meters and LED strip move only to music the page can really measure: records on a
+// computer, and radio stations whose streams allow it (radio.js MEASURABLE). Everything else
+// (phones, the other stations) leaves them still rather than faking a beat.
+const canMeasure = !touchy && matchMedia("(pointer: fine)").matches && "AudioContext" in window;
+let realMeters = canMeasure, jbHooked = false, radioSynced = () => false;
 let actx = null, analyser = null, freq = null, raf = 0, bassAvg = 0.2, kick = 0;
-function hookAnalyser() {
-  if (!realMeters || actx || !audio.crossOrigin) return;
+function ensureCtx() {
+  if (actx) return true;
   try {
     actx = new AudioContext();
-    const src = actx.createMediaElementSource(audio);
     analyser = actx.createAnalyser(); analyser.fftSize = 128; analyser.smoothingTimeConstant = 0.72;
-    src.connect(analyser); analyser.connect(actx.destination);
+    analyser.connect(actx.destination);
     freq = new Uint8Array(analyser.frequencyBinCount);
-  } catch { realMeters = false; analyser = null; }
+    return true;
+  } catch { actx = null; analyser = null; return false; }
+}
+function hookAnalyser() {
+  if (!realMeters || jbHooked || !audio.crossOrigin || !ensureCtx()) return;
+  try { actx.createMediaElementSource(audio).connect(analyser); jbHooked = true; } catch { realMeters = false; }
+}
+function hookRadio(el) {
+  if (!ensureCtx()) return;
+  try { actx.createMediaElementSource(el).connect(analyser); } catch {}
+  const wake = () => { if (actx.state === "suspended") actx.resume().catch(() => {}); };
+  wake(); el.addEventListener("playing", wake);
 }
 function meterFrame(ts) {
   const on = $("jb").classList.contains("playing") && !document.hidden;
-  if (analyser) analyser.getByteFrequencyData(freq);
+  const real = on && !!analyser && (radioLive ? radioSynced() : jbHooked);
+  if (real) analyser.getByteFrequencyData(freq);
   let moving = false;
   for (let i = 0; i < BARS; i++) {
     let v = 0.04;
-    if (on && analyser && !radioLive) {
+    if (real) {
       const k = Math.floor(Math.pow(i / BARS, 1.6) * (freq.length * 0.7)) + 1;
       v = Math.max(0.04, (freq[k] / 255) ** 1.4);
-    } else if (on) {
-      const beat = 0.55 + 0.45 * Math.abs(Math.sin(ts / 260));
-      v = 0.12 + 0.6 * beat * Math.abs(Math.sin(ts / (210 + i * 37) + i * 1.7)) * (1 - i / (BARS * 1.6)) + Math.random() * 0.08;
     }
     lvl[i] += (v - lvl[i]) * (v > lvl[i] ? 0.6 : 0.18);
     if (lvl[i] > 0.05) moving = true;
@@ -663,13 +675,9 @@ function meterFrame(ts) {
   const bass = (lvl[0] + lvl[1] + lvl[2]) / 3;
   // the kick: a bass hit well above the recent average punches the cones out, then they spring back
   let hit = 0;
-  if (on && analyser && !radioLive) {
+  if (real) {
     hit = Math.max(0, (bass - bassAvg) * 4.5 + (bass > 0.55 ? (bass - 0.55) * 1.2 : 0));
     bassAvg += (bass - bassAvg) * 0.06;
-  } else if (on) {
-    // no music to listen to (radio, phones): a steady four-to-the-floor at about 120 bpm
-    const ph = (ts % 500) / 500;
-    hit = Math.exp(-ph * 9) * (0.75 + 0.25 * Math.abs(Math.sin(ts / 2000)));
   }
   kick = hit > kick ? Math.min(1, hit) : kick * 0.86;
   rig.style.setProperty("--kick", kick.toFixed(3));
@@ -720,7 +728,7 @@ audio.addEventListener("playing", () => { fails = 0; hookAnalyser(); if (actx?.s
 audio.addEventListener("error", () => {
   if (!now()) return;
   // The server wouldn't let the page read the sound: play it plainly, with the meters on their own
-  if (audio.crossOrigin && !actx) { realMeters = false; audio.removeAttribute("crossorigin"); audio.src = streamUrl(now()); audio.play().catch(() => {}); return; }
+  if (audio.crossOrigin && !jbHooked) { realMeters = false; audio.removeAttribute("crossorigin"); audio.src = streamUrl(now()); audio.play().catch(() => {}); return; }
   if (++fails < 3 && at + 1 < queue.length) return setTimeout(() => goTo(at + 1), 800);
   fails = 0; $("sNow").textContent = "Couldn't play that"; $("sNowA").textContent = "Try again, or reconnect the player";
 });
@@ -755,7 +763,8 @@ jukeKeys();
 audio.addEventListener("play", () => { jukeKeys(); jukeMeta(); if (mode === "radio") setMode("records"); });
 
 // ── the radio: same cabinet, a RECORDS | RADIO switch like an old radiogram ──
-const radio = startRadio({ root: $("jb"), jukebox: audio, nowPlaying: (url, show) => call("radio-now", { url, show }), onChange: s => { radioLive = s.live; playingUi(); syncBand(); } });
+const radio = startRadio({ root: $("jb"), jukebox: audio, onSyncPlayer: canMeasure ? hookRadio : null, nowPlaying: (url, show) => call("radio-now", { url, show }), onChange: s => { radioLive = s.live; playingUi(); syncBand(); } });
+radioSynced = () => radio.synced;
 function syncBand() {
   const b = $("jb").dataset.rband;
   $("rside").dataset.rband = b;

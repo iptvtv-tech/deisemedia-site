@@ -91,6 +91,11 @@ const ONAIR = {
   q102: "q102", fm104: "fm104", cork96: "96fm", c103: "c103west", talksport: "talksport", talksport2: "talksport2",
 };
 const NOW_EVERY = 20000;
+// Stream hosts that let a web page measure their sound (they send CORS headers; each one was
+// checked from Ireland on 18 Dec 2026). Only these can drive the speakers in time with the music;
+// RTÉ, audioxi (Today FM, Red FM) and tibus (Cork's 96FM, C103, FM104, Q102) don't.
+const MEASURABLE = /^(media-ssl\.musicradio\.com|listen2?\.centreforceradio\.com|icecast\.thisisdax\.com|[a-z]+\.live\.stream\.broadcasting\.news|knkx-live-a\.edge\.audiocdn\.com|live-bauerie\.sharp-stream\.com|radio\.talksport\.com|playerservices\.streamtheworld\.com)$/;
+const measurable = url => { try { return MEASURABLE.test(new URL(url).hostname); } catch { return false; } };
 const KEEP = "deise-radio";
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clock = iso => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -104,8 +109,13 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 // opts.onChange({ on, live }): told whenever the radio turns on or off or locks onto a station
 export function startRadio(opts = {}) {
   const $ = id => document.getElementById(id);
-  const root = opts.root, audio = new Audio();
-  audio.preload = "none";
+  // Two players: "sync" asks for the stream with CORS so the page may measure it (opts.onSyncPlayer
+  // gets it once, to wire up the meters); "plain" plays the rest. A player wired into the page's
+  // audio graph would play stations without CORS as silence, hence two.
+  const root = opts.root, plain = new Audio(), sync = new Audio();
+  plain.preload = sync.preload = "none";
+  sync.crossOrigin = "anonymous";
+  let audio = plain, syncWired = false, plainOnly = false;
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEEP) || "{}"); } catch {}
   let band = BANDS.find(b => b.id === saved.band) || BANDS[1];
@@ -228,12 +238,19 @@ export function startRadio(opts = {}) {
     if (live) setLive(false);
     cls("r-tuning", true);
     drawStation("Tuning in…");
-    audio.src = st().urls[urlAt];
+    const url = st().urls[urlAt];
+    const want = opts.onSyncPlayer && !plainOnly && measurable(url) ? sync : plain;
+    if (want !== audio) stopSound();
+    audio = want;
+    if (audio === sync && !syncWired) { syncWired = true; opts.onSyncPlayer(sync); }
+    audio.src = url;
     audio.play().catch(() => {});
     watchdog = setTimeout(failed, 15000);
   }
   function failed() {
     if (!on) return;
+    // a measurable stream that wouldn't play with CORS after all: try it again plainly
+    if (audio === sync && !plainOnly) { plainOnly = true; return tune(); }
     if (urlAt + 1 < st().urls.length) { urlAt++; return tune(); }
     clearTimeout(watchdog);
     cls("r-tuning", false); setLive(false);
@@ -246,7 +263,7 @@ export function startRadio(opts = {}) {
     on = want;
     if (on) {
       if (opts.jukebox && !opts.jukebox.paused) opts.jukebox.pause();
-      urlAt = 0; drops = 0; crackle(); tune(); keys();
+      urlAt = 0; drops = 0; plainOnly = false; crackle(); tune(); keys();
     } else {
       clearTimeout(watchdog); stopSound(); nowClear();
       cls("r-tuning", false); live = false; cls("r-locked", false);
@@ -259,17 +276,19 @@ export function startRadio(opts = {}) {
     band = b; idx = (i + band.stations.length) % band.stations.length;
     save();
     if (moved) drawBand(); else drawStation();
-    if (on) { urlAt = 0; drops = 0; crackle(); tune(); meta(); }
+    if (on) { urlAt = 0; drops = 0; plainOnly = false; crackle(); tune(); meta(); }
   }
-  audio.addEventListener("playing", () => {
+  const mine = e => e.target === audio;
+  const listen = (type, fn) => { for (const a of [plain, sync]) a.addEventListener(type, e => { if (mine(e)) fn(e); }); };
+  listen("playing", () => {
     clearTimeout(watchdog);
     setLive(true); meta();
     if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing";
   });
-  audio.addEventListener("waiting", () => { if (on && live) { setLive(false); cls("r-tuning", true); } });
+  listen("waiting", () => { if (on && live) { setLive(false); cls("r-tuning", true); } });
   // a live stream that drops: reconnect a few times before giving up
-  audio.addEventListener("ended", () => { if (on) { if (++drops > 3) failed(); else setTimeout(() => on && tune(), 800); } });
-  audio.addEventListener("error", () => { if (on && audio.getAttribute("src")) failed(); });
+  listen("ended", () => { if (on) { if (++drops > 3) failed(); else setTimeout(() => on && tune(), 800); } });
+  listen("error", () => { if (on && audio.getAttribute("src")) failed(); });
   // the jukebox and the radio never play over each other
   opts.jukebox?.addEventListener("play", () => power(false));
 
@@ -310,5 +329,5 @@ export function startRadio(opts = {}) {
   });
 
   drawBand(); drawPower();
-  return { power, get on() { return on; }, get live() { return live; }, set volume(v) { audio.volume = v; } };
+  return { power, get on() { return on; }, get live() { return live; }, get synced() { return live && audio === sync; }, set volume(v) { plain.volume = sync.volume = v; } };
 }
