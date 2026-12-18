@@ -12,11 +12,11 @@
 <link rel="stylesheet" href="/members/members.css">
 <style>
 .lounge{background:radial-gradient(ellipse at 40% 20%,#4a1420,#1c0609 70%)}
-.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.stage{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
 @media(max-width:860px){.stage{grid-template-columns:1fr}}
 
 /* ── jukebox ── */
-.jb{position:relative;width:min(100%,440px);margin:0 auto;padding:0 34px}
+.jb{position:relative;width:min(100%,440px);margin:0 auto}
 .jb-body{position:relative;border-radius:200px 200px 18px 18px;padding:22px 22px 20px;background:linear-gradient(90deg,#5a2a14,#8a4a20 18%,#a35a26 50%,#8a4a20 82%,#5a2a14);box-shadow:0 0 70px #f0d48a22,0 30px 60px #000c}
 .jb-arch{position:relative;border-radius:180px 180px 10px 10px;padding:14px;background:#1a0508}
 .jb-arch::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:8px;background:conic-gradient(from 0deg,#ff5a5a,#ffd25e,#7fe0a0,#4fc3f7,#c58cff,#ff5a5a);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;filter:saturate(.7) brightness(.8)}
@@ -66,6 +66,39 @@
 .grille::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 4px,#4a2210 4px 6px),repeating-linear-gradient(90deg,transparent 0 calc(100% / 16 - 3px),#4a2210 0 calc(100% / 16));box-shadow:inset 0 0 12px #000}
 .meters{position:absolute;inset:4px 0;display:flex;align-items:flex-end}
 .meters i{flex:1;height:100%;margin:0 2px;background:linear-gradient(to top,#7fe0a0,#ffd25e 55%,#ff5a5a);transform-origin:50% 100%;transform:scaleY(.04);opacity:.9;filter:drop-shadow(0 0 5px #ffd25e88)}
+.grille{transform:scale(calc(1 + var(--thump,0) * .045));box-shadow:inset 0 0 12px #000,0 0 calc(var(--thump,0) * 26px) #ffd25e66;transition:box-shadow .08s}
+.grille::before{content:"";position:absolute;left:50%;top:50%;width:70%;height:170%;border-radius:50%;transform:translate(-50%,-50%) scale(calc(.85 + var(--thump,0) * .35));background:radial-gradient(circle,#ffd25e22,#ff5a5a11 45%,transparent 70%);z-index:0;pointer-events:none}
+/* ── the two speakers, built onto the sides of the jukebox: bass, middle and tweeter ── */
+.rigwrap{container-type:inline-size}
+.rig{display:flex;align-items:stretch;justify-content:center}
+.rig .jb{flex:0 1 440px;min-width:0;margin:0;z-index:1}
+.spk{position:relative;flex:0 1 156px;min-width:96px;margin-top:clamp(150px,34cqw,210px);display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:10px;padding:18px 10px 16px;background:repeating-linear-gradient(92deg,#0000 0 7px,#00000014 7px 9px,#0000 9px 15px),linear-gradient(90deg,#5a2a14,#8a4a20 30%,#a35a26 60%,#8a4a20);box-shadow:0 30px 60px #000c}
+.spk.l{border-radius:22px 0 0 18px;box-shadow:inset -8px 0 14px -6px #0008,0 30px 60px #000c}
+.spk.r{border-radius:0 22px 18px 0;background:repeating-linear-gradient(92deg,#0000 0 7px,#00000014 7px 9px,#0000 9px 15px),linear-gradient(90deg,#8a4a20,#a35a26 40%,#8a4a20 70%,#5a2a14);box-shadow:inset 8px 0 14px -6px #0008,0 30px 60px #000c}
+.spk::before{content:"";position:absolute;inset:8px;border-radius:inherit;border:2px solid #d6aa5266;pointer-events:none}
+.wf,.md,.tw{position:relative;border-radius:50%;display:grid;place-items:center;flex:none;padding:5%;background:radial-gradient(circle,#0000 64%,#d6aa52 66%,#8a6a2a 72%,#3a1a0a 74%);box-shadow:0 2px 6px #0009}
+.wf{width:96%;aspect-ratio:1}.md{width:66%;aspect-ratio:1}.tw{width:40%;aspect-ratio:1}
+.wf i,.md i,.tw i{width:100%;aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 10px #000,0 0 0 2px #0a0a0a}
+.wf i{background:radial-gradient(circle,#4a4a4a 0 13%,#151515 14% 16%,#2c2c2c 17%,#1c1c1c 52%,#0c0c0c 60%,#2a2a2a 66%,#131313 100%);transform:scale(calc(.92 + var(--thump,0) * .12))}
+.md i{background:radial-gradient(circle,#5a5a5a 0 16%,#181818 17% 19%,#303030 20%,#1e1e1e 58%,#0c0c0c 66%,#2a2a2a 72%,#141414 100%);transform:scale(calc(.94 + var(--mid,0) * .09))}
+.tw i{background:radial-gradient(circle,#d6aa52 0 22%,#8a6a2a 26%,#1a1a1a 30%,#2a2a2a 60%,#0c0c0c 100%);transform:scale(calc(.95 + var(--tweet,0) * .08))}
+.port{width:42%;height:12px;border-radius:6px;background:#0a0302;box-shadow:inset 0 2px 4px #000,0 1px 0 #ffffff22}
+/* narrow screens: the speakers become the jukebox's base, side by side */
+@container (max-width:580px){
+  .rig{flex-wrap:wrap}
+  .rig .jb{flex:0 0 100%;order:-1;margin:0 auto;max-width:440px}
+  .spk{flex:0 0 min(50%,220px);min-width:0;margin:-10px 0 0;flex-direction:row;padding:16px 10px 14px}
+  /* one long speaker: bass, middle, tweeter | tweeter, middle, bass */
+  .spk.l{flex-direction:row-reverse;border-radius:0 0 0 18px;box-shadow:0 30px 60px #000c}
+  .spk.r{border-radius:0 0 18px 0;box-shadow:0 30px 60px #000c}
+  .spk.l,.spk.r{background:repeating-linear-gradient(92deg,#0000 0 7px,#00000014 7px 9px,#0000 9px 15px),linear-gradient(90deg,#5a2a14,#8a4a20 12%,#a35a26 50%,#8a4a20 88%,#5a2a14);background-size:200% 100%}
+  .spk.l{background-position:0 0}.spk.r{background-position:100% 0}
+  .spk.l::before{right:0;border-right:0;border-radius:0 0 0 12px}
+  .spk.r::before{left:0;border-left:0;border-radius:0 0 12px 0}
+  .spk{gap:4px;padding:16px 8px 14px}.wf{width:40%}.md{width:27%}.tw{width:16%}.port{display:none}
+}
+.jvol{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#f0d48a}
+.jvol input{width:min(220px,60%);min-height:0;height:24px;padding:0;border:0;background:none;accent-color:var(--gold)}
 /* warm-up on arrival, then the lights breathe while paused */
 .jb.warm .jb-arch::before{animation:flicker 1.7s linear both}
 .jb.warm .strip{animation:flicker 1.5s .35s linear both}
@@ -137,6 +170,70 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .queue li button.go{flex:1;min-height:44px;background:none;border:0;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
 .queue li button.go small{display:block;color:var(--dim);font-size:12px}
 .queue li.now button.go{color:var(--gold2);font-weight:700}
+/* ── the radio, built into the jukebox (a radiogram) ── */
+.jb{--rc:#7fe0a0}
+.jb[data-rband=dance]{--rc:#c58cff}.jb[data-rband=variety]{--rc:#ffd25e}
+.stack,.sel,.deck,.arm,.arm-base{transition:opacity .5s,translate .6s cubic-bezier(.5,0,.3,1)}
+.jb.radio .stack,.jb.radio .sel,.jb.radio .deck,.jb.radio .arm,.jb.radio .arm-base{opacity:0;translate:0 14%;pointer-events:none}
+.rwin{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5%;padding:16% 7% 9%;opacity:0;translate:0 -10%;transition:opacity .5s .15s,translate .6s .1s cubic-bezier(.3,.7,.3,1);pointer-events:none}
+.jb.radio .rwin{opacity:1;translate:none}
+.rwin::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 62%,#ffcf7a00,transparent 70%);transition:background .8s}
+.jb.r-on .rwin::before{background:radial-gradient(ellipse at 50% 62%,#ffcf7a38,transparent 70%)}
+.eye{position:relative;flex:none;width:15%;aspect-ratio:1;border-radius:50%;border:3px solid var(--gold);background:radial-gradient(circle,#0a1a0a 30%,#102a10);box-shadow:inset 0 0 6px #000}
+.jb.r-tuning .eye{background:radial-gradient(circle,#0a1a0a 25%,#3cff7a 60%,#0a2a10);animation:flick .5s steps(3) infinite}
+.jb.r-locked .eye{background:radial-gradient(circle,#0a1a0a 22%,#5cff8a 45%,#1aa04a);box-shadow:0 0 14px #5cff8a,inset 0 0 4px #000}
+@keyframes flick{50%{opacity:.35}}
+.rlogo{position:relative;font-size:clamp(15px,3.4vw,22px);font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#8a6a3a;transition:color .6s,text-shadow .6s}
+.jb.r-on .rlogo{color:var(--gold2);text-shadow:0 0 12px #ffcf7a88}
+.glass{position:relative;width:100%;height:34%;border-radius:8px;overflow:hidden;border:3px solid var(--gold);background:linear-gradient(#24170a,#120904);box-shadow:inset 0 0 16px #000;transition:background .6s}
+.jb.r-on .glass{background:radial-gradient(ellipse at 50% 70%,#ffcf7a40,transparent 72%),linear-gradient(#3a2608,#1a0d04)}
+.glass::after{content:"";position:absolute;inset:0;background:linear-gradient(170deg,#ffffff1c 0 22%,transparent 36%)}
+.scale{position:absolute;inset:0}
+.scale::before{content:"";position:absolute;left:8%;right:8%;top:12%;height:12%;background:repeating-linear-gradient(90deg,#f0d48a99 0 1px,transparent 1px 7px);opacity:.7}
+.scale::after{content:"";position:absolute;left:8%;right:8%;top:26%;height:1px;background:#f0d48a77}
+.scale i{position:absolute;top:26%;height:26%;width:2px;margin-left:-1px;background:var(--rc);opacity:.85}
+.scale i b{position:absolute;top:120%;left:50%;transform:translateX(-50%);font-size:clamp(9px,1.9vw,12px);font-weight:700;color:var(--gold2);opacity:.8;font-style:normal}
+.scale.many i:nth-child(even) b{display:none}
+.jb.r-on .scale i{box-shadow:0 0 6px var(--rc)}
+.needle{position:absolute;top:5%;bottom:5%;left:50%;width:3px;margin-left:-1.5px;border-radius:2px;background:#ff4040;box-shadow:0 0 8px #ff4040;transition:left .9s cubic-bezier(.45,0,.25,1.15)}
+.rwband{position:relative;font-size:clamp(12px,2.4vw,15px);font-weight:800;letter-spacing:.2em;color:var(--rc);text-shadow:0 0 10px var(--rc)}
+.calm .needle,.calm .rwin,.calm .stack,.calm .deck{transition:none}.calm .eye{animation:none!important}
+/* the selector switch: records or radio */
+.mode{display:flex;align-items:center;justify-content:center;gap:10px;margin:14px auto 0;padding:6px 10px;width:max-content;max-width:100%;border-radius:999px;background:linear-gradient(#f0d48a,#a8822e);box-shadow:0 3px 0 #5a3a10,inset 0 1px 0 #fff8}
+.mode button{min-height:40px;padding:0 14px;border:0;border-radius:999px;background:transparent;color:#5a3a10;font:inherit;font-weight:800;font-size:13px;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+.mode button[aria-pressed=true]{background:#2a0a0e;color:var(--gold2);box-shadow:inset 0 2px 4px #000}
+.mode .lever{width:30px;height:30px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3d6,#d6aa52 55%,#6a4a1a);box-shadow:0 2px 3px #0008;position:relative;transform:rotate(-45deg);transition:transform .35s cubic-bezier(.4,0,.3,1.3)}
+.mode .lever::after{content:"";position:absolute;left:50%;top:2px;width:4px;height:12px;margin-left:-2px;border-radius:2px;background:#8e1621}
+.jb.radio .mode .lever{transform:rotate(45deg)}
+.strips.rs,.keys.rk,.bands{display:none}
+.jb.radio .strips.js,.jb.radio .keys.jk{display:none}
+.jb.radio .strips.rs{display:grid}.jb.radio .keys.rk,.jb.radio .bands{display:flex}
+.bands{gap:8px;justify-content:center;margin-top:10px}
+.bands button{flex:1;max-width:120px;min-height:44px;border-radius:8px;border:0;cursor:pointer;font:inherit;font-weight:800;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#2a0a0e;background:linear-gradient(#fff3d6,#e6cf9a);box-shadow:0 4px 0 #8a6a2a;position:relative}
+.bands button[aria-pressed=true]{transform:translateY(3px);box-shadow:0 1px 0 #8a6a2a;background:linear-gradient(#e6cf9a,#d6b87a)}
+.bands button::after{content:"";position:absolute;top:5px;right:6px;width:7px;height:7px;border-radius:50%;background:#5a3a1a}
+.bands button[aria-pressed=true]::after{background:var(--rc);box-shadow:0 0 8px var(--rc)}
+/* the station list beside the cabinet */
+#rside h2{margin:.2em 0 .6em}
+.presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;align-content:start;--rc:#7fe0a0}
+#rside[data-rband=dance] .presets{--rc:#c58cff}#rside[data-rband=variety] .presets{--rc:#ffd25e}
+.pre{display:flex;gap:10px;align-items:center;min-height:56px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer;text-decoration:none}
+.pre:hover{border-color:var(--gold)}
+.pre .num{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;color:#1c0609;background:var(--rc)}
+.pre .nm{flex:1;min-width:0}
+.pre b{display:block;font-size:15px;line-height:1.2}
+.pre small{display:block;font-size:12.5px;color:var(--dim)}
+.pre[aria-pressed=true]{border-color:var(--rc);box-shadow:0 0 0 1px var(--rc)}
+.pre .live{display:none;gap:2px;align-items:flex-end;height:18px}
+.pre.on .live{display:flex}
+.pre .live i{width:3px;height:100%;background:var(--rc);transform-origin:50% 100%;animation:eq .9s ease-in-out infinite alternate}
+.pre .live i:nth-child(2){animation-delay:-.3s}.pre .live i:nth-child(3){animation-delay:-.6s}
+@keyframes eq{0%{transform:scaleY(.25)}100%{transform:scaleY(1)}}
+@media(prefers-reduced-motion:reduce){.pre .live i{animation:none}}
+.pre.ext{border-style:dashed}
+.pre.ext .num{background:transparent;border:1px solid var(--rc);color:var(--rc)}
+.rnote{margin-top:14px;font-size:13px}
+@media(max-width:540px){.presets{grid-template-columns:1fr 1fr;gap:8px}.pre{padding:8px;gap:8px;min-height:54px}.pre .num{width:26px;height:26px;font-size:12px}.pre b{font-size:14px}.pre small{font-size:12px}}
 </style>
 </head>
 <body>
@@ -144,32 +241,52 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 <div id="app" hidden>
   <section class="band lounge">
     <div class="wrap stage">
+      <div class="rigwrap"><div class="rig" id="rig">
+        <div class="spk l" aria-hidden="true"><span class="tw"><i></i></span><span class="md"><i></i></span><span class="wf"><i></i></span><span class="port"></span></div>
       <div class="jb" id="jb">
-        <span class="tube l" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span class="tube r" aria-hidden="true"><i></i><i></i><i></i></span>
         <div class="jb-body">
           <div class="jb-arch">
             <div class="jb-window" aria-hidden="true">
               <div class="stack" id="stack"></div><span class="sel" id="sel"></span>
               <div class="deck"><div class="disc" id="disc"><div class="spin"><span class="lbl" id="lbl"><b>D</b></span></div></div></div>
               <span class="arm-base"></span><span class="arm" id="arm"></span>
+              <div class="rwin"><span class="eye"></span><b class="rlogo">Déise Radio</b><div class="glass"><div class="scale" id="rscale"></div><span class="needle" id="rneedle"></span></div><span class="rwband" id="rwband"></span></div>
             </div>
           </div>
-          <div class="strips" aria-live="polite">
+          <div class="mode" id="mode" role="group" aria-label="Records or radio"><button type="button" data-mode="records" aria-pressed="true">Records</button><span class="lever" aria-hidden="true"></span><button type="button" data-mode="radio" aria-pressed="false">Radio</button></div>
+          <div class="strips js" aria-live="polite">
             <div class="strip"><small>NOW PLAYING</small><b id="sNow">Press play</b><span id="sNowA">Déise Sounds</span></div>
             <div class="strip"><small>UP NEXT</small><b id="sNext">–</b><span id="sNextA"></span></div>
           </div>
-          <div class="keys">
+          <div class="strips rs" aria-live="polite">
+            <div class="strip"><small id="rbandl">IRISH</small><b id="rname">Déise Radio</b><span id="rtag"></span></div>
+            <div class="strip"><small>NEXT ON THE DIAL</small><b id="rnextn">–</b><span id="rnextt"></span></div>
+          </div>
+          <div class="keys jk">
             <button class="key" type="button" id="kprev" aria-label="Previous track">⏮</button>
             <button class="key red" type="button" id="kplay" aria-label="Play">▶</button>
             <button class="key" type="button" id="knext" aria-label="Next track">⏭</button>
             <button class="key wide" type="button" id="kshuf">Pick for me</button>
           </div>
+          <div class="keys rk">
+            <button class="key" type="button" id="rprev" aria-label="Previous station">⏮</button>
+            <button class="key red" type="button" id="rpower" aria-label="Turn the radio on">▶</button>
+            <button class="key" type="button" id="rnext" aria-label="Next station">⏭</button>
+          </div>
+          <div class="bands" id="rbands" role="group" aria-label="Band">
+            <button type="button" data-band="dance" aria-pressed="false">Dance</button>
+            <button type="button" data-band="irish" aria-pressed="true">Irish</button>
+            <button type="button" data-band="variety" aria-pressed="false">Variety</button>
+          </div>
+          <label class="jvol"><span>Volume</span><input id="vol" type="range" min="0" max="100" value="90"></label>
           <div class="grille" aria-hidden="true"><div class="meters" id="meters"></div></div>
         </div>
       </div>
+        <div class="spk r" aria-hidden="true"><span class="tw"><i></i></span><span class="md"><i></i></span><span class="wf"><i></i></span><span class="port"></span></div>
+      </div></div>
       <div class="side">
         <h1>Déise Sounds</h1>
+        <div id="jside">
         <span class="why" id="rwhy">The shared music library</span>
         <p id="rtext">Pick an album below, search for a song, or press <b>Pick for me</b> and the jukebox chooses.</p>
         <p><button class="b" type="button" id="rplay" hidden>Play the record of the week</button></p>
@@ -182,7 +299,13 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
             <p class="msg" id="conm" role="alert"></p>
           </form>
         </div>
-        <p class="muted">Music keeps playing while you browse this page. On a phone, the free Finamp app can also keep songs for offline: see <a href="/sounds/">how to listen</a>.</p>
+        <p class="muted">Music keeps playing while you browse this page. On a phone, the free Finamp app can also keep songs for offline: see <a href="/sounds/">how to listen</a>. Turn the switch under the jukebox to <b>Radio</b> for live stations.</p>
+        </div>
+        <div id="rside" hidden>
+          <span class="why">Déise Radio · live stations</span>
+          <div class="presets" id="rpresets"></div>
+          <p class="muted rnote">Each station plays its own internet stream, the same programme as on DAB or FM. Some UK stations (Kiss, Absolute, Greatest Hits Radio, Jazz FM) only stream inside the UK, so they aren't here.</p>
+        </div>
       </div>
     </div>
   </section>
@@ -247,6 +370,7 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 
 <script type="module">
 import { startRoom, state, jf, $, esc, say, call, reload, fmtDate } from "/members/members.js";
+import { startRadio } from "/members/sounds/radio.js";
 
 // The Jellyfin "Music" library (used until the function sends its own id)
 const MUSIC_LIBRARY = "7e64e319657a9516ec78490da03edccb";
@@ -380,6 +504,7 @@ const shuffled = list => { const a = [...list]; for (let i = a.length - 1; i > 0
 
 // ── the jukebox and the player ────────────────────────────────────
 const audio = $("audio");
+let radioLive = false, mode = "records"; // the radio built into the jukebox (set up further down)
 let queue = [], at = -1, reported = null;
 const now = () => queue[at];
 const streamUrl = t => `${jf.session.server}/Audio/${encodeURIComponent(t.id)}/universal?${q({
@@ -415,10 +540,13 @@ function goTo(i) {
   audio.play().catch(() => {});
   reported = t.id;
   drawStrips(); drawBar(); drawQueue(); markNow();
-  if ("mediaSession" in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: t.name, artist: t.artist, album: t.album,
-      artwork: t.albumId ? [{ src: cover(t.albumId, 512), sizes: "512x512", type: "image/jpeg" }] : [] });
-  }
+  jukeMeta();
+}
+function jukeMeta() {
+  const t = now();
+  if (!t || !("mediaSession" in navigator)) return;
+  navigator.mediaSession.metadata = new MediaMetadata({ title: t.name, artist: t.artist, album: t.album,
+    artwork: t.albumId ? [{ src: cover(t.albumId, 512), sizes: "512x512", type: "image/jpeg" }] : [] });
 }
 // The record swings out and the next one drops onto the platter. A new album: the changer
 // flips through the stack in the window and lifts the record up from it.
@@ -478,6 +606,7 @@ function armUpdate() {
 // on phones and tablets they dance on their own, so music keeps playing with the screen locked.
 const BARS = 16;
 $("meters").innerHTML = "<i></i>".repeat(BARS);
+const rig = $("rig"); // the jukebox and its speakers share the beat
 const bars = [...$("meters").children], lvl = new Array(BARS).fill(0.04);
 const touchy = /iPad|iPhone|iPod|Android/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 let realMeters = !touchy && matchMedia("(pointer: fine)").matches && "AudioContext" in window;
@@ -498,7 +627,7 @@ function meterFrame(ts) {
   let moving = false;
   for (let i = 0; i < BARS; i++) {
     let v = 0.04;
-    if (on && analyser) {
+    if (on && analyser && !radioLive) {
       const k = Math.floor(Math.pow(i / BARS, 1.6) * (freq.length * 0.7)) + 1;
       v = Math.max(0.04, (freq[k] / 255) ** 1.4);
     } else if (on) {
@@ -509,6 +638,12 @@ function meterFrame(ts) {
     if (lvl[i] > 0.05) moving = true;
     bars[i].style.transform = `scaleY(${lvl[i].toFixed(3)})`;
   }
+  // the speaker breathes with the bass: grille swells, the cloth glows
+  const bass = (lvl[0] + lvl[1] + lvl[2]) / 3;
+  const tweet = (lvl[9] + lvl[10] + lvl[11] + lvl[12]) / 4;
+  rig.style.setProperty("--thump", bass.toFixed(3));
+  rig.style.setProperty("--mid", Math.min(1, ((lvl[5] + lvl[6] + lvl[7] + lvl[8]) / 4) * 1.3).toFixed(3));
+  rig.style.setProperty("--tweet", Math.min(1, tweet * 1.6).toFixed(3));
   raf = on || moving ? requestAnimationFrame(meterFrame) : 0;
 }
 function metersGo() { if (!calm && !raf) raf = requestAnimationFrame(meterFrame); }
@@ -522,9 +657,9 @@ function drawStrips() {
   $("sNextA").textContent = n ? n.artist : "";
 }
 function drawBar() {
-  const t = now();
-  $("bar").hidden = !t; document.body.classList.toggle("hasbar", !!t);
-  if (!t) return;
+  const t = now(), show = !!t && mode !== "radio"; // on the radio, the cabinet itself is the player
+  $("bar").hidden = !show; document.body.classList.toggle("hasbar", show);
+  if (!show) { $("queue").hidden = true; return; }
   $("btitle").textContent = t.name; $("bartist").textContent = [t.artist, t.album].filter(Boolean).join(" · ");
   $("bcv").innerHTML = coverImg(t.albumId, 120);
 }
@@ -538,7 +673,8 @@ function markNow() {
 }
 function playingUi() {
   const on = !audio.paused && !!now();
-  $("jb").classList.toggle("playing", on);
+  $("jb").classList.toggle("playing", on || radioLive);
+  if (radioLive) metersGo();
   armUpdate(); if (on) metersGo();
   for (const b of [$("kplay"), $("bplay")]) { b.textContent = on ? "⏸" : "▶"; b.setAttribute("aria-label", on ? "Pause" : "Play"); }
   if ("mediaSession" in navigator) navigator.mediaSession.playbackState = on ? "playing" : "paused";
@@ -574,12 +710,46 @@ function toggle() {
 const prev = () => { if (audio.currentTime > 4) audio.currentTime = 0; else goTo(at - 1); };
 const next = () => goTo(at + 1);
 for (const [id, fn] of [["kplay", toggle], ["bplay", toggle], ["kprev", prev], ["bprev", prev], ["knext", next], ["bnext", next]]) $(id).addEventListener("click", fn);
-if ("mediaSession" in navigator) {
+// the phone's media keys belong to whichever of the jukebox and the radio played last
+function jukeKeys() {
+  if (!("mediaSession" in navigator)) return;
   navigator.mediaSession.setActionHandler("play", () => audio.play());
   navigator.mediaSession.setActionHandler("pause", () => audio.pause());
   navigator.mediaSession.setActionHandler("previoustrack", prev);
   navigator.mediaSession.setActionHandler("nexttrack", next);
 }
+jukeKeys();
+audio.addEventListener("play", () => { jukeKeys(); jukeMeta(); if (mode === "radio") setMode("records"); });
+
+// ── the radio: same cabinet, a RECORDS | RADIO switch like an old radiogram ──
+const radio = startRadio({ root: $("jb"), jukebox: audio, onChange: s => { radioLive = s.live; playingUi(); syncBand(); } });
+function syncBand() {
+  const b = $("jb").dataset.rband;
+  $("rside").dataset.rband = b;
+  $("rwband").textContent = { dance: "DANCE", irish: "IRISH", variety: "VARIETY" }[b] || "";
+}
+function setMode(m) {
+  mode = m;
+  $("jb").classList.toggle("radio", m === "radio");
+  for (const b of $("mode").querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === m));
+  $("jside").hidden = m === "radio";
+  $("rside").hidden = m !== "radio";
+  if (m === "records" && radio.on) radio.power(false);
+  if (m === "radio" && !audio.paused) audio.pause();
+  drawBar();
+  try { localStorage.setItem("deise-sounds-mode", m); } catch {}
+}
+// one volume for records and radio, kept for next time
+let vol = 0.9;
+try { const v = parseFloat(localStorage.getItem("deise-volume")); if (v >= 0 && v <= 1) vol = v; } catch {}
+function setVol(v) { vol = v; audio.volume = v; radio.volume = v; }
+setVol(vol); $("vol").value = Math.round(vol * 100);
+$("vol").addEventListener("input", () => { setVol($("vol").value / 100); try { localStorage.setItem("deise-volume", String(vol)); } catch {} });
+$("mode").addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (b && b.dataset.mode !== mode) setMode(b.dataset.mode); });
+$("rbands").addEventListener("click", () => setTimeout(syncBand));
+syncBand();
+if (localStorage.getItem("deise-sounds-mode") === "radio" || location.hash === "#radio") setMode("radio");
+if (calm) $("jb").classList.add("calm");
 $("bq").addEventListener("click", () => { const open = $("queue").hidden; $("queue").hidden = !open; $("bq").setAttribute("aria-expanded", String(open)); });
 $("qclose").addEventListener("click", () => { $("queue").hidden = true; $("bq").setAttribute("aria-expanded", "false"); });
 $("qlist").addEventListener("click", e => {
