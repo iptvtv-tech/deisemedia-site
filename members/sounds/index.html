@@ -698,7 +698,7 @@ const VIEWS = {
       jf.api(`/Items/${encodeURIComponent(v.id)}/Similar?${q({ userId: uid(), Limit: 12 })}`).catch(() => ({ Items: [] })),
     ]);
     const name = info?.Name || v.name;
-    const songs = engineChoose(top.Items.map(track), 8);
+    const songs = engineChoose(theirs(top.Items, v.id).map(track), 8);
     const simArtists = (sim.Items || []).filter(x => x.Type === "MusicArtist");
     const facts = artistFacts(info);
     const genres = tidyGenres(info?.Genres).slice(0, 6);
@@ -854,8 +854,14 @@ $("view").addEventListener("click", e => {
   if ((b = d("[data-mixl]"))) { const l = lists[b.dataset.mixl]; return mixAndPlay(async () => [...l.slice(0, 1), ...await engine.mixFrom(l.slice(0, 3), 30, new Set(l.map(x => x.id)))]); }
   if ((b = d("[data-gmix]"))) return mixAndPlay(async () => choose((await jf.api(songsQuery({ GenreIds: b.dataset.gmix, SortBy: "Random", Limit: 150 }))).Items.map(track), [], 40));
   if ((b = d("[data-amix]"))) return mixAndPlay(() => engine.artistMix(b.dataset.amix, 30));
-  if ((b = d("[data-ashuf]"))) return mixAndPlay(async () => choose((await jf.api(songsQuery({ ArtistIds: b.dataset.ashuf, SortBy: "Random", Limit: 300 }))).Items.map(track), [], 300));
+  if ((b = d("[data-ashuf]"))) return mixAndPlay(async () => choose(theirs((await jf.api(songsQuery({ ArtistIds: b.dataset.ashuf, SortBy: "Random", Limit: 300 }))).Items, b.dataset.ashuf).map(track), [], 300));
 });
+// Jellyfin's ArtistIds also brings songs where the artist is only the album artist (compilations,
+// other people's songs filed under them): keep the songs that are really theirs
+const theirs = (items, id) => {
+  const own = items.filter(i => (i.ArtistItems ?? []).length ? i.ArtistItems.some(a => a.Id === id) : (i.AlbumArtists ?? []).some(a => a.Id === id));
+  return own.length ? own : items;
+};
 const shuffled = list => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 // Back to the jukebox: a button that shows once the jukebox has scrolled out of sight
