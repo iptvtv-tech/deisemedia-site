@@ -88,7 +88,13 @@
   .rig{flex-wrap:wrap}
   .rig .jb{flex:0 0 100%;order:-1;margin:0 auto;max-width:440px}
   .spk{flex:0 0 min(50%,220px);min-width:0;margin:-10px 0 0;flex-direction:row;padding:16px 10px 14px}
-  .spk.l{border-radius:0 0 0 18px}.spk.r{border-radius:0 0 18px 0}
+  /* one long speaker: bass, middle, tweeter | tweeter, middle, bass */
+  .spk.l{flex-direction:row-reverse;border-radius:0 0 0 18px;box-shadow:0 30px 60px #000c}
+  .spk.r{border-radius:0 0 18px 0;box-shadow:0 30px 60px #000c}
+  .spk.l,.spk.r{background:repeating-linear-gradient(92deg,#0000 0 7px,#00000014 7px 9px,#0000 9px 15px),linear-gradient(90deg,#5a2a14,#8a4a20 12%,#a35a26 50%,#8a4a20 88%,#5a2a14);background-size:200% 100%}
+  .spk.l{background-position:0 0}.spk.r{background-position:100% 0}
+  .spk.l::before{right:0;border-right:0;border-radius:0 0 0 12px}
+  .spk.r::before{left:0;border-left:0;border-radius:0 0 12px 0}
   .spk{gap:4px;padding:16px 8px 14px}.wf{width:40%}.md{width:27%}.tw{width:16%}.port{display:none}
 }
 .jvol{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#f0d48a}
