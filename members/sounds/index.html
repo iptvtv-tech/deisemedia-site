@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="/members/members.css">
 <style>
 .lounge{background:radial-gradient(ellipse at 40% 20%,#4a1420,#1c0609 70%)}
-.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.stage{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
 @media(max-width:860px){.stage{grid-template-columns:1fr}}
 
 /* ── jukebox ── */
@@ -68,6 +68,37 @@
 .meters i{flex:1;height:100%;margin:0 2px;background:linear-gradient(to top,#7fe0a0,#ffd25e 55%,#ff5a5a);transform-origin:50% 100%;transform:scaleY(.04);opacity:.9;filter:drop-shadow(0 0 5px #ffd25e88)}
 .grille{transform:scale(calc(1 + var(--thump,0) * .045));box-shadow:inset 0 0 12px #000,0 0 calc(var(--thump,0) * 26px) #ffd25e66;transition:box-shadow .08s}
 .grille::before{content:"";position:absolute;left:50%;top:50%;width:70%;height:170%;border-radius:50%;transform:translate(-50%,-50%) scale(calc(.85 + var(--thump,0) * .35));background:radial-gradient(circle,#ffd25e22,#ff5a5a11 45%,transparent 70%);z-index:0;pointer-events:none}
+/* ── the two speakers either side of the jukebox ── */
+.rigwrap{container-type:inline-size}
+.rig{display:flex;align-items:flex-end;justify-content:center}
+.rig .jb{flex:0 1 440px;min-width:0;margin:0;z-index:1}
+.spk{position:relative;flex:0 1 112px;min-width:84px;height:270px;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;padding:16px 0 12px;border-radius:18px 18px 8px 8px;background:repeating-linear-gradient(92deg,#0000 0 7px,#00000014 7px 9px,#0000 9px 15px),linear-gradient(90deg,#4a2010,#7a3c18 18%,#8f4a1e 50%,#7a3c18 82%,#4a2010);box-shadow:0 0 0 3px #2a0e06,0 24px 40px #000b}
+.spk.l{margin-right:-10px}.spk.r{margin-left:-10px}
+/* a neon tube running round the cabinet */
+.spk::after{content:"";position:absolute;inset:5px;border-radius:14px 14px 5px 5px;border:3px solid #ff5a5a;opacity:calc(.35 + var(--thump,0) * .65);box-shadow:0 0 calc(4px + var(--thump,0) * 16px) #ff5a5a,inset 0 0 calc(2px + var(--thump,0) * 10px) #ff5a5a;pointer-events:none}
+.jb.playing~.spk::after,.spk:has(~.jb.playing)::after{animation:neon 6s linear infinite}
+@keyframes neon{0%,100%{border-color:#ff5a5a;box-shadow:0 0 calc(4px + var(--thump,0) * 16px) #ff5a5a}25%{border-color:#ffd25e;box-shadow:0 0 calc(4px + var(--thump,0) * 16px) #ffd25e}50%{border-color:#7fe0a0;box-shadow:0 0 calc(4px + var(--thump,0) * 16px) #7fe0a0}75%{border-color:#c58cff;box-shadow:0 0 calc(4px + var(--thump,0) * 16px) #c58cff}}
+.wf,.tw{position:relative;border-radius:50%;display:grid;place-items:center;flex:none}
+.wf{width:82%;aspect-ratio:1}.tw{width:40%;aspect-ratio:1}
+/* light rings round each cone: the colours chase round while music plays */
+.wf::before,.tw::before{content:"";position:absolute;inset:-5px;border-radius:50%;padding:5px;background:conic-gradient(#ff5a5a,#ffd25e,#7fe0a0,#4fc3f7,#c58cff,#ff5a5a);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;filter:saturate(.7) brightness(.75)}
+.rig:has(.jb.playing) .wf::before,.rig:has(.jb.playing) .tw::before{animation:chase 2.4s linear infinite;filter:saturate(1.15) brightness(calc(.9 + var(--thump,0) * .5)) drop-shadow(0 0 calc(3px + var(--thump,0) * 10px) #ffd25e)}
+.rig:has(.jb.playing) .tw::before{animation-direction:reverse;animation-duration:1.6s}
+@keyframes chase{to{transform:rotate(360deg)}}
+.wf i,.tw i{width:100%;aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 10px #000,0 0 0 2px #0a0a0a}
+.wf i{background:radial-gradient(circle,#4a4a4a 0 13%,#151515 14% 16%,#2c2c2c 17%,#1c1c1c 52%,#0c0c0c 60%,#2a2a2a 66%,#131313 100%);transform:scale(calc(.94 + var(--thump,0) * .1))}
+.tw i{background:radial-gradient(circle,#d6aa52 0 22%,#8a6a2a 26%,#1a1a1a 30%,#2a2a2a 60%,#0c0c0c 100%);transform:scale(calc(.94 + var(--tweet,0) * .12))}
+.port{width:34%;height:12px;border-radius:6px;background:#0a0302;box-shadow:inset 0 2px 4px #000}
+/* narrow screens: the speakers stand side by side under the jukebox */
+@container (max-width:580px){
+  .rig{flex-wrap:wrap;gap:0 4%}
+  .rig .jb{flex:0 0 100%;order:-1;margin:0 auto;max-width:440px}
+  .spk{flex:0 0 44%;max-width:200px;height:auto;flex-direction:row;padding:12px 10px;margin:-6px 0 0!important;border-radius:6px 6px 14px 14px}
+  .wf{width:58%}.tw{width:26%}.port{display:none}
+}
+@media(prefers-reduced-motion:reduce){.wf::before,.tw::before,.spk::after{animation:none!important}}
+.jvol{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#f0d48a}
+.jvol input{width:min(220px,60%);min-height:0;height:24px;padding:0;border:0;background:none;accent-color:var(--gold)}
 /* warm-up on arrival, then the lights breathe while paused */
 .jb.warm .jb-arch::before{animation:flicker 1.7s linear both}
 .jb.warm .strip{animation:flicker 1.5s .35s linear both}
@@ -210,6 +241,8 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 <div id="app" hidden>
   <section class="band lounge">
     <div class="wrap stage">
+      <div class="rigwrap"><div class="rig" id="rig">
+        <div class="spk l" aria-hidden="true"><span class="tw"><i></i></span><span class="wf"><i></i></span><span class="port"></span></div>
       <div class="jb" id="jb">
         <span class="tube l" aria-hidden="true"><i></i><i></i><i></i></span>
         <span class="tube r" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -247,9 +280,12 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
             <button type="button" data-band="irish" aria-pressed="true">Irish</button>
             <button type="button" data-band="variety" aria-pressed="false">Variety</button>
           </div>
+          <label class="jvol"><span>Volume</span><input id="vol" type="range" min="0" max="100" value="90"></label>
           <div class="grille" aria-hidden="true"><div class="meters" id="meters"></div></div>
         </div>
       </div>
+        <div class="spk r" aria-hidden="true"><span class="tw"><i></i></span><span class="wf"><i></i></span><span class="port"></span></div>
+      </div></div>
       <div class="side">
         <h1>Déise Sounds</h1>
         <div id="jside">
@@ -572,7 +608,7 @@ function armUpdate() {
 // on phones and tablets they dance on their own, so music keeps playing with the screen locked.
 const BARS = 16;
 $("meters").innerHTML = "<i></i>".repeat(BARS);
-const grille = $("meters").parentElement;
+const rig = $("rig"); // the jukebox and its speakers share the beat
 const bars = [...$("meters").children], lvl = new Array(BARS).fill(0.04);
 const touchy = /iPad|iPhone|iPod|Android/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 let realMeters = !touchy && matchMedia("(pointer: fine)").matches && "AudioContext" in window;
@@ -606,7 +642,9 @@ function meterFrame(ts) {
   }
   // the speaker breathes with the bass: grille swells, the cloth glows
   const bass = (lvl[0] + lvl[1] + lvl[2]) / 3;
-  grille.style.setProperty("--thump", bass.toFixed(3));
+  const tweet = (lvl[9] + lvl[10] + lvl[11] + lvl[12]) / 4;
+  rig.style.setProperty("--thump", bass.toFixed(3));
+  rig.style.setProperty("--tweet", Math.min(1, tweet * 1.6).toFixed(3));
   raf = on || moving ? requestAnimationFrame(meterFrame) : 0;
 }
 function metersGo() { if (!calm && !raf) raf = requestAnimationFrame(meterFrame); }
@@ -702,6 +740,12 @@ function setMode(m) {
   drawBar();
   try { localStorage.setItem("deise-sounds-mode", m); } catch {}
 }
+// one volume for records and radio, kept for next time
+let vol = 0.9;
+try { const v = parseFloat(localStorage.getItem("deise-volume")); if (v >= 0 && v <= 1) vol = v; } catch {}
+function setVol(v) { vol = v; audio.volume = v; radio.volume = v; }
+setVol(vol); $("vol").value = Math.round(vol * 100);
+$("vol").addEventListener("input", () => { setVol($("vol").value / 100); try { localStorage.setItem("deise-volume", String(vol)); } catch {} });
 $("mode").addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (b && b.dataset.mode !== mode) setMode(b.dataset.mode); });
 $("rbands").addEventListener("click", () => setTimeout(syncBand));
 syncBand();

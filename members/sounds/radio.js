@@ -211,5 +211,5 @@ export function startRadio(opts = {}) {
   });
 
   drawBand(); drawPower();
-  return { power, get on() { return on; }, get live() { return live; } };
+  return { power, get on() { return on; }, get live() { return live; }, set volume(v) { audio.volume = v; } };
 }
