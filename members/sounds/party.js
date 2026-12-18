@@ -253,6 +253,34 @@ const STYLE = `
 @keyframes burst{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--bx),var(--by)) rotate(400deg)}}
 @keyframes fall{from{transform:translateY(-30px)}to{transform:translateY(250px)}}
 @keyframes float{from{transform:translateY(0)}to{transform:translateY(-6px)}}
+.party .djshades,.party .djparty,.party .djcans{opacity:0;transition:opacity .3s}
+.party[data-look=shades] .djshades,.party[data-look=party] .djparty,.party[data-look=cans] .djcans{opacity:1}
+.party[data-look=party] .djhat{opacity:0}
+/* tap reactions */
+.party.cheer .crowd .al{transform:rotate(110deg)}.party.cheer .crowd .ar{transform:rotate(-110deg)}
+.party.drop .room{opacity:.12!important;transition:opacity .15s}
+.party.drop .lasers,.party.drop .lights{opacity:0!important}
+.party .strobe{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.party.dropped .strobe{animation:flash .6s ease-out forwards}
+.party.strobing .strobe{animation:strobe .4s steps(1) 6}
+.party.party.dropped .crowd .move,.party.party.strobing .crowd .move{animation:jump .55s cubic-bezier(.3,0,.5,1) infinite!important}
+.party.party.dropped .crowd .al,.party.party.strobing .crowd .al{animation:none!important;transform:rotate(110deg)}
+.party.party.dropped .crowd .ar,.party.party.strobing .crowd .ar{animation:none!important;transform:rotate(-110deg)}
+.party .hype{position:absolute;right:10px;top:8px;display:flex;align-items:center;gap:6px;opacity:0;transition:opacity .4s;pointer-events:none}
+.party .hype.on{opacity:1}
+.party .hype small{font:800 10px/1 Poppins,sans-serif;letter-spacing:.14em;color:#ffd25e}
+.party .hype i{display:block;width:70px;height:7px;border-radius:4px;background:#2a1018;border:1px solid #5a1c22;overflow:hidden}
+.party .hype b{display:block;height:100%;width:calc(var(--h,0) * 100%);background:linear-gradient(90deg,#7fe0a0,#ffd25e,#ff4d6d);transition:width .2s}
+.party .jellyfish{opacity:0;transition:opacity 1s}
+.party.jelly .jellyfish{opacity:1;animation:jdrift 9s ease-in-out infinite alternate}
+.party.jelly .jbody{animation:jfloat 1.4s ease-in-out infinite}
+.party.jelly .tent{transform-origin:50% 0;animation:jwig .7s ease-in-out infinite alternate}
+.party.jelly .t1,.party.jelly .t3{animation-delay:-.35s}
+@keyframes flash{0%{opacity:.55}100%{opacity:0}}
+@keyframes strobe{0%{opacity:.5}25%{opacity:0}}
+@keyframes jdrift{from{transform:translateX(0)}to{transform:translateX(280px)}}
+@keyframes jfloat{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(-8px) scaleY(.9)}}
+@keyframes jwig{from{transform:skewX(-14deg)}to{transform:skewX(14deg)}}
 @media(prefers-reduced-motion:reduce){.party *{animation:none!important;transition:none!important}}
 `;
 
@@ -295,7 +323,16 @@ export function startParty(opts) {
       el("path", { d: "M167 63 Q180 44 193 63", stroke: "#111", "stroke-width": 3, fill: "none" }),
       el("rect", { x: 163, y: 60, width: 6, height: 11, rx: 3, fill: "#111" }), el("rect", { x: 191, y: 60, width: 6, height: 11, rx: 3, fill: "#111" }),
       djFace(season),
-      g("", [hat(season, 13)], { transform: "translate(180 66)" })]),
+      g("djhat", [hat(season, 13)], { transform: "translate(180 66)" }),
+      // other looks a tap can give him
+      g("djshades", [el("rect", { x: 169.6, y: 60.6, width: 10.4, height: 7, rx: 2.2, fill: "#0d0d0d" }), el("rect", { x: 180, y: 60.6, width: 10.4, height: 7, rx: 2.2, fill: "#0d0d0d" }),
+        el("path", { d: "M171.5 62.3 L175 62.3 M181.8 62.3 L185.3 62.3", stroke: "#8fd3ff", "stroke-width": 0.9, opacity: 0.8, "stroke-linecap": "round" })]),
+      g("djparty", [el("path", { d: "M170 55 L180 28 L190 55 Z", fill: "#ff4d6d" }), el("path", { d: "M173.4 46 L186.6 46 M176.6 37.5 L183.4 37.5", stroke: "#ffd25e", "stroke-width": 2.2 }),
+        el("circle", { cx: 180, cy: 28, r: 3.4, fill: "#7fe0a0" })]),
+      g("djcans", [el("path", { d: "M164 64 Q180 36 196 64", stroke: "#d6aa52", "stroke-width": 4.2, fill: "none" }),
+        el("rect", { x: 158.5, y: 56.5, width: 10, height: 17, rx: 4.5, fill: "#d6aa52", stroke: "#7a5520", "stroke-width": 1 }),
+        el("rect", { x: 191.5, y: 56.5, width: 10, height: 17, rx: 4.5, fill: "#d6aa52", stroke: "#7a5520", "stroke-width": 1 })]),
+    ]),
     g("scratch", [el("path", { d: "M167 88 L150 104 L143 112", stroke: "#2b2440", "stroke-width": 7, "stroke-linecap": "round", fill: "none" }), el("circle", { cx: 143, cy: 112, r: 4, fill: "#e8b88f" })]),
     g("fader", [el("path", { d: "M193 88 L190 104 L185 112", stroke: "#2b2440", "stroke-width": 7, "stroke-linecap": "round", fill: "none" }), el("circle", { cx: 185, cy: 112, r: 4, fill: "#e8b88f" }),
       el("rect", { class: "cup", x: 181, y: 104, width: 8, height: 10, rx: 1.5, fill: "#ff4d6d" })]),
@@ -349,11 +386,22 @@ export function startParty(opts) {
   const burst = g("burst");
   for (let i = 0; i < 18; i++) { const r = el("rect", { x: 178, y: 110, width: 4, height: 6, fill: ["#ffd25e", "#ff4d6d", "#4fc3f7", "#7fe0a0", "#c58cff"][i % 5] }); const a = -Math.PI * (0.1 + 0.8 * i / 17); r.style.setProperty("--bx", `${Math.cos(a) * 150}px`); r.style.setProperty("--by", `${Math.sin(a) * 110}px`); burst.append(r); }
   room.append(burst);
+  // the jellyfish who turns up on every 25th tap
+  const tentacles = [-8, -3, 2, 7].map((x, i) => el("path", { class: `tent t${i}`, d: `M${x} 4 q-3 6 0 12 q3 6 0 12`, stroke: "#ff9ad5", "stroke-width": 1.8, fill: "none", "stroke-linecap": "round" }));
+  room.append(g("", [g("jellyfish", [g("jbody", [
+    ...tentacles,
+    el("path", { d: "M-12 5 Q-12 -12 0 -12 Q12 -12 12 5 Q6 2 0 5 Q-6 2 -12 5 Z", fill: "#ff7ac8", stroke: "#ffd1ee", "stroke-width": 1, filter: "drop-shadow(0 0 4px #ff7ac8)" }),
+    el("circle", { cx: -4, cy: -3, r: 1.5, fill: "#2a0b1e" }), el("circle", { cx: 4, cy: -3, r: 1.5, fill: "#2a0b1e" }),
+    el("path", { d: "M-3 1 Q0 3.5 3 1", stroke: "#2a0b1e", "stroke-width": 1, fill: "none", "stroke-linecap": "round" }),
+  ])])], { transform: "translate(40 150)" }));
   // a big invisible tap target over the DJ
   const hit = el("rect", { class: "djhit", x: 150, y: 44, width: 60, height: 70, fill: "transparent", role: "button", tabindex: "0", "aria-label": "Tap the DJ" });
   room.append(hit);
   svg.append(room);
-  box.append(svg, tag);
+  // hype meter (quick taps fill it), the strobe and the flash for the bass drop
+  const hypeEl = Object.assign(document.createElement("div"), { className: "hype", innerHTML: "<small>HYPE</small><i><b></b></i>" });
+  const strobeEl = Object.assign(document.createElement("div"), { className: "strobe" });
+  box.append(svg, tag, hypeEl, strobeEl);
   opts.mount.append(box);
 
   // ── tap the DJ: an air horn (made here, no sound files) and a cheer ──
@@ -383,8 +431,63 @@ export function startParty(opts) {
     box.classList.remove("cheer"); void box.offsetWidth; box.classList.add("cheer"); box.dataset.face = "grin";
     clearTimeout(cheerT); cheerT = setTimeout(() => box.classList.remove("cheer"), 1600);
   }
-  hit.addEventListener("click", cheer);
-  hit.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); cheer(); } });
+  // a deep boom for the bass drop
+  function boom() {
+    try {
+      if (!actx) return;
+      let vol = 0.9; try { const v = parseFloat(localStorage.getItem("deise-volume")); if (v >= 0 && v <= 1) vol = v; } catch {}
+      const o = actx.createOscillator(), gn = actx.createGain(), t0 = actx.currentTime;
+      o.type = "sine"; o.frequency.setValueAtTime(110, t0); o.frequency.exponentialRampToValueAtTime(38, t0 + 0.7);
+      gn.gain.setValueAtTime(0.5 * vol, t0); gn.gain.exponentialRampToValueAtTime(0.001, t0 + 0.9);
+      o.connect(gn).connect(actx.destination); o.start(t0); o.stop(t0 + 0.95);
+    } catch {}
+  }
+  const flick = (cls, ms) => { box.classList.remove(cls); void box.offsetWidth; box.classList.add(cls); setTimeout(() => box.classList.remove(cls), ms); };
+  // drop the bass: lights out for a second, then a flash, a boom and the whole crowd jumps
+  let busy = false;
+  function drop() {
+    busy = true; box.dataset.face = "ooh";
+    flick("drop", 1000);
+    setTimeout(() => { if (box.classList.contains("strobing")) return; boom(); flick("dropped", 1400); box.dataset.face = "grin"; }, 1000);
+    setTimeout(() => { busy = false; }, 2400);
+  }
+  // his look: glasses, shades, party hat, big gold headphones
+  const LOOKS = ["specs", "shades", "party", "cans"];
+  let look = 0;
+  box.dataset.look = "specs";
+  function nextLook() { look = (look + 1) % LOOKS.length; box.dataset.look = LOOKS[look]; }
+  // the hype meter: each tap fills it, it drains when the tapping stops; full sets off the strobe
+  let hype = 0, taps = 0, step = 0;
+  const drawHype = () => { hypeEl.style.setProperty("--h", hype.toFixed(3)); hypeEl.classList.toggle("on", hype > 0); };
+  setInterval(() => { if (hype > 0 && !box.classList.contains("strobing")) { hype = Math.max(0, hype - 0.03); drawHype(); } }, 200);
+  // the strobe flashes about 2.5 times a second for 2.4 seconds (well under the 3-a-second safety line), never in calm mode
+  function strobe() {
+    hype = 1; drawHype();
+    box.classList.remove("drop", "dropped");
+    flick("strobing", 2400); box.dataset.face = "grin";
+    setTimeout(() => { hype = 0; drawHype(); }, 2400);
+  }
+  let jellyT = 0;
+  function jelly() {
+    box.classList.add("jelly"); clearTimeout(jellyT);
+    jellyT = setTimeout(() => box.classList.remove("jelly"), 20000);
+  }
+  function tap() {
+    taps++;
+    horn();
+    if (taps % 25 === 0) jelly();
+    if (calm) { nextLook(); return; }
+    if (box.classList.contains("strobing")) return;
+    hype = Math.min(1, hype + 0.25); drawHype();
+    if (hype >= 1) { strobe(); return; }
+    if (busy) return;
+    const r = step++ % 3;
+    if (r === 0) cheer();
+    else if (r === 1) drop();
+    else { nextLook(); cheer(); }
+  }
+  hit.addEventListener("click", tap);
+  hit.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tap(); } });
 
   // ── party days ──
   let days = [];
