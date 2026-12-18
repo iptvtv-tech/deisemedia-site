@@ -57,22 +57,30 @@ const KEEP = "deise-radio";
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+// The radio lives inside the jukebox cabinet. It draws into these ids:
+// rscale, rneedle (the dial), rbandl, rname, rtag, rnextn, rnextt (the strips),
+// rpower, rprev, rnext, rbands (the keys) and rpresets (the station list).
+// opts.root: the cabinet, which gets the classes r-on, r-tuning and r-locked and data-rband
 // opts.jukebox: the jukebox's <audio>, paused when the radio comes on (and the other way round)
+// opts.onChange({ on, live }): told whenever the radio turns on or off or locks onto a station
 export function startRadio(opts = {}) {
   const $ = id => document.getElementById(id);
-  const set = $("rset"), audio = new Audio();
+  const root = opts.root, audio = new Audio();
   audio.preload = "none";
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEEP) || "{}"); } catch {}
   let band = BANDS.find(b => b.id === saved.band) || BANDS[1];
   let idx = Math.max(0, band.stations.findIndex(s => s.id === saved.station));
-  let urlAt = 0, on = false, watchdog = 0, actx = null, drops = 0;
+  let urlAt = 0, on = false, live = false, watchdog = 0, actx = null, drops = 0;
   const st = () => band.stations[idx];
-  const save = () => { try { localStorage.setItem(KEEP, JSON.stringify({ band: band.id, station: st().id, vol: +audio.volume.toFixed(2) })); } catch {} };
+  const save = () => { try { localStorage.setItem(KEEP, JSON.stringify({ band: band.id, station: st().id })); } catch {} };
+  const tell = () => opts.onChange?.({ on, live });
+  const cls = (name, yes) => root.classList.toggle(name, yes);
 
   // ── drawing ──
+  const pos = (i, n) => (8 + (i + 0.5) / n * 84).toFixed(2);
   function drawBand() {
-    set.dataset.band = band.id;
+    root.dataset.rband = band.id;
     for (const b of document.querySelectorAll("#rbands [data-band]")) b.setAttribute("aria-pressed", String(b.dataset.band === band.id));
     const n = band.stations.length;
     $("rscale").classList.toggle("many", n > 10);
@@ -81,28 +89,31 @@ export function startRadio(opts = {}) {
       + (band.links || []).map(l => `<a class="pre ext" href="${esc(l.href)}" target="_blank" rel="noopener"><span class="num">↗</span><span class="nm"><b>${esc(l.name)}</b><small>${esc(l.tag)}</small></span></a>`).join("");
     drawStation();
   }
-  const pos = (i, n) => (6 + (i + 0.5) / n * 88).toFixed(2);
   function drawStation(msg) {
-    const s = st();
-    $("rneedle").style.left = pos(idx, band.stations.length) + "%";
-    $("rbandl").textContent = band.label.toUpperCase() + " · " + (idx + 1);
+    const s = st(), n = band.stations.length, nx = band.stations[(idx + 1) % n];
+    $("rneedle").style.left = pos(idx, n) + "%";
+    $("rbandl").textContent = `${band.label.toUpperCase()} · ${idx + 1} OF ${n}`;
     $("rname").textContent = s.name;
     $("rtag").textContent = msg || s.tag;
+    $("rnextn").textContent = nx.name;
+    $("rnextt").textContent = nx.tag;
     for (const b of $("rpresets").querySelectorAll("[data-st]")) {
       const me = +b.dataset.st === idx;
       b.setAttribute("aria-pressed", String(me));
-      b.classList.toggle("on", me && on);
+      b.classList.toggle("on", me && live);
     }
   }
   function drawPower() {
-    set.classList.toggle("on", on);
+    cls("r-on", on);
     $("rpower").textContent = on ? "■" : "▶";
     $("rpower").setAttribute("aria-label", on ? "Turn the radio off" : "Turn the radio on");
     drawStation();
   }
+  function setLive(v) { live = v; cls("r-locked", v); if (v) cls("r-tuning", false); drawStation(); tell(); }
 
   // ── a little static between stations (Web Audio noise, made here, no files) ──
   function crackle() {
+    if (calm) return;
     try {
       actx ||= new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state === "suspended") actx.resume();
@@ -110,8 +121,8 @@ export function startRadio(opts = {}) {
       for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (0.6 + 0.4 * Math.sin(i / 900));
       const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
       src.buffer = buf; f.type = "bandpass"; f.frequency.value = 1800; f.Q.value = 0.7;
-      const t = actx.currentTime, v = 0.05 * audio.volume;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.04); g.gain.linearRampToValueAtTime(v * 0.6, t + 0.3); g.gain.linearRampToValueAtTime(0, t + 0.5);
+      const t = actx.currentTime;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.04); g.gain.linearRampToValueAtTime(0.03, t + 0.3); g.gain.linearRampToValueAtTime(0, t + 0.5);
       src.connect(f).connect(g).connect(actx.destination); src.start();
     } catch {}
   }
@@ -119,8 +130,8 @@ export function startRadio(opts = {}) {
   // ── playing ──
   function tune() {
     clearTimeout(watchdog);
-    set.classList.remove("locked");
-    set.classList.add("tuning");
+    if (live) setLive(false);
+    cls("r-tuning", true);
     drawStation("Tuning in…");
     audio.src = st().urls[urlAt];
     audio.play().catch(() => {});
@@ -130,22 +141,23 @@ export function startRadio(opts = {}) {
     if (!on) return;
     if (urlAt + 1 < st().urls.length) { urlAt++; return tune(); }
     clearTimeout(watchdog);
-    set.classList.remove("tuning", "locked");
+    cls("r-tuning", false); setLive(false);
     stopSound();
     drawStation(`${st().name} isn't answering just now. Try another station.`);
   }
   function stopSound() { audio.pause(); audio.removeAttribute("src"); audio.load(); }
   function power(want) {
+    if (want === on) return;
     on = want;
     if (on) {
       if (opts.jukebox && !opts.jukebox.paused) opts.jukebox.pause();
       urlAt = 0; drops = 0; crackle(); tune(); keys();
     } else {
       clearTimeout(watchdog); stopSound();
-      set.classList.remove("tuning", "locked");
+      cls("r-tuning", false); live = false; cls("r-locked", false);
       if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "paused";
     }
-    drawPower();
+    drawPower(); tell();
   }
   function pick(i, b = band) {
     const moved = b !== band;
@@ -156,16 +168,15 @@ export function startRadio(opts = {}) {
   }
   audio.addEventListener("playing", () => {
     clearTimeout(watchdog);
-    set.classList.remove("tuning"); set.classList.add("locked");
-    drawStation(); meta();
+    setLive(true); meta();
     if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing";
   });
-  audio.addEventListener("waiting", () => { if (on) { set.classList.remove("locked"); set.classList.add("tuning"); } });
+  audio.addEventListener("waiting", () => { if (on && live) { setLive(false); cls("r-tuning", true); } });
   // a live stream that drops: reconnect a few times before giving up
   audio.addEventListener("ended", () => { if (on) { if (++drops > 3) failed(); else setTimeout(() => on && tune(), 800); } });
   audio.addEventListener("error", () => { if (on && audio.getAttribute("src")) failed(); });
   // the jukebox and the radio never play over each other
-  opts.jukebox?.addEventListener("play", () => { if (on) power(false); });
+  opts.jukebox?.addEventListener("play", () => power(false));
 
   // ── phone lock screen and media keys ──
   function meta() {
@@ -196,19 +207,9 @@ export function startRadio(opts = {}) {
     const i = +b.dataset.st;
     if (i === idx && on) return power(false);
     pick(i);
-    if (!on) power(true);
+    power(true);
   });
-  const vol = $("rvol");
-  audio.volume = Math.min(1, Math.max(0, +(saved.vol ?? 0.9)));
-  vol.value = Math.round(audio.volume * 100);
-  vol.addEventListener("input", () => {
-    audio.volume = vol.value / 100;
-    $("rknob").style.setProperty("--v", vol.value / 100);
-    save();
-  });
-  $("rknob").style.setProperty("--v", audio.volume);
-  if (calm) set.classList.add("calm");
 
   drawBand(); drawPower();
-  return { stop: () => power(false), get on() { return on; } };
+  return { power, get on() { return on; }, get live() { return live; } };
 }
