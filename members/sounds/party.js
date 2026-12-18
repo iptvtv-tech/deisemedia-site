@@ -73,7 +73,7 @@ function hat(season, r) {
 function dancer(i, colour, season) {
   const s = { stroke: colour, "stroke-width": 6, "stroke-linecap": "round", fill: "none" };
   const head = g("head", [el("circle", { cx: 0, cy: 0, r: 6.5, fill: colour }), hat(season, 6.5)], { transform: "translate(0 -40)" });
-  return g(`dancer d${i}`, [g("kick", [g(`move m${i % 3}`, [
+  return g(`dancer d${i}`, [g("kick", [g(`move m${i}`, [
     el("path", { d: "M0 -31 L0 -16", ...s }),
     g("arm al", [el("path", { d: "M0 -29 L-9 -20 L-12 -30", ...s, "stroke-width": 4.5 })]),
     g("arm ar", [el("path", { d: "M0 -29 L9 -20 L12 -30", ...s, "stroke-width": 4.5 })]),
@@ -111,8 +111,10 @@ const STYLE = `
 .party .cone{transform:scale(calc(1 + var(--kick) * .28));transform-origin:center}
 .party .djkick{transform:translateY(calc(var(--kick) * 3px))}
 .party .dancer .kick{transform:translateY(calc(var(--kick) * -6px))}
-.party .dancer{transition:opacity .6s,transform .6s}
-.party[data-crowd="3"] .d3,.party[data-crowd="3"] .d4,.party[data-crowd="4"] .d4{opacity:0;transform:translateY(14px)}
+.party .slot,.party .dancer{transition:opacity 1.2s,transform 1.2s ease-in-out}
+.party[data-crowd="3"] .s3,.party[data-crowd="3"] .s4,.party[data-crowd="4"] .s4{opacity:0;transform:translateY(14px)}
+.party .dancer.out{opacity:0;transform:translateX(70px)}
+.party .dancer.in{opacity:0;transform:translateX(-70px);transition:none}
 .party .rec{animation:groove 1.8s linear infinite}
 .party:not(.lit) .rec{animation-duration:6s}
 .party .djhit:focus{outline:none}.party .djhit:focus-visible{outline:2px solid var(--pc)}
@@ -122,12 +124,31 @@ const STYLE = `
 .party.lit .fader{animation:fader 5s ease-in-out infinite}
 .party:not(.lit) .fader{animation:sip 6s ease-in-out infinite}
 .party .cup{opacity:0}.party:not(.lit) .cup{opacity:1}
-.party.lit .m0{animation:bounce 1.1s ease-in-out infinite}
-.party.lit .m1{animation:sway 1.7s ease-in-out infinite alternate;transform-origin:50% 100%}
-.party.lit .m2{animation:twist 2.4s ease-in-out infinite;transform-origin:50% 100%}
 .party .al{transform-origin:100% 10%}.party .ar{transform-origin:0 10%}
-.party.lit .m2 .al{animation:armupL 1.2s ease-in-out infinite alternate}
+.party .ll{transform-origin:100% 0}.party .lr{transform-origin:0 0}
+.party .move{transform-origin:50% 100%}
+/* every dancer has their own dance */
+.party.lit .m0{animation:bounce 1.1s ease-in-out infinite}
 .party.lit .m0 .ar{animation:armupR 1.5s ease-in-out infinite alternate}
+.party.lit .m1{animation:sway 1.7s ease-in-out infinite alternate}
+.party .m1 .al{--c:55deg}.party .m1 .ar{--c:-55deg}
+.party.lit .m1 .al,.party.lit .m1 .ar{animation:clap .85s ease-in-out infinite}
+.party.lit .m2{animation:twist 2.4s ease-in-out infinite}
+.party.lit .m2 .al{animation:armupL 1.2s ease-in-out infinite alternate}
+.party.lit .m3{animation:jump .9s cubic-bezier(.3,0,.5,1) infinite}
+.party.lit .m3 .al{animation:armupL .9s ease-in-out infinite}.party.lit .m3 .ar{animation:armupR .9s ease-in-out infinite}
+.party.lit .m4 .al{animation:robotL 1.6s steps(1) infinite}.party.lit .m4 .ar{animation:robotR 1.6s steps(1) infinite}
+.party.lit .m4{animation:robot 1.6s steps(1) infinite}
+.party.lit .m5{animation:lean 1.2s ease-in-out infinite alternate}
+.party.lit .m5 .ar{animation:point 1.2s ease-in-out infinite alternate}
+.party.lit .m6{animation:bob .5s ease-in-out infinite}
+.party.lit .m6 .ll{animation:runL 1s ease-in-out infinite}.party.lit .m6 .lr{animation:runR 1s ease-in-out infinite}
+.party.lit .m6 .al{animation:runR 1s ease-in-out infinite}.party.lit .m6 .ar{animation:runL 1s ease-in-out infinite}
+.party.lit .m7 .al{animation:waveL 1.4s ease-in-out infinite}.party.lit .m7 .ar{animation:waveR 1.4s ease-in-out infinite}
+.party.lit .m7{animation:bounce 1.4s ease-in-out infinite}
+.party.lit .m8{animation:shimmy .3s ease-in-out infinite alternate}
+.party.lit .m8 .al{animation:armupL 2s ease-in-out infinite alternate}.party.lit .m8 .ar{animation:armupR 2s ease-in-out infinite alternate}
+.party.lit .m8 .ll{animation:knee .6s ease-in-out infinite alternate}.party.lit .m8 .lr{animation:knee .6s ease-in-out infinite alternate-reverse}
 .party.cheer .arm{animation:none!important}
 .party.cheer .al{transform:rotate(75deg)}
 .party.cheer .ar{transform:rotate(-75deg)}
@@ -155,6 +176,20 @@ const STYLE = `
 @keyframes twist{0%,100%{transform:scaleX(1)}50%{transform:scaleX(-1)}}
 @keyframes armupL{from{transform:rotate(0)}to{transform:rotate(70deg)}}
 @keyframes armupR{from{transform:rotate(0)}to{transform:rotate(-70deg)}}
+@keyframes clap{0%,100%{transform:rotate(0)}50%{transform:rotate(var(--c,0deg))}}
+@keyframes jump{0%,100%{transform:translateY(0) scaleY(1)}12%{transform:translateY(0) scaleY(.88)}45%{transform:translateY(-9px) scaleY(1.04)}}
+@keyframes robot{0%{transform:rotate(0)}25%{transform:rotate(-6deg)}50%{transform:rotate(0)}75%{transform:rotate(6deg)}}
+@keyframes robotL{0%,50%{transform:rotate(0)}25%{transform:rotate(90deg)}75%{transform:rotate(45deg)}}
+@keyframes robotR{0%,50%{transform:rotate(-90deg)}25%{transform:rotate(0)}75%{transform:rotate(-45deg)}}
+@keyframes lean{from{transform:skewX(-8deg)}to{transform:skewX(8deg)}}
+@keyframes point{from{transform:rotate(-110deg)}to{transform:rotate(20deg)}}
+@keyframes bob{50%{transform:translateY(-2px)}}
+@keyframes runL{0%,100%{transform:rotate(-30deg)}50%{transform:rotate(30deg)}}
+@keyframes runR{0%,100%{transform:rotate(30deg)}50%{transform:rotate(-30deg)}}
+@keyframes waveL{0%,100%{transform:rotate(0)}25%{transform:rotate(80deg)}50%{transform:rotate(40deg)}}
+@keyframes waveR{0%,25%,100%{transform:rotate(0)}50%{transform:rotate(-80deg)}75%{transform:rotate(-40deg)}}
+@keyframes shimmy{from{transform:translateX(-2px)}to{transform:translateX(2px)}}
+@keyframes knee{from{transform:rotate(0)}to{transform:rotate(18deg)}}
 @keyframes burst{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--bx),var(--by)) rotate(400deg)}}
 @keyframes fall{from{transform:translateY(-30px)}to{transform:translateY(250px)}}
 @keyframes float{from{transform:translateY(0)}to{transform:translateY(-6px)}}
@@ -165,7 +200,7 @@ const STYLE = `
 export function startParty(opts) {
   if (!document.getElementById("party-style")) document.head.append(Object.assign(document.createElement("style"), { id: "party-style", textContent: STYLE }));
   const forced = /#party-(\w+)/.exec(location.hash)?.[1] || "";
-  const season = forced && forced !== "bday" ? forced : seasonFor();
+  const season = forced && forced !== "bday" && forced !== "swap" ? forced : seasonFor();
   const box = Object.assign(document.createElement("div"), { className: "party", id: "party" });
   box.dataset.crowd = "4";
   const tag = Object.assign(document.createElement("span"), { className: "tag", textContent: "THE DJ CORNER" });
@@ -224,9 +259,15 @@ export function startParty(opts) {
   if (season === "xmas") props.append(el("path", { d: "M34 170 L46 140 L58 170Z", fill: "#1f7a3a" }), el("circle", { cx: 46, cy: 140, r: 2.5, fill: "#ffd25e" }));
   room.append(props);
   // the crowd (5 dancers; the station decides how many are in)
-  const crowdCols = ["#7fe0a0", "#ffd25e", "#4fc3f7", "#ff6fb5", "#f0e6d2"];
+  // nine dancers, each with their own colour and dance; five spots on the floor
+  const crowdCols = ["#7fe0a0", "#ffd25e", "#4fc3f7", "#ff6fb5", "#f0e6d2", "#ff9f5a", "#b9f27c", "#c58cff", "#5ee0d6"];
   const crowd = g("crowd");
-  [[44, 0], [112, 1], [182, 2], [252, 3], [318, 4]].forEach(([x, i]) => { crowd.append(g("", [dancer(i, crowdCols[i], season)], { transform: `translate(${x} 224)` })); });
+  const onFloor = [0, 1, 2, 3, 4];
+  const slots = [44, 112, 182, 252, 318].map((x, i) => {
+    const slot = g(`slot s${i}`, [dancer(onFloor[i], crowdCols[onFloor[i]], season)]);
+    crowd.append(g("", [slot], { transform: `translate(${x} 224)` }));
+    return slot;
+  });
   room.append(crowd);
   // falling bits for the season
   const fall = g("fall");
@@ -331,8 +372,35 @@ export function startParty(opts) {
     if (!days.length) ul.innerHTML = `<li class="muted">No party days yet.</li>`;
   }
 
+  // Every 9 to 18 minutes one dancer on the floor leaves and one who isn't there arrives.
+  // #party-swap makes it every 6 to 12 seconds, for trying it out.
+  const quick = /party-swap/.test(location.hash);
+  function swap() {
+    const shown = Number(box.dataset.crowd) || 3;
+    const i = Math.floor(Math.random() * shown);
+    const away = crowdCols.map((_, id) => id).filter(id => !onFloor.includes(id));
+    const next = away[Math.floor(Math.random() * away.length)];
+    const old = slots[i].firstChild;
+    old.classList.add("out");
+    setTimeout(() => {
+      const fresh = dancer(next, crowdCols[next], season);
+      fresh.classList.add("in");
+      old.replaceWith(fresh);
+      onFloor[i] = next;
+      fresh.getBoundingClientRect();
+      requestAnimationFrame(() => requestAnimationFrame(() => fresh.classList.remove("in")));
+    }, reduced() ? 0 : 1300);
+  }
+  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  (function later() {
+    const ms = quick ? 6000 + Math.random() * 6000 : (9 + Math.random() * 9) * 60000;
+    setTimeout(() => { swap(); later(); }, ms);
+  })();
+
   return {
     el: box,
+    swap,
+    get dancers() { return onFloor.slice(); },
     // lit: a Dance station is playing; station: its id
     update({ lit, station }) {
       box.classList.toggle("lit", !!lit);
