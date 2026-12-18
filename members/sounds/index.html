@@ -857,7 +857,9 @@ $("mreqf").addEventListener("submit", async e => {
     // Search MusicBrainz from this browser first: it often turns our server away when busy
     let artists;
     try {
-      const r = await fetch(`https://musicbrainz.org/ws/2/artist?query=${encodeURIComponent(term)}&limit=10&fmt=json`, { headers: { Accept: "application/json" } });
+      const ask = () => fetch(`https://musicbrainz.org/ws/2/artist?query=${encodeURIComponent(term)}&limit=10&fmt=json`, { headers: { Accept: "application/json" } });
+      let r = await ask();
+      if (r.status === 503) { await new Promise(w => setTimeout(w, 1200)); r = await ask(); }
       if (r.ok) artists = ((await r.json()).artists ?? []).map(a => ({ id: a.id, name: a.name, score: a.score, disambiguation: a.disambiguation, country: a.country, type: a.type }));
     } catch { /* the server will try instead */ }
     found = (await call("music-search", artists ? { q: term, artists } : { q: term })).results;
