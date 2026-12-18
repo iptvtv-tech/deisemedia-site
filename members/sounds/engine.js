@@ -3,7 +3,10 @@
 // random songs) and ranks them by artist, genre and era, favourites and play counts. It skips
 // songs played lately, the same song twice (the library has duplicate copies), and never plays
 // one artist twice in a row.
-// Jellyfin has no tempo or energy data, so "like-for-like" means artist, genre and era.
+// Jellyfin has no tempo data, so the server's music scan (music_facts.py) measures each song:
+// BPM, where the beats fall, loudness, key and energy. Songs it has measured also flow by tempo
+// (or half/double time), a matching key and a similar energy; songs it hasn't still mix by
+// artist, genre and era.
 
 const FIELDS = "Genres,ProductionYear,PremiereDate,ParentIndexNumber,IndexNumber";
 const HIST_KEY = "deise-played";
@@ -38,6 +41,29 @@ export const history = {
   get() { try { return JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch { return []; } },
   add(id) { const h = this.get().filter(x => x !== id); h.push(id); try { localStorage.setItem(HIST_KEY, JSON.stringify(h.slice(-300))); } catch {} },
 };
+
+// ── tempo, key and energy (only for songs the server's scan has measured: t.f) ──
+// 0 = same tempo, also counting half and double time; 0.09 is about 6%
+export const tempoGap = (a, b) => { const r = Math.log2(a / b); return Math.min(Math.abs(r), Math.abs(r - 1), Math.abs(r + 1)); };
+// Camelot wheel: the same key, one step round, or the relative major/minor sound right together
+export function keyFits(a, b) {
+  const m = /^(\d+)([AB])$/, x = m.exec(a || ""), y = m.exec(b || "");
+  if (!x || !y) return 0;
+  const step = Math.min((+x[1] - +y[1] + 12) % 12, (+y[1] - +x[1] + 12) % 12);
+  if (x[2] === y[2]) return step === 0 ? 1 : step === 1 ? 0.8 : 0;
+  return step === 0 ? 0.7 : 0;
+}
+// How well song b follows song a
+export function flow(a, b) {
+  const fa = a?.f, fb = b?.f;
+  if (!fa?.bpm || !fb?.bpm) return 0;
+  let s = Math.max(0, 1 - tempoGap(fa.bpm, fb.bpm) / 0.09) * 1.6;
+  s += keyFits(fa.mkey, fb.mkey) * 0.6;
+  if (fa.energy != null && fb.energy != null) s += Math.max(0, 1 - Math.abs(fa.energy - fb.energy) / 35) * 0.8;
+  return s;
+}
+// "Pick for me" speeds
+export const TEMPOS = { chill: [0, 95], groove: [95, 118], upbeat: [118, 135], fast: [135, 999] };
 
 // How well a candidate fits the seeds (higher is better)
 export function score(c, seeds, recent) {
@@ -90,22 +116,28 @@ export function choose(cands, seeds, n, { exclude = new Set(), rand = Math.rando
     c => artistKey(c) !== last,
     () => true,
   ];
+  let prev = seeds.length ? seeds[seeds.length - 1] : null;
   while (out.length < n) {
     let pick = null;
     for (const rule of fits) {
-      pick = ranked.find(({ c }) => !usedKeys.has(songKey(c)) && rule(c));
-      if (pick) break;
+      // of the best dozen that fit, take the one that follows the last song best (tempo, key, energy)
+      const ok = [];
+      for (const r of ranked) { if (!usedKeys.has(songKey(r.c)) && rule(r.c)) { ok.push(r); if (ok.length >= 12) break; } }
+      if (!ok.length) continue;
+      pick = ok.reduce((best, r) => (r.s + flow(prev, r.c)) > (best.s + flow(prev, best.c)) ? r : best);
+      break;
     }
     if (!pick) break;
     const { c } = pick, ak = artistKey(c);
-    out.push(c); usedKeys.add(songKey(c)); last = ak;
+    out.push(c); usedKeys.add(songKey(c)); last = ak; prev = c;
     perArtist.set(ak, (perArtist.get(ak) || 0) + 1);
   }
   return out;
 }
 
 // api(path) -> Jellyfin JSON; q(obj) -> query string
-export function makeEngine({ api, uid, lib, q }) {
+// facts(keys) -> the scan's rows for those song keys (or null when the function can't say)
+export function makeEngine({ api, uid, lib, q, facts: fetchFacts }) {
   const items = async extra => (await api(`/Items?${q({ userId: uid(), ParentId: lib(), Recursive: "true", IncludeItemTypes: "Audio", Fields: FIELDS, EnableUserData: "true", ...extra })}`)).Items.map(track);
   const decadeYears = y => Array.from({ length: 10 }, (_, i) => Math.floor(y / 10) * 10 + i).join(",");
 
@@ -126,6 +158,32 @@ export function makeEngine({ api, uid, lib, q }) {
     return list;
   }
 
+  // Attach what the server's scan measured (t.f, or null) to each song: matched by song key and length
+  const factRows = new Map();
+  let anyFacts = false;
+  async function fillFacts(list) {
+    if (!fetchFacts) return list;
+    const need = [...new Set(list.filter(t => t && t.f === undefined).map(songKey))].filter(k => !factRows.has(k) && /^[a-z0-9]{0,120}\|[a-z0-9]{1,160}$/.test(k));
+    for (let i = 0; i < need.length; i += 400) {
+      const keys = need.slice(i, i + 400);
+      try {
+        const rows = await fetchFacts(keys);
+        if (!rows) break;
+        keys.forEach(k => factRows.set(k, []));
+        for (const r of rows) { factRows.get(r.k)?.push(r); anyFacts = true; }
+      } catch { break; }
+    }
+    for (const t of list) {
+      if (!t || t.f !== undefined) continue;
+      const rows = factRows.get(songKey(t));
+      if (!rows) continue;
+      let best = null;
+      for (const r of rows) if (!t.secs || Math.abs(r.len - t.secs) <= 3) if (!best || Math.abs(r.len - t.secs) < Math.abs(best.len - t.secs)) best = r;
+      t.f = best;
+    }
+    return list;
+  }
+
   async function candidates(seeds) {
     const jobs = [];
     for (const s of seeds.slice(-2)) jobs.push(api(`/Items/${encodeURIComponent(s.id)}/InstantMix?${q({ userId: uid(), Limit: 80, Fields: FIELDS, EnableUserData: "true" })}`).then(r => r.Items.map(track)));
@@ -136,12 +194,13 @@ export function makeEngine({ api, uid, lib, q }) {
     jobs.push(items({ SortBy: "Random", Limit: 60 }));
     const lists = await Promise.allSettled(jobs);
     const all = lists.flatMap(r => r.status === "fulfilled" ? r.value : []);
-    await fillGenres([...seeds, ...all]);
+    await Promise.all([fillGenres([...seeds, ...all]), fillFacts([...seeds, ...all])]);
     return all;
   }
 
   return {
-    track, items,
+    track, items, fillFacts,
+    get measured() { return anyFacts; },
     // A mix that starts from one song (or a few): the seed first, then n more like it
     async mixFrom(seeds, n = 30, exclude = new Set()) {
       seeds = [].concat(seeds).filter(Boolean);
@@ -162,7 +221,14 @@ export function makeEngine({ api, uid, lib, q }) {
       const more = choose(await candidates(seeds), seeds, n - seeds.length, { exclude: new Set(seeds.map(s => s.id)) });
       return [...seeds, ...more];
     },
-    // "Pick for me": random songs from the whole library, without the duplicate copies
-    async anything(n = 50) { return choose(await items({ SortBy: "Random", Limit: 120 }), [], n); },
+    // "Pick for me": random songs from the whole library, without the duplicate copies,
+    // in an order that flows. With a speed chosen, only measured songs at that tempo.
+    async anything(n = 50, tempo = "") {
+      const range = TEMPOS[tempo];
+      const got = await fillFacts(await items({ SortBy: "Random", Limit: range ? 400 : 150 }));
+      if (!range) return choose(got, [], n);
+      const fit = got.filter(t => t.f?.bpm >= range[0] && t.f.bpm < range[1]);
+      return fit.length >= 5 ? choose(fit, [], n) : null;
+    },
   };
 }
