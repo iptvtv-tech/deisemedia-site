@@ -130,7 +130,6 @@ const STYLE = `
 .party.lit .lights,.party.lit .lasers,.party.lit .smoke{opacity:1}
 .party .spots{transform-box:view-box;transform-origin:180px 26px;animation:spin 9s linear infinite}
 .party .spots circle{fill:var(--pc);opacity:.55}
-.party .ball{animation:spin 4s linear infinite;transform-origin:center}
 .party .lasers{transform-box:view-box;transform-origin:180px 118px;animation:sweep 3.2s ease-in-out infinite alternate}
 .party .lasers path{stroke:currentColor;color:var(--pc);stroke-width:calc(1.4px + var(--kick) * 3.2px);opacity:calc(.5 + var(--kick) * .5);filter:drop-shadow(0 0 calc(2px + var(--kick) * 7px) currentColor)}
 .party.lit .lasers path{animation:lcol 7s linear infinite}
@@ -303,13 +302,10 @@ export function startParty(opts) {
   ]));
   const room = g("room");
   room.append(el("rect", { width: 360, height: 230, fill: "url(#pglow)" }), el("rect", { y: 168, width: 360, height: 62, fill: "url(#pfloor)" }));
-  // mirror ball and its spots
+  // moving light spots (the owner asked for no mirror ball)
   const spots = g("spots lights");
   for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, d = 60 + (i % 3) * 45; spots.append(el("circle", { cx: 180 + Math.cos(a) * d * 1.4, cy: 26 + Math.abs(Math.sin(a)) * d, r: 2.2 + (i % 3) })); }
-  const ballFacets = g("ball", [el("circle", { cx: 180, cy: 26, r: 12, fill: "#cfd6e0" }),
-    ...[-8, -4, 0, 4, 8].map(y => el("path", { d: `M168 ${26 + y} L192 ${26 + y}`, stroke: "#7d8794", "stroke-width": .7 })),
-    ...[-8, -4, 0, 4, 8].map(x => el("path", { d: `M${180 + x} 14 L${180 + x} 38`, stroke: "#7d8794", "stroke-width": .7 }))]);
-  room.append(spots, el("path", { d: "M180 0 L180 14", stroke: "#888", "stroke-width": 1 }), ballFacets);
+  room.append(spots);
   // lasers from the booth
   const lasers = g("lasers", [-50, -20, 10, 40].map(dx => el("path", { d: `M180 118 L${180 + dx * 4} -40` })));
   room.append(lasers);
