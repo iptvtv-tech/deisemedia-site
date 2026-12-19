@@ -364,6 +364,7 @@ body.hasbar .tojb{--barh:104px}
 .mixer[hidden]{display:none}
 .lounge.dj .stage{display:none}
 .lounge.dj .mixer{margin-top:0}
+body.djon .tojb{display:none}
 .key.dj{background:linear-gradient(#2c2c32,#141417);color:#ffd25e;box-shadow:0 4px 0 #000,inset 0 -2px 0 #0006;letter-spacing:.12em}
 .mx-tr{display:flex;gap:6px}
 .mx-tr button{min-width:44px;min-height:40px;border-radius:8px;border:1px solid #444;background:#2c2c32;color:#eee;font-size:16px;font-weight:800;cursor:pointer}
@@ -437,6 +438,22 @@ body.hasbar .tojb{--barh:104px}
 .cue .flat{background:#2c2c32;color:#ddd;border:1px solid #444;border-radius:6px;padding:5px 9px;font:700 11px system-ui;cursor:pointer}
 .mx-x{margin-top:10px;display:flex;align-items:center;gap:8px;font:900 12px system-ui;color:#ffd25e;padding:8px;background:#0b0b0d;border-radius:6px}
 .mx-x input{flex:1;accent-color:#d9d9d9;height:26px;margin:0}
+.nxr{margin-top:12px;background:#0e0e11;border:1px solid #2a2a2f;border-radius:10px;padding:10px 12px}
+.nxr-hd{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.nxr-hd h3{margin:0;font:900 13px system-ui;letter-spacing:.16em;color:#ffd25e}
+.nxr-hd h3 small{font:600 11px system-ui;letter-spacing:0;color:#999;margin-left:6px}
+.nxr-hd input{flex:0 1 300px;min-height:36px;border-radius:8px;border:1px solid #444;background:#1a1a1e;color:#eee;padding:0 10px;font:inherit}
+.nxr-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px;max-height:230px;overflow:auto}
+.nxr-list li{display:flex;align-items:center;gap:8px;background:#18181c;border-radius:8px;padding:6px 8px;min-width:0}
+.nxr-list li.nx{outline:2px solid #ffd25e88}
+.nxr-list .w{flex:1;min-width:0}
+.nxr-list b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nxr-list small{display:block;font-size:11px;color:#aaa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nxr-list .fx{font:700 11px ui-monospace,monospace;color:#7fe0a0;white-space:nowrap}
+.nxr-list .fx.ok::before{content:"✓ ";color:#ffd25e}
+.nxr-list button{flex:none;border-radius:6px;border:1px solid #555;background:#2c2c32;color:#ffd25e;font:800 11px system-ui;padding:6px 8px;cursor:pointer;letter-spacing:.06em}
+.nxr-list li.nx button{background:#ffd25e;color:#2a0a0e}
+.nxr-list .empty{color:#888;font-size:13px;background:none}
 .mx-note{font-size:13px;color:#aaa;margin:10px 0 0;min-height:1.2em;text-align:center}
 @media (max-width:900px){.mx-grid{grid-template-columns:1fr 1fr}.desk{grid-column:1/-1;grid-row:2;max-width:360px;width:100%;justify-self:center}}
 </style>
@@ -525,7 +542,7 @@ body.hasbar .tojb{--barh:104px}
       <clipPath id="ttLbl"><circle cx="160" cy="150" r="40"/></clipPath>
     </defs></svg>
     <div class="mx-top"><h2>DÉISE DJ</h2>
-      <div class="mx-tr"><button type="button" id="mxprev" aria-label="Previous track">⏮</button><button type="button" id="mxplay" class="red" aria-label="Play">▶</button><button type="button" id="mxnext" aria-label="Next track">⏭</button><button type="button" id="mxpick" class="w">Pick for me</button></div>
+      <div class="mx-tr"><button type="button" id="mxprev" aria-label="Previous track">⏮</button><button type="button" id="mxplay" class="red" aria-label="Play">▶</button><button type="button" id="mxnext" aria-label="Next track">⏭</button><button type="button" id="mxpick" class="w">Pick for me</button><button type="button" id="mxback" class="w">✕ Close decks</button></div>
       <div class="seg" role="group" aria-label="Who mixes"><button type="button" data-mxmode="auto" aria-pressed="true">Auto</button><button type="button" data-mxmode="manual" aria-pressed="false">Manual</button></div></div>
     <div class="mx-grid">
       <div class="tt" id="mxd0">
@@ -561,7 +578,7 @@ body.hasbar .tojb{--barh:104px}
         <p class="desk-name">DÉISE MIX</p>
         <div class="chs"><div class="ch"><span class="nm">A</span><label class="kn">TREBLE<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="hi" aria-label="Deck A treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="mid" aria-label="Deck A mid"><output>0</output></label><label class="kn">BASS<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="lo" aria-label="Deck A bass"><output>0</output></label></div><div class="vu" id="vu0" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="vu" id="vu1" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="ch"><span class="nm">B</span><label class="kn">TREBLE<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="hi" aria-label="Deck B treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="mid" aria-label="Deck B mid"><output>0</output></label><label class="kn">BASS<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="lo" aria-label="Deck B bass"><output>0</output></label></div></div>
         <div class="faders"><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="0" data-k="fader" aria-label="Deck A volume">A</label><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="1" data-k="fader" aria-label="Deck B volume">B</label></div>
-        <div class="cue"><button class="go" type="button" id="mxgo">PLAY NEXT ON THE 1</button>
+        <div class="cue"><button class="go" type="button" id="mxgo" title="Starts the free deck exactly on the next first beat of the bar">DROP IT IN</button>
           <div class="row"><label><input type="checkbox" id="mxsync" checked> Auto-sync</label><button class="flat" type="button" id="mxflat">Flat EQ</button></div></div>
         <div class="mx-x"><span>A</span><input type="range" id="mxx" min="0" max="1000" step="1" value="0" aria-label="Crossfader"><span>B</span></div>
       </div>
@@ -595,7 +612,11 @@ body.hasbar .tojb{--barh:104px}
           <div class="mx-beats"><i></i><i></i><i></i><i></i></div></div>
       </div>
     </div>
-    <p class="mx-back"><button class="b alt" type="button" id="mxback">Back to the jukebox</button></p>
+    <div class="nxr" aria-label="Choose the next record">
+      <div class="nxr-hd"><h3>NEXT RECORD <small>goes on the free deck</small></h3>
+        <input type="search" id="mxfind" placeholder="Find a song or artist…" autocomplete="off" aria-label="Find a song for the next record"></div>
+      <ol class="nxr-list" id="mxcrate"></ol>
+    </div>
     <p class="mx-note" id="mxnote">Auto: the jukebox mixes on the beat and swaps the basses. Touch any control to take over a mix.</p>
   </div>
   </section>
@@ -685,7 +706,7 @@ import { startRoom, state, jf, $, esc, say, call, reload, fmtDate } from "/membe
 import { startRadio } from "/members/sounds/radio.js";
 import { startParty } from "/members/sounds/party.js";
 import { makeMixer } from "/members/sounds/mixer.js";
-import { makeEngine, track, choose, songKey, history, TEMPOS } from "/members/sounds/engine.js";
+import { makeEngine, track, choose, songKey, history, TEMPOS, tempoGap, keyFits } from "/members/sounds/engine.js";
 
 // The Jellyfin "Music" library (used until the function sends its own id)
 const MUSIC_LIBRARY = "7e64e319657a9516ec78490da03edccb";
@@ -1458,6 +1479,7 @@ function openMixer(open) {
   if (mixer.on) { mixer.toward(audio); if (mixMode === "off") mixMode = "auto"; }
   $("mixer").hidden = !mixer.on;
   $("mixer").closest(".lounge").classList.toggle("dj", mixer.on);
+  document.body.classList.toggle("djon", mixer.on);
   $("kmix").setAttribute("aria-pressed", String(mixer.on));
   if (mixer.on && mode === "radio") setMode("records");
   if (open) $("mixer").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
@@ -1469,7 +1491,7 @@ function drawMixMode() {
   for (const b of document.querySelectorAll("[data-mxmode]")) b.setAttribute("aria-pressed", String(b.dataset.mxmode === mixMode));
   $("mxgo").disabled = mixMode !== "manual";
   $("mxnote").textContent = mixMode === "manual"
-    ? "Manual: the next song waits on the free deck. Press Play next on the 1, then move the crossfader."
+    ? "Manual: load a record onto the free deck, press DROP IT IN (it starts on the next first beat of the bar), then move the crossfader over."
     : "Auto: the jukebox mixes on the beat and swaps the basses. Touch any control to take over a mix.";
 }
 // Manual: start the next song on the old one's next "1" (at its tempo with Sync on)
@@ -1551,6 +1573,7 @@ function mixLoop() {
       peak[s] = n >= peak[s] ? n : Math.max(n, peak[s] - dt * 12);
       $("vu" + s).querySelectorAll("i").forEach((l, j) => l.classList.toggle("on", j < Math.round(peak[s])));
     });
+    drawNextUp();
     if (document.activeElement !== $("mxx")) $("mxx").value = Math.round(mixer.x * 1000);
     const on = !audio.paused && !!now();
     if ($("mxplay").textContent !== (on ? "⏸" : "▶")) { $("mxplay").textContent = on ? "⏸" : "▶"; $("mxplay").setAttribute("aria-label", on ? "Pause" : "Play"); }
@@ -1613,6 +1636,60 @@ document.querySelectorAll("#mixer [data-sy]").forEach(b => b.addEventListener("c
   for (const m of [1, 2, 0.5]) { const r = target * m / fd.bpm; if (Math.abs(r - 1) <= 0.08) { grab(); d.dataset.hand = "1"; d.preservesPitch = true; d.playbackRate = r; return; } }
   $("mxnote").textContent = "Those two tempos are too far apart to sync (more than 8%).";
 }));
+// the record crate: what's coming up in the queue, or songs found by name; Load puts one on the free deck
+let crateFound = null, crateKey = "";
+const fitsNow = t => {
+  const a = now()?.f, b = t?.f;
+  if (!a?.bpm || !b?.bpm) return false;
+  return tempoGap(a.bpm * (audio.playbackRate || 1), b.bpm) <= 0.115 && (!a.mkey || !b.mkey || keyFits(a.mkey, b.mkey) > 0);
+};
+function drawNextUp() {
+  if (!mixer.on) return;
+  const list = crateFound ?? queue.slice(at + 1, at + 13);
+  const key = (crateFound ? "f" : "q") + at + "|" + list.map(t => t.id + (t.f?.bpm || "")).join(",") + "|" + (now()?.id || "");
+  if (key === crateKey) return; crateKey = key;
+  $("mxcrate").innerHTML = list.length ? list.map((t, i) => {
+    const nx = !crateFound && i === 0, f = t.f;
+    return `<li class="${nx ? "nx" : ""}"><span class="w"><b>${esc(t.name)}</b><small>${esc(t.artist)}</small></span>
+      <span class="fx${fitsNow(t) ? " ok" : ""}">${f?.bpm ? `${f.bpm.toFixed(0)} ${esc(f.mkey || "")}` : ""}</span>
+      <button type="button" data-load="${i}">${nx ? "ON DECK" : "LOAD"}</button></li>`;
+  }).join("") : `<li class="empty">${crateFound ? "Nothing found." : "The queue's empty: find a song above, or press Pick for me."}</li>`;
+}
+async function loadNext(t) {
+  if (!queue.length || at < 0) return playList([t], 0);
+  const j = queue.findIndex((x, k) => k > at && x.id === t.id);
+  if (j > at) queue.splice(j, 1);
+  queue.splice(at + 1, 0, t);
+  drawStrips(); drawQueue();
+  await withFacts([t]);
+  // the free deck swaps to the new record (unless it's still playing out the last song)
+  const d = other();
+  // a deck you've already faded out (crossfader or its fader closed) is free: stop it and load
+  const s = decks.indexOf(d), shut = (s === 0 ? mixer.x > 0.98 : mixer.x < 0.02) || mixer.knobs(s).fader < 0.02;
+  if (fading?.manual && fading.from === d && !d.paused && shut) endFade();
+  if (!fading && !blending && d.dataset.tid !== t.id) { noBeat(); preloadNext(); }
+  else if (d.dataset.tid !== t.id) $("mxnote").textContent = `${t.name} goes on deck ${"AB"[s]} as soon as that record is faded out.`;
+  crateFound = null; $("mxfind").value = ""; crateKey = ""; drawNextUp();
+}
+$("mxcrate").addEventListener("click", e => {
+  const b = e.target.closest("[data-load]"); if (!b) return;
+  const list = crateFound ?? queue.slice(at + 1, at + 13), t = list[+b.dataset.load];
+  if (t) loadNext(t);
+});
+let findT = 0;
+$("mxfind").addEventListener("input", () => {
+  clearTimeout(findT);
+  const term = $("mxfind").value.trim();
+  if (term.length < 2) { crateFound = null; crateKey = ""; return drawNextUp(); }
+  findT = setTimeout(async () => {
+    try {
+      const r = await jf.api(songsQuery({ SearchTerm: term, Limit: 24 }));
+      if ($("mxfind").value.trim() !== term) return;
+      crateFound = r.Items.map(track); crateKey = ""; drawNextUp();
+      await withFacts(crateFound); crateKey = ""; drawNextUp();
+    } catch {}
+  }, 300);
+});
 // start/stop: the deck on air pauses or plays; the other deck brings the next song in
 document.querySelectorAll("#mixer [data-ss]").forEach(b => b.addEventListener("click", () => {
   const d = decks[+b.dataset.ss];
