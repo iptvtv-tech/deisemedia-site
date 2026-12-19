@@ -1294,7 +1294,16 @@ const blendSecs = () => canFade ? blendFor(dur()) : 0;
 let evenOut = true;
 try { evenOut = localStorage.getItem("deise-even") !== "off"; } catch {}
 const trackOn = d => d._t || queue.find(t => t.id === d.dataset.tid);
-const level = (d = audio) => { const L = trackOn(d)?.f?.lufs; return evenOut && L != null && L > -14 ? Math.max(0.5, Math.pow(10, (-14 - L) / 20)) : 1; };
+const level = (d = audio) => { if (djOn()) return 1; const L = trackOn(d)?.f?.lufs; return evenOut && L != null && L > -14 ? Math.max(0.5, Math.pow(10, (-14 - L) / 20)) : 1; };
+const djOn = () => { try { return mixer.on; } catch { return false; } };   // (mixer is made further down)
+// On the decks the Auto DJ evens out loudness on the channel's GAIN knob, where you can see it
+// (turned down only, never up: songs louder than -14 LUFS come down to it)
+function autoGain(d) {
+  if (!mixer.on || handMix()) return;
+  const s = decks.indexOf(d), L = trackOn(d)?.f?.lufs;
+  const g = evenOut && L != null && L > -14 ? Math.max(-6, Math.round(-14 - L)) : 0;
+  if (s >= 0 && mixer.knobs(s).gain !== g) mixer.knob(s, "gain", g);
+}
 const vv = (d = audio) => vol * level(d);
 
 // ── blending on the beat ──
@@ -1314,13 +1323,13 @@ function beatPlan() {
   if (!fa?.bpm || !fb?.bpm || (fa.bpm_conf ?? 1) < 0.3 || (fb.bpm_conf ?? 1) < 0.3) return null;
   const barA = 240 / fa.bpm, barB = 240 / fb.bpm;
   // the style: a long EQ blend for dance music, shorter for the rest, a quick cut on the 1 when keys clash
-  const style = mixStyle(a, b);
+  const style = dj ? pickMove(a, b) : mixStyle(a, b);
   let bars;
   if (dj) {
     // dance = 32 bars, the rest 16, keys that clash 8 (about 60 s / 30 s / 15 s at 128 BPM),
     // fewer when the song is too short for that
     const room = Math.floor((fa.ends || a.secs || 0) * 0.4 / barA);
-    const want = style === "cut" ? 1 : style === "long" ? 32 : style === "clash" ? 8 : 16;
+    const want = MOVE_BARS[style] ?? 16;
     bars = [32, 16, 8, 4].filter(n => n <= want).find(n => room >= n) || Math.max(1, Math.min(want, room));
   } else {
     const want = blendFor(fa.ends || a.secs) * (style === "long" ? 1 : 0.6);
@@ -1343,6 +1352,21 @@ function beatPlan() {
   return plan;
 }
 function noBeat() { clearTimeout(beatTimer); beatTimer = 0; }
+// The Auto DJ's five moves on the decks, and how many bars each one takes
+const MOVE_BARS = { eq3: 32, bass: 16, filter: 16, drop: 4, mid: 16, long: 32, short: 16, clash: 8, cut: 1 };
+let lastMove = "";
+// pick the move for this pair: a clash of keys → filter fade; a clear lift in energy → filter drop;
+// two dance records → three-band blend; one → bass swap; neither (vocals, bands) → mid swap.
+// Never the same move twice running.
+function pickMove(a, b) {
+  const fa = a?.f, fb = b?.f;
+  const clash = fa?.mkey && fb?.mkey && keyFits(fa.mkey, fb.mkey) <= 0;
+  const dance = t => (t?.genres || []).some(g => DANCE.test(g));
+  const lift = fa?.energy != null && fb?.energy != null ? fb.energy - fa.energy : 0;
+  let m = clash ? "filter" : lift >= 15 ? "drop" : dance(a) && dance(b) ? "eq3" : dance(a) || dance(b) ? "bass" : "mid";
+  if (m === lastMove) m = { eq3: "bass", bass: "eq3", filter: "drop", drop: "filter", mid: "bass" }[m];
+  return m;
+}
 // how the Auto DJ mixes two records: "long" club EQ blend for dance music, "short" for the rest
 // and for keys that clash
 const DANCE = /house|techno|trance|dance|electro|edm|drum|bass|garage|disco|club|electronic|dubstep|hardstyle|breakbeat|eurodance|jungle/i;
@@ -1448,6 +1472,7 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
   else if (p && !live(d) && d.readyState >= 1 && Math.abs(d.currentTime - p.startB) > 0.05) d.currentTime = p.startB;
   else if (fromStart && !live(d) && d.currentTime > 0.05) d.currentTime = 0;
   if (p) { secs = manual ? 0 : p.len; p.k = audio.playbackRate || 1; d.preservesPitch = true; d.playbackRate = p.rate * p.k; }
+  if (!manual) autoGain(d);
   if (manual) secs = 0;
   // with the mixer on, the crossfader does the blend (the decks stay at full volume)
   d.volume = secs > 0 && !mixOn() ? 0 : vv(d);
@@ -1466,7 +1491,8 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
       const t0 = performance.now();
       // the basses swap on a bar: halfway for a short blend, later in a long club blend
       const style = p?.style || (secs >= 12 ? "long" : "short");
-      const half = style === "long" ? 0.55 : 0.5;
+      const half = style === "long" || style === "eq3" ? 0.55 : 0.5;
+      lastMove = p?.style || "fade";
       const swap = p && p.bars > 1 ? Math.max(1, Math.round(p.bars * half)) / p.bars : half;
       const mix = { style, swap, sweep: p?.sweep ?? style === "long" };
       fading = { from, timer: setInterval(() => {
@@ -1708,7 +1734,7 @@ function openMixer(open) {
   }
   if (!open && fading) endFade();
   mixer.on = open && decks.every(d => hooked.has(d));
-  if (mixer.on) { mixer.toward(audio); if (mixMode === "off") mixMode = "auto"; }
+  if (mixer.on) { mixer.toward(audio); if (mixMode === "off") mixMode = "auto"; decks.forEach(autoGain); }
   $("mixer").hidden = !mixer.on;
   $("mixer").closest(".lounge").classList.toggle("dj", mixer.on);
   document.body.classList.toggle("djon", mixer.on);
@@ -2312,10 +2338,11 @@ onDeck("timeupdate", () => {
   if (len && !handMix() && left < (p ? len - p.at : blendSecs()) + 25) preloadNext();
   // on the decks, say what the Auto DJ is going to do next
   if (mixer.on && !handMix() && at + 1 < queue.length) {
-    const why = { long: "a long club blend", short: "a blend", clash: "a short blend (the keys clash)", cut: "a cut on the 1" };
+    const why = { fade: "a plain fade (not measured yet)", eq3: "a three-band blend", bass: "a bass swap", filter: "a filter fade (the keys clash)", drop: "a filter drop (more energy next)", mid: "a mid swap", long: "a long club blend", short: "a blend", clash: "a short blend (the keys clash)", cut: "a cut on the 1" };
     const txt = p ? `Next mix: ${why[p.style] || "a blend"}, ${p.bars} bar${p.bars === 1 ? "" : "s"} (${Math.round(p.len)} s), from ${mins(p.at)}.`
       : `Next mix: a ${Math.round(blendSecs())} s fade (this pair hasn't been measured yet).`;
-    if ($("mxnote").textContent !== txt) $("mxnote").textContent = txt;
+    const shown = fading && !fading.manual && lastMove ? `Mixing now: ${why[lastMove] || "a blend"}.` : txt;
+    if ($("mxnote").textContent !== shown) $("mxnote").textContent = shown;
   }
   const free = len && !fading && !blending && at0 > 1 && at + 1 < queue.length && !audio.paused && !handMix();
   if (p && at0 < p.at + 0.3) {
