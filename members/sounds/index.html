@@ -385,14 +385,14 @@ body.djon .tojb{display:none}
 .tt.live .plinth{stroke:#ffd25e88}
 .tt .rec{transform-box:view-box}
 .tt .arm{transition:transform .9s ease}
-.tt-pitch{position:absolute;right:3.5%;top:34%;height:56%;width:9%;display:flex;flex-direction:column;align-items:center;gap:2px;font:700 9px system-ui;letter-spacing:.08em;color:#999}
+.tt-pitch{position:absolute;right:3.5%;top:30%;height:62%;width:9%;display:flex;flex-direction:column;align-items:center;gap:2px;font:700 9px system-ui;letter-spacing:.08em;color:#999}
 .tt-pitch input{writing-mode:vertical-lr;direction:rtl;flex:1;width:100%;min-height:0;margin:0;accent-color:#d9d9d9;cursor:ns-resize}
 .tt-pitch output{font:700 10px ui-monospace,monospace;color:#7fe0a0;white-space:nowrap}
 .tt-ss{position:absolute;left:3.5%;bottom:5%;width:15%;aspect-ratio:1.5;border-radius:5px;border:1px solid #000;background:linear-gradient(#5a5a60,#38383d);color:#eee;font:800 clamp(7px,1vw,10px)/1.1 system-ui;letter-spacing:.06em;cursor:pointer;box-shadow:0 2px 0 #000}
-.tt-sync{position:absolute;left:21%;bottom:5%;width:12%;aspect-ratio:1.8;border-radius:5px;border:1px solid #000;background:linear-gradient(#5a5a60,#38383d);color:#7fe0a0;font:800 clamp(7px,1vw,10px) system-ui;letter-spacing:.06em;cursor:pointer;box-shadow:0 2px 0 #000}
+.tt-sync{position:absolute;right:3%;top:21%;width:10%;padding:1px 0;border-radius:5px;border:1px solid #000;background:linear-gradient(#5a5a60,#38383d);color:#7fe0a0;font:800 clamp(6px,.75vw,9px) system-ui;letter-spacing:.04em;cursor:pointer;box-shadow:0 1px 0 #000}
 .tt-sync:disabled{opacity:.4;cursor:default}
 .tt-ss:active{transform:translateY(1px);box-shadow:none}
-.tt.live .tt-ss{color:#ffd25e}
+.tt-ss.on{color:#ffd25e;box-shadow:0 2px 0 #000,0 0 10px #ffd25e66}
 .tt-lcd{margin-top:6px;background:#0a1410;border:1px solid #23362c;border-radius:8px;padding:7px 10px;font:600 13px system-ui;min-height:76px}
 .tt-lcd .hd{display:flex;justify-content:space-between;font:800 11px system-ui;letter-spacing:.14em;color:#8a8;margin-bottom:2px}
 .tt-lcd .hd b{color:#ffd25e}
@@ -566,7 +566,6 @@ body.djon .tojb{display:none}
               <image class="lblimg" x="120" y="110" width="80" height="80" clip-path="url(#ttLbl)" preserveAspectRatio="xMidYMid slice"/>
               <circle cx="160" cy="150" r="4" fill="#d9d9d9"/></g>
             <circle cx="330" cy="55" r="26" fill="#2c2c31" stroke="#0b0b0d" stroke-width="2"/>
-            <rect x="350" y="90" width="22" height="6" rx="2" fill="#555"/>
             <g class="arm" style="transform-origin:330px 55px;transform:rotate(-14deg)">
               <path d="M330 55 L318 150 L254 210" stroke="#d6d6dc" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
               <rect x="240" y="203" width="22" height="13" rx="2" fill="#1a1a1d" stroke="#d6d6dc" stroke-width="1.5" transform="rotate(-42 251 210)"/>
@@ -587,8 +586,7 @@ body.djon .tojb{display:none}
         <p class="desk-name">DÉISE MIX</p>
         <div class="chs"><div class="ch"><span class="nm">A</span><label class="kn">TREBLE<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="hi" aria-label="Deck A treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="mid" aria-label="Deck A mid"><output>0</output></label><label class="kn">BASS<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="lo" aria-label="Deck A bass"><output>0</output></label></div><div class="vu" id="vu0" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="vu" id="vu1" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="ch"><span class="nm">B</span><label class="kn">TREBLE<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="hi" aria-label="Deck B treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="mid" aria-label="Deck B mid"><output>0</output></label><label class="kn">BASS<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="lo" aria-label="Deck B bass"><output>0</output></label></div></div>
         <div class="faders"><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="0" data-k="fader" aria-label="Deck A volume">A</label><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="1" data-k="fader" aria-label="Deck B volume">B</label></div>
-        <div class="cue"><button class="go" type="button" id="mxgo" title="Starts the other deck exactly on the next first beat of the bar">START<br>DECK B</button>
-          <div class="row"><label><input type="checkbox" id="mxsync" checked> Auto-sync</label><button class="flat" type="button" id="mxflat">Flat EQ</button></div></div>
+        <div class="cue"><div class="row"><label><input type="checkbox" id="mxsync" checked> Start on the beat</label><button class="flat" type="button" id="mxflat">Flat EQ</button></div></div>
         <div class="mx-x"><span>A</span><input type="range" id="mxx" min="0" max="1000" step="1" value="0" aria-label="Crossfader"><span>B</span></div>
       </div>
       <div class="tt" id="mxd1">
@@ -605,7 +603,6 @@ body.djon .tojb{display:none}
               <image class="lblimg" x="120" y="110" width="80" height="80" clip-path="url(#ttLbl)" preserveAspectRatio="xMidYMid slice"/>
               <circle cx="160" cy="150" r="4" fill="#d9d9d9"/></g>
             <circle cx="330" cy="55" r="26" fill="#2c2c31" stroke="#0b0b0d" stroke-width="2"/>
-            <rect x="350" y="90" width="22" height="6" rx="2" fill="#555"/>
             <g class="arm" style="transform-origin:330px 55px;transform:rotate(-14deg)">
               <path d="M330 55 L318 150 L254 210" stroke="#d6d6dc" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
               <rect x="240" y="203" width="22" height="13" rx="2" fill="#1a1a1d" stroke="#d6d6dc" stroke-width="1.5" transform="rotate(-42 251 210)"/>
@@ -1495,9 +1492,8 @@ function openMixer(open) {
 }
 function drawMixMode() {
   for (const b of document.querySelectorAll("[data-mxmode]")) b.setAttribute("aria-pressed", String(b.dataset.mxmode === mixMode));
-  $("mxgo").disabled = mixMode !== "manual";
   $("mxnote").textContent = mixMode === "manual"
-    ? "Manual: choose a track under the free deck, press START DECK (it starts on the next first beat of the bar), then move the crossfader over."
+    ? "Manual: choose a track under a deck, press its START/STOP (with Start on the beat ticked it comes in on the next 1, in time), then move the crossfader over."
     : "Auto: the jukebox mixes on the beat and swaps the basses. Touch any control to take over a mix.";
 }
 // Manual: start the next song on the old one's next "1" (at its tempo with Sync on)
@@ -1560,6 +1556,7 @@ function mixLoop() {
       const pi = box.querySelector("[data-p]"), pc = ((d.playbackRate || 1) - 1) * 100;
       if (document.activeElement !== pi && Math.abs(+pi.value - pc) > 0.05) pi.value = pc.toFixed(1);
       pi.nextElementSibling.textContent = `${pc >= 0 ? "+" : ""}${pc.toFixed(1)}%`;
+      box.querySelector("[data-ss]").classList.toggle("on", playing);
       const fo = queue.find(x => x.id === decks[1 - s].dataset.tid)?.f;
       box.querySelector("[data-sy]").disabled = !(f?.bpm && fo?.bpm);
       // knobs and fader
@@ -1580,8 +1577,6 @@ function mixLoop() {
       $("vu" + s).querySelectorAll("i").forEach((l, j) => l.classList.toggle("on", j < Math.round(peak[s])));
     });
     drawPick(0); drawPick(1);
-    const free = decks.indexOf(other()), gl = `START DECK ${"AB"[free]}`;
-    if ($("mxgo").dataset.l !== gl) { $("mxgo").dataset.l = gl; $("mxgo").innerHTML = `START<br>DECK ${"AB"[free]}`; $("mxgo").setAttribute("aria-label", `Start deck ${"AB"[free]} on the next beat 1`); }
     decks.forEach((d, s) => { const u = $("mxd" + s).querySelector(".upn"), t = d === audio && now() ? queue[at + 2] : null;
       u.hidden = !t; if (t && u.lastChild.textContent !== t.name) u.querySelector("b").textContent = t.name; });
     if (document.activeElement !== $("mxx")) $("mxx").value = Math.round(mixer.x * 1000);
@@ -1718,14 +1713,31 @@ document.querySelectorAll("#mixer .pick").forEach(box => {
   });
   inp.addEventListener("blur", () => setTimeout(() => { if (!box.contains(document.activeElement)) openPick(s, false); }, 150));
 });
-// start/stop: the deck on air pauses or plays; the other deck brings the next song in
-document.querySelectorAll("#mixer [data-ss]").forEach(b => b.addEventListener("click", () => {
-  const d = decks[+b.dataset.ss];
-  if (d === audio || !now()) return $("kplay").click();
-  if (mixMode === "manual") cueIn(); else $("knext").click();
-}));
+// START/STOP works on its own deck, like real decks: both can play at once
+function deckStartStop(s) {
+  const d = decks[s], o = decks[1 - s], name = "AB"[s];
+  const playing = !!d.src && !d.paused;
+  if (d === audio) {
+    if (playing && fading?.from === o && !o.paused) {
+      // stopping the newer record while the old one still plays: the old one is on air again
+      clearInterval(fading.timer); fading = null; noBeat();
+      if (reported) report("stop");
+      audio = o; at = Math.max(0, at - 1); reported = now()?.id || null;
+      d.pause();
+      mixer.setX(mixer.x);
+      swapRecord(now(), true); drawStrips(); drawBar(); drawQueue(); markNow(); jukeMeta(); playingUi();
+      return;
+    }
+    return $("kplay").click();
+  }
+  if (playing) { endFade(); preloadNext(); return; }   // the old record, faded out: stop it
+  if (at + 1 >= queue.length) { $("mxnote").textContent = `Choose a track for deck ${name} first (the box under it).`; return; }
+  if (!now() || audio.paused) return goTo(at + 1, "jump");
+  if (mixMode !== "manual") { mixMode = "manual"; try { localStorage.setItem("deise-mixer", mixMode); } catch {} drawMixMode(); }
+  if ($("mxsync").checked) cueIn(); else { noBeat(); goTo(at + 1, "manual"); }
+}
+document.querySelectorAll("#mixer [data-ss]").forEach(b => b.addEventListener("click", () => deckStartStop(+b.dataset.ss)));
 $("mxflat").addEventListener("click", () => decks.forEach((d, s) => ["lo", "mid", "hi"].forEach(k => mixer.knob(s, k, 0))));
-$("mxgo").addEventListener("click", cueIn);
 if (mixMode !== "off" && canMix()) addEventListener("pointerdown", () => { if (!mixer.on) openMixer(true); }, { once: true });
 
 function hookRadio(el) {
