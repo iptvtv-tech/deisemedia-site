@@ -359,6 +359,49 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .tojb{position:fixed;left:max(3vw,12px);bottom:calc(var(--barh,16px) + env(safe-area-inset-bottom));z-index:19;min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--gold);background:#2a0a0e;color:var(--gold2);font:inherit;font-weight:700;box-shadow:0 8px 20px #000a;cursor:pointer}
 body.hasbar .tojb{--barh:104px}
 @media(max-width:760px){body.hasbar .tojb{--barh:142px}}
+/* the DJ mixer (computers) */
+.mixer{max-width:980px;margin:18px auto 0;padding:16px;border-radius:16px;background:linear-gradient(#26262b,#141417);border:1px solid #000;box-shadow:inset 0 1px 0 #ffffff14,0 10px 30px #0008;color:#e9e4d8}
+.mixer[hidden]{display:none}
+.lounge.dj .stage{display:none}
+.lounge.dj .mixer{margin-top:0}
+.key.dj{background:linear-gradient(#2c2c32,#141417);color:#ffd25e;box-shadow:0 4px 0 #000,inset 0 -2px 0 #0006;letter-spacing:.12em}
+.mx-tr{display:flex;gap:6px}
+.mx-tr button{min-width:44px;min-height:40px;border-radius:8px;border:1px solid #444;background:#2c2c32;color:#eee;font-size:16px;font-weight:800;cursor:pointer}
+.mx-tr button.red{background:#8e1621;border-color:#b02a35}
+.mx-tr button.w{font-size:13px;padding:0 12px}
+.mx-back{margin:12px 0 0;text-align:center}
+.mx-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.mx-top h2{margin:0;font-size:18px;letter-spacing:.12em;color:#ffd25e}
+.mx-top .seg{display:flex;border:1px solid #555;border-radius:8px;overflow:hidden}
+.mx-top .seg button{background:#2c2c32;color:#ccc;border:0;padding:8px 14px;font-weight:700;cursor:pointer}
+.mx-top .seg button[aria-pressed=true]{background:#ffd25e;color:#2a0a0e}
+.mx-grid{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:stretch}
+.mx-deck{background:#0e0e11;border:1px solid #333;border-radius:12px;padding:12px;min-width:0}
+.mx-deck.live{border-color:#ffd25e88;box-shadow:0 0 18px #ffd25e22}
+.mx-deck h3{margin:0 0 6px;font-size:13px;letter-spacing:.14em;color:#999;display:flex;justify-content:space-between}
+.mx-deck h3 b{color:#ffd25e}
+.mx-deck .t{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mx-deck .a{color:#aaa;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mx-deck .nums{display:flex;gap:12px;margin:8px 0;font:700 14px ui-monospace,monospace;color:#7fe0a0}
+.mx-deck .nums span:empty{display:none}
+.mx-beats{display:flex;gap:6px;margin:6px 0 2px}
+.mx-beats i{flex:1;height:8px;border-radius:3px;background:#2a2a2f}
+.mx-beats i.on{background:#ffd25e;box-shadow:0 0 8px #ffd25e}
+.mx-beats i.on:first-child{background:#ff5a5a;box-shadow:0 0 8px #ff5a5a}
+.mx-strip{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:10px;align-items:end;margin-top:10px}
+.mx-knob{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;letter-spacing:.1em;color:#aaa}
+.mx-knob input{width:100%;accent-color:#ffd25e}
+.mx-knob output{font:600 11px ui-monospace,monospace;color:#ddd}
+.mx-fader{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:#aaa}
+.mx-fader input{writing-mode:vertical-lr;direction:rtl;height:110px;width:28px;accent-color:#ffd25e}
+.mx-mid{display:flex;flex-direction:column;justify-content:center;gap:10px;align-items:center;min-width:150px}
+.mx-mid .b{min-height:40px}
+.mx-mid label{font-size:13px;color:#ccc;display:flex;gap:6px;align-items:center}
+.mx-mid label input{width:18px;height:18px;min-height:0;margin:0;accent-color:#ffd25e}
+.mx-x{margin-top:14px;display:flex;align-items:center;gap:10px;font-weight:800;color:#ffd25e}
+.mx-x input{flex:1;accent-color:#ffd25e;height:28px}
+.mx-note{font-size:13px;color:#aaa;margin:10px 0 0;min-height:1.2em}
+@media (max-width:760px){.mx-grid{grid-template-columns:1fr}.mx-mid{flex-direction:row;flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -392,6 +435,7 @@ body.hasbar .tojb{--barh:104px}
             <button class="key red" type="button" id="kplay" aria-label="Play">▶</button>
             <button class="key" type="button" id="knext" aria-label="Next track">⏭</button>
             <button class="key wide" type="button" id="kshuf">Pick for me</button>
+            <button class="key wide dj" type="button" id="kmix" hidden aria-pressed="false" aria-label="DJ decks and mixer">DJ</button>
           </div>
           <div class="keys rk">
             <button class="key" type="button" id="rprev" aria-label="Previous station">⏮</button>
@@ -436,6 +480,41 @@ body.hasbar .tojb{--barh:104px}
         </div>
       </div>
     </div>
+  <div class="mixer" id="mixer" hidden aria-label="DJ mixer">
+    <div class="mx-top"><h2>DÉISE DJ</h2>
+      <div class="mx-tr"><button type="button" id="mxprev" aria-label="Previous track">⏮</button><button type="button" id="mxplay" class="red" aria-label="Play">▶</button><button type="button" id="mxnext" aria-label="Next track">⏭</button><button type="button" id="mxpick" class="w">Pick for me</button></div>
+      <div class="seg" role="group" aria-label="Who mixes"><button type="button" data-mxmode="auto" aria-pressed="true">Auto</button><button type="button" data-mxmode="manual" aria-pressed="false">Manual</button></div></div>
+    <div class="mx-grid">
+      <div class="mx-deck" id="mxd0"><h3><span>DECK <b>A</b></span><span class="st"></span></h3>
+        <div class="t">–</div><div class="a"></div>
+        <div class="nums"><span class="bpm"></span><span class="mk"></span><span class="left"></span></div>
+        <div class="mx-beats"><i></i><i></i><i></i><i></i></div>
+        <div class="mx-strip">
+          <label class="mx-knob">TREBLE<input type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="hi"><output>0</output></label>
+          <label class="mx-knob">MID<input type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="mid"><output>0</output></label>
+          <label class="mx-knob">BASS<input type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="lo"><output>0</output></label>
+          <label class="mx-fader">VOL<input type="range" min="0" max="100" step="1" value="100" data-s="0" data-k="fader"></label>
+        </div></div>
+      <div class="mx-mid">
+        <button class="b" type="button" id="mxgo">▶ Play next on the 1</button>
+        <label><input type="checkbox" id="mxsync" checked> Sync tempo</label>
+        <button class="b alt" type="button" id="mxflat">Flat EQ</button>
+      </div>
+      <div class="mx-deck" id="mxd1"><h3><span>DECK <b>B</b></span><span class="st"></span></h3>
+        <div class="t">–</div><div class="a"></div>
+        <div class="nums"><span class="bpm"></span><span class="mk"></span><span class="left"></span></div>
+        <div class="mx-beats"><i></i><i></i><i></i><i></i></div>
+        <div class="mx-strip">
+          <label class="mx-knob">TREBLE<input type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="hi"><output>0</output></label>
+          <label class="mx-knob">MID<input type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="mid"><output>0</output></label>
+          <label class="mx-knob">BASS<input type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="lo"><output>0</output></label>
+          <label class="mx-fader">VOL<input type="range" min="0" max="100" step="1" value="100" data-s="1" data-k="fader"></label>
+        </div></div>
+    </div>
+    <div class="mx-x"><span>A</span><input type="range" id="mxx" min="0" max="1000" step="1" value="0" aria-label="Crossfader"><span>B</span></div>
+    <p class="mx-back"><button class="b alt" type="button" id="mxback">Back to the jukebox</button></p>
+    <p class="mx-note" id="mxnote">Auto: the jukebox mixes on the beat and swaps the basses. Touch any control to take over a mix.</p>
+  </div>
   </section>
 
   <section class="band" id="browse" aria-label="Browse the music">
@@ -522,6 +601,7 @@ body.hasbar .tojb{--barh:104px}
 import { startRoom, state, jf, $, esc, say, call, reload, fmtDate } from "/members/members.js";
 import { startRadio } from "/members/sounds/radio.js";
 import { startParty } from "/members/sounds/party.js";
+import { makeMixer } from "/members/sounds/mixer.js";
 import { makeEngine, track, choose, songKey, history, TEMPOS } from "/members/sounds/engine.js";
 
 // The Jellyfin "Music" library (used until the function sends its own id)
@@ -958,14 +1038,19 @@ function beatPlan() {
   const k = Math.floor((end - len - first) / barA);
   if (k < 2) return null;
   // the new song's first "1" after any silence at its start
-  const fbar = fb.bar ?? fb.beat ?? 0, lead = fb.lead_in || 0;
-  const startB = Math.max(0, fbar - Math.floor(Math.max(0, fbar - lead) / barB) * barB);
+  const startB = firstOne(b);
   let rate = 1;
   for (const m of [1, 2, 0.5]) { const r = fa.bpm * m / fb.bpm; if (Math.abs(r - 1) <= 0.06) { rate = r; break; } }
   Object.assign(plan, { ok: true, at: first + k * barA, len, bars, startB, rate });
   return plan;
 }
 function noBeat() { clearTimeout(beatTimer); beatTimer = 0; }
+// a song's first "1" after any silence at its start (0 when it hasn't been measured)
+function firstOne(t) {
+  const f = t?.f; if (!f?.bpm) return 0;
+  const barB = 240 / f.bpm, fbar = f.bar ?? f.beat ?? 0, lead = f.lead_in || 0;
+  return Math.max(0, fbar - Math.floor(Math.max(0, fbar - lead) / barB) * barB);
+}
 // After a blend at the old song's tempo, ease the new song back to its own speed over 8 seconds
 function rampRate(d) {
   const r0 = d.playbackRate;
@@ -1014,7 +1099,7 @@ function preloadNext() {
   const n = queue[at + 1], d = other();
   if (!n || fading || blending || d.dataset.tid === n.id) return;
   // where the new song should start: its first "1" for a beat blend; after its silence on phones
-  const p = beatPlan(), start = p ? p.startB : (!canFade && n.f?.lead_in > 0.3 ? n.f.lead_in : 0);
+  const p = beatPlan(), start = p ? p.startB : handMix() ? firstOne(n) : (!canFade && n.f?.lead_in > 0.3 ? n.f.lead_in : 0);
   d.volume = 0; loadDeck(d, n); d.load();
   if (start > 0.05) d.addEventListener("loadedmetadata", () => {
     if (d.dataset.tid !== n.id || d === audio) return;
@@ -1025,19 +1110,23 @@ function preloadNext() {
 function endFade() {
   if (!fading) return;
   if (fading.from === audio) { clearInterval(fading.timer); fading = null; return; }
-  clearInterval(fading.timer); clearDeck(fading.from); fading = null;
+  const gone = fading.from;
+  clearInterval(fading.timer); clearDeck(gone); fading = null;
   audio.volume = vv();
+  if (mixOn()) { mixer.reset(gone); mixer.setX(mixer.x); }
 }
 // Start the next song on the spare deck and blend into it over `secs` seconds
-function blendTo(i, secs, p = null, fromStart = false) {
+function blendTo(i, secs, p = null, fromStart = false, manual = false) {
   const d = other(), t = queue[i];
   // (a beat blend needs the new song loaded and in place; if it isn't yet, it's an ordinary blend)
   if (d.dataset.tid !== t.id) { loadDeck(d, t); p = null; }
   else if (p && !live(d) && d.readyState < 1) p = null;
   else if (p && !live(d) && d.readyState >= 1 && Math.abs(d.currentTime - p.startB) > 0.05) d.currentTime = p.startB;
   else if (fromStart && !live(d) && d.currentTime > 0.05) d.currentTime = 0;
-  if (p) { secs = p.len; d.preservesPitch = true; d.playbackRate = p.rate; }
-  d.volume = secs > 0 ? 0 : vv(d);
+  if (p) { secs = manual ? 0 : p.len; d.preservesPitch = true; d.playbackRate = p.rate; }
+  if (manual) secs = 0;
+  // with the mixer on, the crossfader does the blend (the decks stay at full volume)
+  d.volume = secs > 0 && !mixOn() ? 0 : vv(d);
   const from = audio;
   endFade();
   audio = d; // the new deck is now the one that's playing (its events count from here)
@@ -1045,13 +1134,22 @@ function blendTo(i, secs, p = null, fromStart = false) {
   return d.play().then(() => {
     blending = false;
     if (audio !== d) return true;
-    if (secs > 0) {
+    if (manual) {
+      // a mix by hand: the old song keeps playing until it ends (or the next mix), you move the crossfader
+      fading = { from, timer: null, manual: true };
+      watchEnd(from);
+    } else if (secs > 0) {
       const t0 = performance.now();
+      // the basses swap halfway, on a bar
+      const swap = p && p.bars > 1 ? Math.round(p.bars / 2) / p.bars : 0.5;
       fading = { from, timer: setInterval(() => {
         const k = Math.min(1, (performance.now() - t0) / (secs * 1000));
-        // equal-power curve: the overall loudness stays level through the blend
-        from.volume = vv(from) * Math.cos(k * Math.PI / 2);
-        audio.volume = vv(audio) * Math.sin(k * Math.PI / 2);
+        if (mixOn()) mixer.step(from, audio, k, swap);
+        else {
+          // equal-power curve: the overall loudness stays level through the blend
+          from.volume = vv(from) * Math.cos(k * Math.PI / 2);
+          audio.volume = vv(audio) * Math.sin(k * Math.PI / 2);
+        }
         if (k >= 1) endFade();
       }, 50) };
     } else clearDeck(from);
@@ -1064,7 +1162,7 @@ function blendTo(i, secs, p = null, fromStart = false) {
         d.playbackRate = Math.min(1.1, Math.max(0.9, p.rate * (1 - e / 0.6)));
         setTimeout(() => { if (audio === d) d.playbackRate = p.rate; }, 600);
       }, ms));
-      setTimeout(() => rampRate(d), Math.max(secs * 1000, 3200));
+      if (!manual) setTimeout(() => rampRate(d), Math.max(secs * 1000, 3200));
     }
     return true;
   }, () => { blending = false; if (audio === d) audio = from; return false; });
@@ -1072,7 +1170,8 @@ function blendTo(i, secs, p = null, fromStart = false) {
 async function goTo(i, how = "jump") {
   if (!jf.ok || i < 0 || i >= queue.length) return;
   noBeat();
-  const p = how === "beat" && i === at + 1 ? beatPlan() : null;
+  const p = i !== at + 1 ? null : how === "beat" ? beatPlan() : how === "manual" ? manualPlan : null;
+  manualPlan = null;
   if (reported) report("stop");
   const before = now();
   at = i;
@@ -1082,7 +1181,7 @@ async function goTo(i, how = "jump") {
   // The next song from the spare deck: blended at the end of a song, straight in when skipping
   const ready = other().dataset.tid === t.id;
   let done = false;
-  if (how !== "jump" || (ready && audio.src)) done = await blendTo(i, how === "jump" ? 0 : blendSecs(), p, how === "jump");
+  if (how !== "jump" || (ready && audio.src)) done = await blendTo(i, how === "jump" ? 0 : blendSecs(), p, how === "jump", how === "manual");
   if (at !== i) return; // someone pressed something else meanwhile
   if (!done) {
     endFade();
@@ -1091,6 +1190,7 @@ async function goTo(i, how = "jump") {
     audio.volume = vv();
     audio.play().catch(() => {});
   }
+  if (mixOn() && how === "jump") mixer.toward(audio);
   withFacts(queue.slice(i, i + 2)).then(() => { if (now() === t && !fading) audio.volume = vv(); });
   reported = t.id;
   drawStrips(); drawBar(); drawQueue(); markNow();
@@ -1240,8 +1340,136 @@ function ensureCtx() {
 }
 function hookAnalyser() {
   if (!realMeters || hooked.has(audio) || !audio.crossOrigin || !ensureCtx()) { jbHooked = hooked.has(audio); return; }
-  try { actx.createMediaElementSource(audio).connect(analyser); hooked.add(audio); jbHooked = true; } catch { realMeters = false; }
+  try { mixer.channel(audio); hooked.add(audio); jbHooked = true; } catch { realMeters = false; }
 }
+// ── the DJ mixer (computers: the decks already play through the page's sound graph) ──
+const mixer = makeMixer({ ctx: () => actx, out: () => analyser, decks });
+let mixMode = "off", manualPlan = null;
+try { mixMode = ["auto", "manual"].includes(localStorage.getItem("deise-mixer")) ? localStorage.getItem("deise-mixer") : "off"; } catch {}
+const mixOn = () => mixer.on;
+const handMix = () => mixer.on && mixMode === "manual";
+const canMix = () => realMeters && canFade;
+// the old song of a hand mix plays on until it ends
+function watchEnd(from) {
+  from.addEventListener("ended", () => {
+    if (fading?.from !== from) return;
+    fading = null; clearDeck(from); mixer.reset(from); mixer.setX(mixer.x); rampRate(audio);
+  }, { once: true });
+}
+// touching a control during an Auto mix hands that mix over: the old song plays on, you finish it
+function grab() {
+  if (!fading?.timer) return;
+  clearInterval(fading.timer); fading.timer = null; fading.manual = true;
+  mixer.setX(mixer.x);
+  watchEnd(fading.from);
+  $("mxnote").textContent = "You've got this mix: move the crossfader over when you're ready.";
+}
+function openMixer(open) {
+  if (open && !canMix()) return;
+  if (open && ensureCtx()) {
+    for (const d of decks) if (!hooked.has(d) && (d.crossOrigin || !d.src)) { try { if (!d.src) d.crossOrigin = "anonymous"; mixer.channel(d); hooked.add(d); } catch {} }
+    if (actx.state === "suspended") actx.resume().catch(() => {});
+  }
+  if (!open && fading) endFade();
+  mixer.on = open && decks.every(d => hooked.has(d));
+  if (mixer.on) { mixer.toward(audio); if (mixMode === "off") mixMode = "auto"; }
+  $("mixer").hidden = !mixer.on;
+  $("mixer").closest(".lounge").classList.toggle("dj", mixer.on);
+  $("kmix").setAttribute("aria-pressed", String(mixer.on));
+  if (mixer.on && mode === "radio") setMode("records");
+  if (open) $("mixer").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+  try { localStorage.setItem("deise-mixer", mixer.on ? mixMode : "off"); } catch {}
+  drawMixMode();
+  if (mixer.on) mixLoop();
+}
+function drawMixMode() {
+  for (const b of document.querySelectorAll("[data-mxmode]")) b.setAttribute("aria-pressed", String(b.dataset.mxmode === mixMode));
+  $("mxgo").disabled = mixMode !== "manual";
+  $("mxnote").textContent = mixMode === "manual"
+    ? "Manual: the next song waits on the free deck. Press Play next on the 1, then move the crossfader."
+    : "Auto: the jukebox mixes on the beat and swaps the basses. Touch any control to take over a mix.";
+}
+// Manual: start the next song on the old one's next "1" (at its tempo with Sync on)
+function cueIn() {
+  if (!handMix() || blending || at + 1 >= queue.length || audio.paused) return;
+  if (fading) endFade();
+  const a = now(), n = queue[at + 1], fa = a?.f, fb = n?.f, d = other();
+  if (d.dataset.tid !== n.id) preloadNext();
+  let p = null;
+  if (fa?.bpm && fb?.bpm) {
+    const barA = 240 / fa.bpm, first = fa.bar ?? fa.beat ?? 0;
+    const when = first + Math.ceil((pos() + 0.4 - first) / barA) * barA;
+    let rate = 1;
+    if ($("mxsync").checked) for (const m of [1, 2, 0.5]) { const r = fa.bpm * m / fb.bpm; if (Math.abs(r - 1) <= 0.08) { rate = r; break; } }
+    p = { at: when, startB: firstOne(n), rate, len: 0, bars: 1 };
+  }
+  noBeat();
+  if (!p) { drawMixMode(); return goTo(at + 1, "manual"); }
+  manualPlan = p;
+  const i = at + 1;
+  beatTimer = setTimeout(() => { beatTimer = 0; drawMixMode(); if (at + 1 === i && !audio.paused) goTo(i, "manual"); },
+    Math.max(0, (p.at - pos()) * 1000 / (audio.playbackRate || 1) - 10));
+  $("mxnote").textContent = "Coming in on the next 1…";
+}
+// what each deck shows: song, BPM (at its current speed), key, the beat it's on, time left
+let mixRaf = 0;
+function mixLoop() {
+  cancelAnimationFrame(mixRaf);
+  if (!mixer.on) return;
+  const tick = () => {
+    decks.forEach((d, s) => {
+      const box = $("mxd" + s), t = queue.find(x => x.id === d.dataset.tid), f = t?.f;
+      const playing = !!d.src && !d.paused;
+      box.classList.toggle("live", playing && d === audio);
+      box.querySelector(".st").textContent = !t ? "EMPTY" : playing ? (d === audio ? "ON AIR" : "OUT") : "NEXT";
+      box.querySelector(".t").textContent = t ? t.name : "–";
+      box.querySelector(".a").textContent = t ? t.artist : "";
+      box.querySelector(".bpm").textContent = f?.bpm ? `${(f.bpm * (d.playbackRate || 1)).toFixed(1)} BPM` : t ? "not measured" : "";
+      box.querySelector(".mk").textContent = f?.mkey || "";
+      const len = playing || d.src ? dur(d) : 0;
+      box.querySelector(".left").textContent = len ? `-${mins(len - pos(d))}` : "";
+      const lamps = box.querySelectorAll(".mx-beats i");
+      let beat = -1;
+      if (playing && f?.bpm) { const n = Math.floor((pos(d) - (f.bar ?? f.beat ?? 0)) / (60 / f.bpm)); beat = ((n % 4) + 4) % 4; }
+      lamps.forEach((l, j) => l.classList.toggle("on", j === beat));
+      const k = mixer.knobs(s);
+      for (const inp of box.querySelectorAll("input[data-k]")) {
+        if (document.activeElement === inp) continue;
+        const v = inp.dataset.k === "fader" ? Math.round(k.fader * 100) : k[inp.dataset.k];
+        if (+inp.value !== v) inp.value = v;
+        const o = inp.parentElement.querySelector("output"); if (o) o.textContent = v <= mixer.KILL ? "KILL" : (v > 0 ? "+" : "") + v;
+      }
+    });
+    if (document.activeElement !== $("mxx")) $("mxx").value = Math.round(mixer.x * 1000);
+    const on = !audio.paused && !!now();
+    if ($("mxplay").textContent !== (on ? "⏸" : "▶")) { $("mxplay").textContent = on ? "⏸" : "▶"; $("mxplay").setAttribute("aria-label", on ? "Pause" : "Play"); }
+    mixRaf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+$("kmix").hidden = !canMix();
+$("kmix").addEventListener("click", () => openMixer(!mixer.on));
+$("mxback").addEventListener("click", () => openMixer(false));
+for (const [a, b] of [["mxprev", "kprev"], ["mxplay", "kplay"], ["mxnext", "knext"], ["mxpick", "kshuf"]]) $(a).addEventListener("click", () => $(b).click());
+document.querySelectorAll("[data-mxmode]").forEach(b => b.addEventListener("click", () => {
+  mixMode = b.dataset.mxmode; grab(); noBeat();
+  try { localStorage.setItem("deise-mixer", mixMode); } catch {}
+  drawMixMode();
+}));
+$("mixer").addEventListener("input", e => {
+  const inp = e.target;
+  if (inp.id === "mxx") { grab(); mixer.setX(inp.value / 1000); return; }
+  if (!inp.dataset.k) return;
+  grab();
+  const v = inp.dataset.k === "fader" ? inp.value / 100 : +inp.value;
+  mixer.knob(+inp.dataset.s, inp.dataset.k, v);
+});
+// double-click a knob to set it back to the middle
+$("mixer").addEventListener("dblclick", e => { const inp = e.target.closest("input[data-k]"); if (inp && inp.dataset.k !== "fader") { mixer.knob(+inp.dataset.s, inp.dataset.k, 0); } });
+$("mxflat").addEventListener("click", () => decks.forEach((d, s) => ["lo", "mid", "hi"].forEach(k => mixer.knob(s, k, 0))));
+$("mxgo").addEventListener("click", cueIn);
+if (mixMode !== "off" && canMix()) addEventListener("pointerdown", () => { if (!mixer.on) openMixer(true); }, { once: true });
+
 function hookRadio(el) {
   if (!ensureCtx()) return;
   try { actx.createMediaElementSource(el).connect(analyser); } catch {}
@@ -1336,8 +1564,8 @@ onDeck("timeupdate", () => {
   const len = dur(), at0 = pos(), left = len - at0;
   // (a plan that runs past the real end, e.g. a different copy of the song, isn't used)
   const p0 = beatPlan(), p = p0 && p0.at + p0.len <= len + 0.3 ? p0 : null, f = now()?.f;
-  if (len && left < (p ? len - p.at : blendSecs()) + 25) preloadNext();
-  const free = len && !fading && !blending && at0 > 1 && at + 1 < queue.length && !audio.paused;
+  if (len && (handMix() || left < (p ? len - p.at : blendSecs()) + 25)) preloadNext();
+  const free = len && !fading && !blending && at0 > 1 && at + 1 < queue.length && !audio.paused && !handMix();
   if (p && at0 < p.at + 0.3) {
     // just before the "1" where the blend starts: start it on the dot
     if (free && !beatTimer && at0 >= p.at - 1.5) {
@@ -1392,6 +1620,7 @@ function syncBand() {
 }
 function setMode(m) {
   mode = m;
+  if (m === "radio" && mixer.on) openMixer(false);
   $("jb").classList.toggle("radio", m === "radio");
   for (const b of $("mode").querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === m));
   $("jside").hidden = m === "radio";
