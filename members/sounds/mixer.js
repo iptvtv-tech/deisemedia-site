@@ -1,37 +1,80 @@
-// The DJ mixer: two channels (deck A = #audio, deck B = #audio2), each with bass, mid and treble
-// and a channel fader, and a crossfader between them. Every deck already plays through the page's
-// sound graph on computers (for the meters), so the mixer just sits in that path:
-//   deck → bass → mid → treble → channel fader → crossfader side → meters → speakers
-// With the mixer closed everything is flat and both crossfader sides are open, so it sounds as before.
-// In Auto mode the jukebox moves the crossfader and swaps the basses on a bar; touching any
-// control hands that mix to you.
+// The DJ mixer: two channels (deck A = #audio, deck B = #audio2), laid out like a club mixer:
+//   deck → GAIN (trim) → TREBLE → MID → BASS → FILTER → channel fader → crossfader side
+//        → master → limiter → speakers
+// Crossfader: a curve switch (Smooth = equal power for long blends, Linear, Sharp = cuts in at the
+// very ends, for quick cuts) and an assign switch per channel (A / THRU / B; THRU leaves that channel
+// out of the crossfader, so you mix on the channel faders as most club DJs do).
+// FILTER: turn left to cut the highs (low-pass), right to cut the lows (high-pass), the middle is off.
+// The meters listen after each channel fader, and the master meter after the limiter.
+// With the mixer closed everything is flat and both crossfader sides are open, so it sounds as before
+// (the limiter only touches peaks that would clip).
+// In Auto mode the jukebox moves the crossfader, EQ and filter on the bar; touching any control
+// hands that mix to you.
 
-const KILL = -26;       // knob fully down = that band cut out
+const KILL = -26;       // EQ knob fully down = that band cut out
 const BANDS = [["hi", "highshelf", 4000], ["mid", "peaking", 1000], ["lo", "lowshelf", 200]];
 const db = v => v <= KILL ? -40 : v;
+const CURVES = ["smooth", "linear", "sharp"];
+// one side's level for a crossfader position (0 = all the way to this side, 1 = all the way away)
+function curve(c, away) {
+  away = Math.min(1, Math.max(0, away));
+  if (c === "linear") return 1 - away;
+  if (c === "sharp") return away < 0.94 ? 1 : (1 - away) / 0.06;
+  return Math.cos(away * Math.PI / 2);
+}
+// filter knob (-1 … 1) to the two filters' corner frequencies
+function filterHz(v) {
+  const lp = v < -0.03 ? 20000 * Math.pow(250 / 20000, Math.min(1, (-v - 0.03) / 0.97)) : 22000;
+  const hp = v > 0.03 ? 20 * Math.pow(4000 / 20, Math.min(1, (v - 0.03) / 0.97)) : 10;
+  return { lp, hp };
+}
 
 export function makeMixer({ ctx, out, decks }) {
   const ch = new Map();
-  const ui = decks.map(() => ({ lo: 0, mid: 0, hi: 0, fader: 1 }));
+  const ui = decks.map(() => ({ gain: 0, lo: 0, mid: 0, hi: 0, filt: 0, fader: 1 }));
   const ov = decks.map(() => ({}));   // what an Auto mix is doing to the knobs right now
-  let x = 0, on = false;
+  let x = 0, on = false, crv = "smooth";
+  const assign = decks.map((_, s) => s === 0 ? "A" : "B");
+  try {
+    const saved = JSON.parse(localStorage.getItem("deise-mixer-set") || "null");
+    if (CURVES.includes(saved?.curve)) crv = saved.curve;
+    if (Array.isArray(saved?.assign)) saved.assign.forEach((a, s) => { if (s < assign.length && ["A", "THRU", "B"].includes(a)) assign[s] = a; });
+  } catch {}
+  const save = () => { try { localStorage.setItem("deise-mixer-set", JSON.stringify({ curve: crv, assign })); } catch {} };
   const side = d => decks.indexOf(d);
-  const ramp = (param, v) => { const c = ctx(); param.setTargetAtTime(v, c.currentTime, 0.02); };
+  const ramp = (param, v, tc = 0.02) => { const c = ctx(); param.setTargetAtTime(v, c.currentTime, tc); };
+  // master: every channel → master gain → limiter → out, with its own meter
+  let master = null;
+  function bus() {
+    if (master) return master;
+    const c = ctx();
+    master = { gain: c.createGain(), lim: c.createDynamicsCompressor(), meter: c.createAnalyser() };
+    const L = master.lim;
+    L.threshold.value = -1.5; L.knee.value = 0; L.ratio.value = 20; L.attack.value = 0.002; L.release.value = 0.12;
+    master.gain.connect(L); L.connect(out());
+    master.meter.fftSize = 512; master.buf = new Float32Array(512);
+    L.connect(master.meter);
+    return master;
+  }
 
   // the chain for one deck (made once; a media element can only be wired once)
   function channel(d) {
     if (ch.has(d)) return ch.get(d);
     const c = ctx();
     const src = c.createMediaElementSource(d);
-    const o = { src, fader: c.createGain(), xf: c.createGain() };
-    let last = src;
+    const o = { src, trim: c.createGain(), fader: c.createGain(), xf: c.createGain(), lp: c.createBiquadFilter(), hp: c.createBiquadFilter() };
+    src.connect(o.trim);
+    let last = o.trim;
     for (const [k, type, f] of BANDS) {
       const b = c.createBiquadFilter();
       b.type = type; b.frequency.value = f; if (type === "peaking") b.Q.value = 0.7;
       b.gain.value = 0;
       last.connect(b); last = b; o[k] = b;
     }
-    last.connect(o.fader); o.fader.connect(o.xf); o.xf.connect(out());
+    o.lp.type = "lowpass"; o.lp.frequency.value = 22000; o.lp.Q.value = 1.1;
+    o.hp.type = "highpass"; o.hp.frequency.value = 10; o.hp.Q.value = 1.1;
+    last.connect(o.lp); o.lp.connect(o.hp); o.hp.connect(o.fader);
+    o.fader.connect(o.xf); o.xf.connect(bus().gain);
     // the channel's level meter listens after its fader (before the crossfader), like a real mixer
     o.meter = c.createAnalyser(); o.meter.fftSize = 512; o.buf = new Float32Array(512);
     o.fader.connect(o.meter);
@@ -39,46 +82,88 @@ export function makeMixer({ ctx, out, decks }) {
     apply(d);
     return o;
   }
+  // how open a channel's crossfader side is
+  function xGain(s) {
+    if (!on) return 1;
+    const a = assign[s];
+    if (a === "THRU") return 1;
+    return curve(crv, a === "A" ? x : 1 - x);
+  }
   // put a deck's knob and fader settings (or flat, with the mixer closed) on its chain
-  function apply(d, override = {}) {
+  function apply(d, override = null) {
     const o = ch.get(d); if (!o) return;
-    ov[side(d)] = override;
-    const u = { ...ui[side(d)], ...override };
-    for (const k of ["lo", "mid", "hi"]) ramp(o[k].gain, on ? db(u[k]) : 0);
-    ramp(o.fader.gain, on ? u.fader : 1);
     const s = side(d);
-    ramp(o.xf.gain, !on ? 1 : s === 0 ? Math.cos(x * Math.PI / 2) : Math.sin(x * Math.PI / 2));
+    if (override) ov[s] = override;
+    const u = { ...ui[s], ...ov[s] };
+    ramp(o.trim.gain, on ? Math.pow(10, u.gain / 20) : 1);
+    for (const k of ["lo", "mid", "hi"]) ramp(o[k].gain, on ? db(u[k]) : 0, 0.03);
+    const f = filterHz(on ? u.filt : 0);
+    ramp(o.lp.frequency, f.lp, 0.03); ramp(o.hp.frequency, f.hp, 0.03);
+    ramp(o.fader.gain, on ? u.fader : 1);
+    ramp(o.xf.gain, xGain(s));
   }
   const all = () => decks.forEach(d => apply(d));
+  const peakOf = (an, buf) => { an.getFloatTimeDomainData(buf); let m = 0; for (const v of buf) { const a = Math.abs(v); if (a > m) m = a; } return m; };
 
   return {
-    channel, side,
+    channel, side, CURVES,
     get on() { return on; },
     set on(v) { on = !!v; all(); },
     get x() { return x; },
-    setX(v) { x = Math.min(1, Math.max(0, v)); decks.forEach(d => apply(d)); },
-    // crossfader all the way to this deck
-    toward(d) { this.setX(side(d) === 0 ? 0 : 1); },
-    knob(s, k, v) { ui[s][k] = v; apply(decks[s]); },
+    setX(v) { x = Math.min(1, Math.max(0, v)); all(); },
+    get curve() { return crv; },
+    setCurve(c) { if (CURVES.includes(c)) { crv = c; save(); all(); } },
+    assign: s => assign[s],
+    setAssign(s, a) { if (["A", "THRU", "B"].includes(a)) { assign[s] = a; save(); all(); } },
+    // crossfader all the way to this deck (a deck on THRU leaves it where it is)
+    toward(d) { const a = assign[side(d)]; if (a !== "THRU") this.setX(a === "A" ? 0 : 1); },
+    // how loud a channel reaches the speakers, 0 to 1, from its fader and crossfader side
+    weight: s => ({ ...ui[s], ...ov[s] }).fader * xGain(s),
+    knob(s, k, v) { ui[s][k] = v; ov[s] = {}; apply(decks[s]); },
     knobs: s => ({ ...ui[s], ...ov[s] }),
-    // flat EQ and an open fader for a deck that's about to take a new song
-    reset(d) { const s = side(d); if (s < 0) return; Object.assign(ui[s], { lo: 0, mid: 0, hi: 0, fader: 1 }); apply(d); },
-    // one step of an Auto mix, k from 0 to 1: the crossfader glides over, and the basses swap at `swap`
-    step(from, to, k, swap) {
+    // flat EQ and filter and an open fader for a deck that's about to take a new song (gain stays)
+    reset(d) { const s = side(d); if (s < 0) return; Object.assign(ui[s], { lo: 0, mid: 0, hi: 0, filt: 0, fader: 1 }); ov[s] = {}; apply(d); },
+    // one step of an Auto mix, k from 0 to 1, in the style the jukebox chose:
+    //  long  – a club EQ blend: the new record comes in with its bass cut and mids low (its highs first),
+    //          the basses swap on a bar, then the old record's mids and highs roll away (and a filter sweep
+    //          takes it out if `sweep`)
+    //  short – a quicker blend with the bass swap
+    //  cut   – straight over on the 1
+    step(from, to, k, mix) {
+      const { style = "short", swap = 0.5, sweep = false } = typeof mix === "number" ? { swap: mix } : (mix || {});
       const a = side(from), b = side(to);
-      x = a === 0 ? k : 1 - k;
+      const lin = (k0, k1) => Math.min(1, Math.max(0, (k - k0) / (k1 - k0)));
+      // the crossfader: the curve the DJ picked does the rest
+      let xx = style === "cut" ? (k < 0.5 ? 0 : 1) : style === "long" ? lin(0, 0.35) : k;
+      x = a === 0 ? xx : 1 - xx;
       if (b === a) x = b;
-      apply(from, k >= swap ? { lo: KILL } : {});
-      apply(to, k < swap ? { lo: KILL } : {});
-      return k >= swap;
+      // a deck on THRU isn't on the crossfader: the channel faders do the fade for it
+      const fFrom = assign[a] === "THRU" ? (style === "cut" ? (k < 0.5 ? 1 : 0) : 1 - lin(style === "long" ? 0.75 : 0.5, 1)) : 1;
+      const fTo = assign[b] === "THRU" ? (style === "cut" ? (k < 0.5 ? 0 : 1) : lin(0, style === "long" ? 0.3 : 0.5)) : 1;
+      const swapped = k >= swap;
+      if (style === "long") {
+        apply(to, { lo: swapped ? 0 : KILL, mid: -12 + 12 * lin(0.15, swap), fader: ui[b].fader * fTo });
+        apply(from, {
+          lo: swapped ? KILL : 0,
+          mid: -14 * lin(Math.max(swap, 0.55), 0.9),
+          hi: -16 * lin(0.7, 1),
+          filt: sweep ? 0.75 * lin(0.6, 1) : 0,
+          fader: ui[a].fader * fFrom,
+        });
+      } else if (style === "cut") {
+        apply(from, { fader: ui[a].fader * fFrom }); apply(to, { fader: ui[b].fader * fTo });
+      } else {
+        apply(from, { lo: swapped ? KILL : 0, filt: sweep ? 0.6 * lin(0.7, 1) : 0, fader: ui[a].fader * fFrom });
+        apply(to, { lo: swapped ? 0 : KILL, fader: ui[b].fader * fTo });
+      }
+      return swapped;
     },
-    // the channel's loudest moment just now, 0 to 1
-    level(s) {
-      const o = ch.get(decks[s]); if (!o?.meter) return 0;
-      o.meter.getFloatTimeDomainData(o.buf);
-      let m = 0; for (const v of o.buf) { const a = Math.abs(v); if (a > m) m = a; }
-      return m;
-    },
+    // the end of an Auto mix: the new record's knobs as the DJ left them, the old one's put back flat
+    settle(from, to) { ov[side(to)] = {}; apply(to); const s = side(from); if (s >= 0) { ov[s] = {}; apply(from); } },
+    // the channel's loudest moment just now, 0 to 1 (over 1 = clipping), and the master after the limiter
+    level(s) { const o = ch.get(decks[s]); return o?.meter ? peakOf(o.meter, o.buf) : 0; },
+    masterLevel() { return master ? peakOf(master.meter, master.buf) : 0; },
+    limiting() { return master ? master.lim.reduction < -1 : false; },
     KILL,
   };
 }
