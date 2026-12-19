@@ -1316,9 +1316,10 @@ function beatPlan() {
   const style = mixStyle(a, b);
   let bars;
   if (dj) {
-    // long = 16 bars (8 if the song is too short for that), short = 4 bars, cut = on the 1
+    // long = 32 bars (16 or 8 if the song is too short for that), short = 8 bars, cut = on the 1
+    // (about 60 s / 30 s / 15 s at 128 BPM)
     const room = Math.floor((fa.ends || a.secs || 0) * 0.4 / barA);
-    bars = style === "cut" ? 1 : style === "long" ? (room >= 16 ? 16 : room >= 8 ? 8 : Math.max(1, room)) : Math.max(1, Math.min(4, room));
+    bars = style === "cut" ? 1 : style === "long" ? ([32, 16, 8].find(n => room >= n) || Math.max(1, room)) : Math.max(1, Math.min(8, room));
   } else {
     const want = blendFor(fa.ends || a.secs) * (style === "long" ? 1 : 0.6);
     bars = style === "cut" ? 1 : Math.max(1, Math.round(want / barA));
@@ -2307,6 +2308,13 @@ onDeck("timeupdate", () => {
   // (a plan that runs past the real end, e.g. a different copy of the song, isn't used)
   const p0 = beatPlan(), p = p0 && p0.at + p0.len <= len + 0.3 ? p0 : null, f = now()?.f;
   if (len && !handMix() && left < (p ? len - p.at : blendSecs()) + 25) preloadNext();
+  // on the decks, say what the Auto DJ is going to do next
+  if (mixer.on && !handMix() && at + 1 < queue.length) {
+    const why = { long: "a long club blend", short: "a short blend", cut: "a cut on the 1" };
+    const txt = p ? `Next mix: ${why[p.style] || "a blend"}, ${p.bars} bar${p.bars === 1 ? "" : "s"} (${Math.round(p.len)} s), from ${mins(p.at)}.`
+      : `Next mix: a ${Math.round(blendSecs())} s fade (this pair hasn't been measured yet).`;
+    if ($("mxnote").textContent !== txt) $("mxnote").textContent = txt;
+  }
   const free = len && !fading && !blending && at0 > 1 && at + 1 < queue.length && !audio.paused && !handMix();
   if (p && at0 < p.at + 0.3) {
     // just before the "1" where the blend starts: start it on the dot
