@@ -821,11 +821,13 @@ function lost(err) { if (err?.signedOut) drawConnect(); else $("view").innerHTML
 
 // ── the record shop: shelves, A–Z, genres and decades, crate digging, artist pages ──
 // What the server's music scan measured (BPM, beats, loudness, key): asked for song by song
-let factsOff = false;
+// (an old function without the action switches the measurements off; a slow or busy moment only
+// pauses them for 20 s, so one hiccup never leaves the rest of the evening on plain fades)
+let factsOff = false, factsWait = 0;
 const engine = makeEngine({ api: p => jf.api(p), uid, lib: () => lib(), q, facts: async keys => {
-  if (factsOff) return null;
+  if (factsOff || Date.now() < factsWait) return null;
   try { const r = await call("music-facts", { keys }); if (r.facts?.length) showBpmTools(); return r.facts ?? []; }
-  catch { factsOff = true; return null; }
+  catch (e) { if (/unknown action/i.test(e?.message || "")) factsOff = true; else factsWait = Date.now() + 20e3; return null; }
 } });
 // measurements for the songs about to play (never holds the music up for more than a second and a half)
 const withFacts = list => Promise.race([engine.fillFacts(list).catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
@@ -1312,13 +1314,68 @@ const vv = (d = audio) => vol * level(d);
 // tempo (when they're within 6%, also counting half/double time), then slides back to its own speed.
 // The blend lasts whole bars, as close as it gets to the length set.
 let plan = null, beatTimer = 0;
+// Where the new record's bass comes in, as a share of the blend, for each move (matches mixer.step)
+function bassAt(style, bars) {
+  if (style === "drop" || style === "cut") return 1;
+  if (style === "mid") return 0.75;
+  const half = style === "long" || style === "eq3" ? 0.55 : 0.5;
+  return bars > 1 ? Math.max(1, Math.round(bars * half)) / bars : half;
+}
+const danceRec = t => (t?.genres || []).some(g => DANCE.test(g));
+// The track picture as bass levels (0-1), one per slice, and how long each slice is
+function bassLine(t) {
+  const wv = waveFor(t), len = t?.f?.len;
+  if (!wv || !len) return null;
+  const n = wv.length >> 1, bass = [];
+  for (let i = 0; i < n; i++) bass.push(B36.indexOf(wv[2 * i + 1]) / 35);
+  // what "the beat is in" means for this record: well up on the bass of its middle part
+  const body = bass.slice(Math.floor(n * 0.2), Math.ceil(n * 0.8)).sort((x, y) => x - y);
+  const med = body[body.length >> 1] || 0;
+  if (med < 0.15) return null;      // no clear bass line to go by
+  return { bass, n, dt: len / n, on: i => bass[i] >= med * 0.6 };
+}
+// Free mix points (dance records only): leave the old record where its bass drops away for good and
+// bring the new one in a few bars before its own bass arrives, so the new bass lands on the bar where
+// the move hands the bass over. Always on the bar grid (on an 8-bar phrase of the old record when it
+// fits), never more than about a minute trimmed off either record.
+const MAX_TRIM = 60;
+function freePoints(a, b, o) {
+  const A = bassLine(a), B = bassLine(b);
+  if (!A || !B) return null;
+  const { len, bars, style, barA, barB, first, end, rate } = o, f0 = o.startB;
+  const share = bassAt(style, bars);
+  // the old record: the last run of 3 slices with the beat in
+  let ia = -1;
+  for (let i = A.n - 1; i >= 2; i--) if (A.on(i) && A.on(i - 1) && A.on(i - 2)) { ia = i; break; }
+  // the new record: the first run of 3 slices with the beat in
+  let ib = -1;
+  for (let i = 0; i + 2 < B.n; i++) if (B.on(i) && B.on(i + 1) && B.on(i + 2)) { ib = i; break; }
+  if (ia < 0 || ib < 0) return null;
+  const outAt = (ia + 1) * A.dt, inAt = ib * B.dt;
+  // the old record: the bass hand-over lands where its own bass stops
+  const kMin = Math.ceil((end - len - MAX_TRIM - first) / barA), kMax = Math.floor((end - len - first) / barA);
+  if (kMax < 2) return null;
+  let k = Math.round((outAt - share * len - first) / barA);
+  const kp = Math.round(k / 8) * 8;
+  k = Math.max(kMin, 2, Math.min(kMax, kp >= Math.max(kMin, 2) && kp <= kMax ? kp : k));
+  // the new record: so many bars before its bass that the bass arrives on the hand-over
+  const want = inAt - rate * share * len;
+  let n = Math.round((want - f0) / barB);
+  n = Math.max(0, Math.min(n, Math.floor(MAX_TRIM / barB)));
+  const startB = f0 + n * barB;
+  return { k, startB, outEarly: Math.max(0, end - (first + k * barA + len)), inLate: startB - f0 };
+}
 function beatPlan() {
   const a = now(), b = queue[at + 1];
   // On the decks (Auto) the DJ picks the length from the style; the Blend slider plays no part
   const dj = mixer.on;
   if (!canFade || (!xfade && !dj) || !a || !b) return null;
-  if (plan && plan.a === a.id && plan.b === b.id && plan.xf === xfade && plan.dj === dj) return plan.ok ? plan : null;
-  plan = { a: a.id, b: b.id, xf: xfade, dj, ok: false };
+  // (the track pictures can arrive after the first look: plan again then, unless the new song is
+  // already waiting on the spare deck at the old start point)
+  const w = dj && !!(waveFor(a) && waveFor(b));
+  if (plan && plan.a === a.id && plan.b === b.id && plan.xf === xfade && plan.dj === dj
+    && (plan.w === w || other().dataset.tid === b.id)) return plan.ok ? plan : null;
+  plan = { a: a.id, b: b.id, xf: xfade, dj, w, ok: false };
   const fa = a.f, fb = b.f;
   if (!fa?.bpm || !fb?.bpm || (fa.bpm_conf ?? 1) < 0.3 || (fb.bpm_conf ?? 1) < 0.3) return null;
   const barA = 240 / fa.bpm, barB = 240 / fb.bpm;
@@ -1345,11 +1402,26 @@ function beatPlan() {
   const kp = Math.floor(k / 8) * 8, kOut = fa.outro ? Math.ceil((fa.outro - first) / barA) : 0;
   if (kp >= 2 && kp >= kOut - 8) k = kp;
   // the new song's first "1" after any silence at its start
-  const startB = firstOne(b);
+  let startB = firstOne(b);
   let rate = 1;
   for (const m of [1, 2, 0.5]) { const r = fa.bpm * m / fb.bpm; if (Math.abs(r - 1) <= 0.06) { rate = r; break; } }
-  Object.assign(plan, { ok: true, at: first + k * barA, len, bars, startB, rate, style, sweep: style === "long" && (fa.energy ?? 0.5) >= (fb.energy ?? 0.5) - 0.1 });
+  // dance records: the DJ picks where to leave the old one and where to drop in on the new one
+  let free = null;
+  if (w && danceRec(a) && danceRec(b)) {
+    free = freePoints(a, b, { len, bars, style, barA, barB, first, end, rate, startB });
+    if (free) { k = free.k; startB = free.startB; }
+  }
+  Object.assign(plan, { ok: true, at: first + k * barA, len, bars, startB, rate, style, free, sweep: style === "long" && (fa.energy ?? 0.5) >= (fb.energy ?? 0.5) - 0.1 });
   return plan;
+}
+// why the next mix is a plain fade, in words (so it's easy to tell a slow moment from a song the scan missed)
+function fadeWhy(a, b) {
+  const miss = [a, b].find(t => t && t.f === undefined), none = [a, b].find(t => t && t.f === null);
+  if (miss) return "measurements still loading";
+  if (none) return `${none.name} hasn't been measured yet`;
+  const low = [a, b].find(t => t?.f?.bpm && (t.f.bpm_conf ?? 1) < 0.3);
+  if (low) return `the beat in ${low.name} is too unclear to match`;
+  return "the songs are too short to blend on the beat";
 }
 function noBeat() { clearTimeout(beatTimer); beatTimer = 0; }
 // The Auto DJ's five moves on the decks, and how many bars each one takes
@@ -2329,18 +2401,20 @@ onDeck("error", () => {
   if (++fails < 3 && at + 1 < queue.length) return setTimeout(() => goTo(at + 1), 800);
   fails = 0; $("sNow").textContent = "Couldn't play that"; $("sNowA").textContent = "Try again, or reconnect the player";
 });
-let seeking = false;
+let seeking = false, factsTry = 0;
 onDeck("timeupdate", () => {
   // near the end: load the next song, then start the blend so the music never stops
   const len = dur(), at0 = pos(), left = len - at0;
   // (a plan that runs past the real end, e.g. a different copy of the song, isn't used)
   const p0 = beatPlan(), p = p0 && p0.at + p0.len <= len + 0.3 ? p0 : null, f = now()?.f;
   if (len && !handMix() && left < (p ? len - p.at : blendSecs()) + 25) preloadNext();
-  // on the decks, say what the Auto DJ is going to do next
+  // on the decks, say what the Auto DJ is going to do next (and fetch both track pictures early)
   if (mixer.on && !handMix() && at + 1 < queue.length) {
+    waveFor(now()); waveFor(queue[at + 1]);
+    if ((now()?.f === undefined || queue[at + 1]?.f === undefined) && Date.now() - factsTry > 10e3) { factsTry = Date.now(); withFacts([now(), queue[at + 1]]); }
     const why = { fade: "a plain fade (not measured yet)", eq3: "a three-band blend", bass: "a bass swap", filter: "a filter fade (the keys clash)", drop: "a filter drop (more energy next)", mid: "a mid swap", long: "a long club blend", short: "a blend", clash: "a short blend (the keys clash)", cut: "a cut on the 1" };
-    const txt = p ? `Next mix: ${why[p.style] || "a blend"}, ${p.bars} bar${p.bars === 1 ? "" : "s"} (${Math.round(p.len)} s), from ${mins(p.at)}.`
-      : `Next mix: a ${Math.round(blendSecs())} s fade (this pair hasn't been measured yet).`;
+    const txt = p ? `Next mix: ${why[p.style] || "a blend"}, ${p.bars} bar${p.bars === 1 ? "" : "s"} (${Math.round(p.len)} s), from ${mins(p.at)}${p.free?.inLate > 4 ? `, new song in at ${mins(p.startB)}` : ""}.`
+      : `Next mix: a ${Math.round(blendSecs())} s fade (${fadeWhy(now(), queue[at + 1])}).`;
     const shown = fading && !fading.manual && lastMove ? `Mixing now: ${why[lastMove] || "a blend"}.` : txt;
     if ($("mxnote").textContent !== shown) $("mxnote").textContent = shown;
   }
