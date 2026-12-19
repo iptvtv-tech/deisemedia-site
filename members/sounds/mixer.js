@@ -32,6 +32,9 @@ export function makeMixer({ ctx, out, decks }) {
       last.connect(b); last = b; o[k] = b;
     }
     last.connect(o.fader); o.fader.connect(o.xf); o.xf.connect(out());
+    // the channel's level meter listens after its fader (before the crossfader), like a real mixer
+    o.meter = c.createAnalyser(); o.meter.fftSize = 512; o.buf = new Float32Array(512);
+    o.fader.connect(o.meter);
     ch.set(d, o);
     apply(d);
     return o;
@@ -68,6 +71,13 @@ export function makeMixer({ ctx, out, decks }) {
       apply(from, k >= swap ? { lo: KILL } : {});
       apply(to, k < swap ? { lo: KILL } : {});
       return k >= swap;
+    },
+    // the channel's loudest moment just now, 0 to 1
+    level(s) {
+      const o = ch.get(decks[s]); if (!o?.meter) return 0;
+      o.meter.getFloatTimeDomainData(o.buf);
+      let m = 0; for (const v of o.buf) { const a = Math.abs(v); if (a > m) m = a; }
+      return m;
     },
     KILL,
   };

@@ -360,7 +360,7 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 body.hasbar .tojb{--barh:104px}
 @media(max-width:760px){body.hasbar .tojb{--barh:142px}}
 /* the DJ mixer (computers) */
-.mixer{max-width:980px;margin:18px auto 0;padding:16px;border-radius:16px;background:linear-gradient(#26262b,#141417);border:1px solid #000;box-shadow:inset 0 1px 0 #ffffff14,0 10px 30px #0008;color:#e9e4d8}
+.mixer{max-width:1180px;margin:18px auto 0;padding:14px 16px 16px;border-radius:16px;background:linear-gradient(#202024,#0f0f12);border:1px solid #000;box-shadow:inset 0 1px 0 #ffffff14,0 10px 30px #0008;color:#e9e4d8}
 .mixer[hidden]{display:none}
 .lounge.dj .stage{display:none}
 .lounge.dj .mixer{margin-top:0}
@@ -375,33 +375,70 @@ body.hasbar .tojb{--barh:104px}
 .mx-top .seg{display:flex;border:1px solid #555;border-radius:8px;overflow:hidden}
 .mx-top .seg button{background:#2c2c32;color:#ccc;border:0;padding:8px 14px;font-weight:700;cursor:pointer}
 .mx-top .seg button[aria-pressed=true]{background:#ffd25e;color:#2a0a0e}
-.mx-grid{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:stretch}
-.mx-deck{background:#0e0e11;border:1px solid #333;border-radius:12px;padding:12px;min-width:0}
-.mx-deck.live{border-color:#ffd25e88;box-shadow:0 0 18px #ffd25e22}
-.mx-deck h3{margin:0 0 6px;font-size:13px;letter-spacing:.14em;color:#999;display:flex;justify-content:space-between}
-.mx-deck h3 b{color:#ffd25e}
-.mx-deck .t{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mx-deck .a{color:#aaa;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mx-deck .nums{display:flex;gap:12px;margin:8px 0;font:700 14px ui-monospace,monospace;color:#7fe0a0}
-.mx-deck .nums span:empty{display:none}
-.mx-beats{display:flex;gap:6px;margin:6px 0 2px}
-.mx-beats i{flex:1;height:8px;border-radius:3px;background:#2a2a2f}
+.mx-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,290px) minmax(0,1fr);gap:10px;align-items:start}
+/* turntables */
+.tt{min-width:0}
+.tt-body{position:relative;aspect-ratio:4/3}
+.tt-body svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tt .plinth{fill:url(#ttPlinth);stroke:#000;stroke-width:2}
+.tt.live .plinth{stroke:#ffd25e88}
+.tt .rec{transform-box:view-box}
+.tt .arm{transition:transform .9s ease}
+.tt-pitch{position:absolute;right:3.5%;top:34%;height:56%;width:9%;display:flex;flex-direction:column;align-items:center;gap:2px;font:700 9px system-ui;letter-spacing:.08em;color:#999}
+.tt-pitch input{writing-mode:vertical-lr;direction:rtl;flex:1;width:100%;min-height:0;margin:0;accent-color:#d9d9d9;cursor:ns-resize}
+.tt-pitch output{font:700 10px ui-monospace,monospace;color:#7fe0a0;white-space:nowrap}
+.tt-ss{position:absolute;left:3.5%;bottom:5%;width:15%;aspect-ratio:1.5;border-radius:5px;border:1px solid #000;background:linear-gradient(#5a5a60,#38383d);color:#eee;font:800 clamp(7px,1vw,10px)/1.1 system-ui;letter-spacing:.06em;cursor:pointer;box-shadow:0 2px 0 #000}
+.tt-sync{position:absolute;left:21%;bottom:5%;width:12%;aspect-ratio:1.8;border-radius:5px;border:1px solid #000;background:linear-gradient(#5a5a60,#38383d);color:#7fe0a0;font:800 clamp(7px,1vw,10px) system-ui;letter-spacing:.06em;cursor:pointer;box-shadow:0 2px 0 #000}
+.tt-sync:disabled{opacity:.4;cursor:default}
+.tt-ss:active{transform:translateY(1px);box-shadow:none}
+.tt.live .tt-ss{color:#ffd25e}
+.tt-lcd{margin-top:6px;background:#0a1410;border:1px solid #23362c;border-radius:8px;padding:7px 10px;font:600 13px system-ui;min-height:76px}
+.tt-lcd .hd{display:flex;justify-content:space-between;font:800 11px system-ui;letter-spacing:.14em;color:#8a8;margin-bottom:2px}
+.tt-lcd .hd b{color:#ffd25e}
+.tt-lcd .t{font-weight:800;color:#e9f5ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tt-lcd .a{color:#9fb5a5;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tt-lcd .nums{display:flex;gap:12px;margin:4px 0 0;font:700 13px ui-monospace,monospace;color:#7fe0a0}
+.tt-lcd .nums span:empty{display:none}
+.mx-beats{display:flex;gap:5px;margin:5px 0 0}
+.mx-beats i{flex:1;height:6px;border-radius:3px;background:#1f2a24}
 .mx-beats i.on{background:#ffd25e;box-shadow:0 0 8px #ffd25e}
 .mx-beats i.on:first-child{background:#ff5a5a;box-shadow:0 0 8px #ff5a5a}
-.mx-strip{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:10px;align-items:end;margin-top:10px}
-.mx-knob{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;letter-spacing:.1em;color:#aaa}
-.mx-knob input{width:100%;accent-color:#ffd25e}
-.mx-knob output{font:600 11px ui-monospace,monospace;color:#ddd}
-.mx-fader{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:#aaa}
-.mx-fader input{writing-mode:vertical-lr;direction:rtl;height:110px;width:28px;accent-color:#ffd25e}
-.mx-mid{display:flex;flex-direction:column;justify-content:center;gap:10px;align-items:center;min-width:150px}
-.mx-mid .b{min-height:40px}
-.mx-mid label{font-size:13px;color:#ccc;display:flex;gap:6px;align-items:center}
-.mx-mid label input{width:18px;height:18px;min-height:0;margin:0;accent-color:#ffd25e}
-.mx-x{margin-top:14px;display:flex;align-items:center;gap:10px;font-weight:800;color:#ffd25e}
-.mx-x input{flex:1;accent-color:#ffd25e;height:28px}
-.mx-note{font-size:13px;color:#aaa;margin:10px 0 0;min-height:1.2em}
-@media (max-width:760px){.mx-grid{grid-template-columns:1fr}.mx-mid{flex-direction:row;flex-wrap:wrap}}
+/* the mixer in the middle */
+.desk{background:linear-gradient(#26262b,#151518);border:2px solid #000;border-radius:8px;padding:10px 10px 12px;box-shadow:inset 0 1px 0 #ffffff12,0 6px 18px #0009}
+.desk-name{text-align:center;font:900 13px system-ui;letter-spacing:.3em;color:#ffd25e;margin:0 0 8px}
+.chs{display:grid;grid-template-columns:1fr 14px 14px 1fr;gap:6px;align-items:stretch}
+.ch{display:flex;flex-direction:column;align-items:center;gap:6px}
+.ch .nm{font:800 11px system-ui;letter-spacing:.14em;color:#999}
+.kn{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;font:700 9px system-ui;letter-spacing:.1em;color:#aaa;cursor:ns-resize;touch-action:none;user-select:none}
+.kn .dial{--a:0deg;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#6a6a70,#2a2a2e 70%);border:2px solid #0b0b0d;box-shadow:0 2px 3px #000a,0 0 0 3px #1c1c20;position:relative;transform:rotate(var(--a))}
+.kn .dial::after{content:"";position:absolute;left:50%;top:3px;width:3px;height:12px;margin-left:-1.5px;border-radius:2px;background:#fff}
+.kn.kill .dial::after{background:#ff5a5a}
+.kn:focus-within .dial{box-shadow:0 0 0 3px #ffd25e}
+.kn output{font:600 10px ui-monospace,monospace;color:#ddd;min-height:12px}
+.kn.kill output{color:#ff5a5a}
+.sr{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;margin:0;padding:0;border:0}
+.vu{display:flex;flex-direction:column-reverse;gap:3px;padding:3px;background:#0b0b0d;border-radius:4px;align-self:stretch;justify-content:flex-start}
+.vu i{flex:1;min-height:6px;border-radius:2px;background:#13261a}
+.vu i:nth-child(n+8){background:#2b2710}
+.vu i:nth-child(n+10){background:#2a1214}
+.vu i.on{background:#3fe07a;box-shadow:0 0 6px #3fe07a}
+.vu i:nth-child(n+8).on{background:#ffd25e;box-shadow:0 0 6px #ffd25e}
+.vu i:nth-child(n+10).on{background:#ff4b4b;box-shadow:0 0 6px #ff4b4b}
+.faders{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid #333}
+.mx-fader{display:flex;flex-direction:column;align-items:center;gap:2px;font:700 10px system-ui;letter-spacing:.1em;color:#aaa}
+.mx-fader input{writing-mode:vertical-lr;direction:rtl;height:100px;width:28px;accent-color:#d9d9d9;margin:0}
+.cue{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:8px}
+.cue .go{width:64px;height:64px;border-radius:50%;border:3px solid #3a2e05;background:radial-gradient(circle at 40% 35%,#ffe58a,#e0a800 70%);color:#2a1a00;font:900 10px/1.1 system-ui;cursor:pointer;box-shadow:0 0 0 4px #1c1c20,0 3px 0 #000}
+.cue .go:disabled{filter:grayscale(1) brightness(.55);cursor:default}
+.cue .go:not(:disabled):hover{box-shadow:0 0 0 4px #1c1c20,0 0 16px #ffd25e}
+.cue .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+.cue label{font-size:12px;color:#ccc;display:flex;gap:5px;align-items:center}
+.cue label input{width:16px;height:16px;min-height:0;margin:0;accent-color:#ffd25e}
+.cue .flat{background:#2c2c32;color:#ddd;border:1px solid #444;border-radius:6px;padding:5px 9px;font:700 11px system-ui;cursor:pointer}
+.mx-x{margin-top:10px;display:flex;align-items:center;gap:8px;font:900 12px system-ui;color:#ffd25e;padding:8px;background:#0b0b0d;border-radius:6px}
+.mx-x input{flex:1;accent-color:#d9d9d9;height:26px;margin:0}
+.mx-note{font-size:13px;color:#aaa;margin:10px 0 0;min-height:1.2em;text-align:center}
+@media (max-width:900px){.mx-grid{grid-template-columns:1fr 1fr}.desk{grid-column:1/-1;grid-row:2;max-width:360px;width:100%;justify-self:center}}
 </style>
 </head>
 <body>
@@ -480,38 +517,84 @@ body.hasbar .tojb{--barh:104px}
         </div>
       </div>
     </div>
-  <div class="mixer" id="mixer" hidden aria-label="DJ mixer">
+  <div class="mixer" id="mixer" hidden aria-label="DJ decks and mixer">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+      <linearGradient id="ttPlinth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2e33"/><stop offset="1" stop-color="#161619"/></linearGradient>
+      <radialGradient id="ttVinyl"><stop offset=".3" stop-color="#1b1b1d"/><stop offset=".6" stop-color="#0c0c0d"/><stop offset=".98" stop-color="#151517"/><stop offset="1" stop-color="#333"/></radialGradient>
+      <pattern id="ttDots" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#9b9ba3"/><circle cx="4.5" cy="4.5" r="2" fill="#5d5d64"/></pattern>
+      <clipPath id="ttLbl"><circle cx="160" cy="150" r="40"/></clipPath>
+    </defs></svg>
     <div class="mx-top"><h2>DÉISE DJ</h2>
       <div class="mx-tr"><button type="button" id="mxprev" aria-label="Previous track">⏮</button><button type="button" id="mxplay" class="red" aria-label="Play">▶</button><button type="button" id="mxnext" aria-label="Next track">⏭</button><button type="button" id="mxpick" class="w">Pick for me</button></div>
       <div class="seg" role="group" aria-label="Who mixes"><button type="button" data-mxmode="auto" aria-pressed="true">Auto</button><button type="button" data-mxmode="manual" aria-pressed="false">Manual</button></div></div>
     <div class="mx-grid">
-      <div class="mx-deck" id="mxd0"><h3><span>DECK <b>A</b></span><span class="st"></span></h3>
-        <div class="t">–</div><div class="a"></div>
-        <div class="nums"><span class="bpm"></span><span class="mk"></span><span class="left"></span></div>
-        <div class="mx-beats"><i></i><i></i><i></i><i></i></div>
-        <div class="mx-strip">
-          <label class="mx-knob">TREBLE<input type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="hi"><output>0</output></label>
-          <label class="mx-knob">MID<input type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="mid"><output>0</output></label>
-          <label class="mx-knob">BASS<input type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="lo"><output>0</output></label>
-          <label class="mx-fader">VOL<input type="range" min="0" max="100" step="1" value="100" data-s="0" data-k="fader"></label>
-        </div></div>
-      <div class="mx-mid">
-        <button class="b" type="button" id="mxgo">▶ Play next on the 1</button>
-        <label><input type="checkbox" id="mxsync" checked> Sync tempo</label>
-        <button class="b alt" type="button" id="mxflat">Flat EQ</button>
+      <div class="tt" id="mxd0">
+        <div class="tt-body">
+          <svg viewBox="0 0 400 300" aria-hidden="true">
+            <rect class="plinth" x="2" y="2" width="396" height="296" rx="10"/>
+            <circle cx="22" cy="22" r="11" fill="#c9c9cf"/><circle cx="22" cy="22" r="5" fill="#8d8d94"/>
+            <circle cx="160" cy="150" r="128" fill="url(#ttDots)"/>
+            <circle cx="160" cy="150" r="121" fill="#222226"/>
+            <g class="rec"><circle cx="160" cy="150" r="117" fill="url(#ttVinyl)"/>
+              <circle cx="160" cy="150" r="112" fill="none" stroke="#ffffff10"/><circle cx="160" cy="150" r="96" fill="none" stroke="#ffffff0c"/><circle cx="160" cy="150" r="80" fill="none" stroke="#ffffff10"/><circle cx="160" cy="150" r="64" fill="none" stroke="#ffffff0c"/>
+              <path d="M160 33 A117 117 0 0 1 252 77" stroke="#ffffff22" stroke-width="10" fill="none"/>
+              <circle cx="160" cy="150" r="40" fill="#8e1621"/><text x="160" y="160" text-anchor="middle" font-size="30" font-weight="900" fill="#ffd25e" font-family="system-ui">A</text>
+              <image class="lblimg" x="120" y="110" width="80" height="80" clip-path="url(#ttLbl)" preserveAspectRatio="xMidYMid slice"/>
+              <circle cx="160" cy="150" r="4" fill="#d9d9d9"/></g>
+            <circle cx="330" cy="55" r="26" fill="#2c2c31" stroke="#0b0b0d" stroke-width="2"/>
+            <rect x="350" y="90" width="22" height="6" rx="2" fill="#555"/>
+            <g class="arm" style="transform-origin:330px 55px;transform:rotate(-14deg)">
+              <path d="M330 55 L318 150 L254 210" stroke="#d6d6dc" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="240" y="203" width="22" height="13" rx="2" fill="#1a1a1d" stroke="#d6d6dc" stroke-width="1.5" transform="rotate(-42 251 210)"/>
+              <circle cx="330" cy="55" r="12" fill="#bfbfc6"/><rect x="322" y="18" width="16" height="22" rx="3" fill="#9a9aa1"/></g>
+          </svg>
+          <div class="tt-pitch"><span>PITCH</span><input type="range" min="-8" max="8" step="0.1" value="0" data-p="0" aria-label="Deck A pitch"><output>0.0%</output></div>
+          <button type="button" class="tt-ss" data-ss="0" aria-label="Deck A start or stop">START<br>STOP</button>
+          <button type="button" class="tt-sync" data-sy="0" aria-label="Match deck A to the other deck's BPM">SYNC</button>
+        </div>
+        <div class="tt-lcd"><div class="hd"><span>DECK <b>A</b></span><span class="st"></span></div>
+          <div class="t">–</div><div class="a"></div>
+          <div class="nums"><span class="bpm"></span><span class="mk"></span><span class="left"></span></div>
+          <div class="mx-beats"><i></i><i></i><i></i><i></i></div></div>
       </div>
-      <div class="mx-deck" id="mxd1"><h3><span>DECK <b>B</b></span><span class="st"></span></h3>
-        <div class="t">–</div><div class="a"></div>
-        <div class="nums"><span class="bpm"></span><span class="mk"></span><span class="left"></span></div>
-        <div class="mx-beats"><i></i><i></i><i></i><i></i></div>
-        <div class="mx-strip">
-          <label class="mx-knob">TREBLE<input type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="hi"><output>0</output></label>
-          <label class="mx-knob">MID<input type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="mid"><output>0</output></label>
-          <label class="mx-knob">BASS<input type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="lo"><output>0</output></label>
-          <label class="mx-fader">VOL<input type="range" min="0" max="100" step="1" value="100" data-s="1" data-k="fader"></label>
-        </div></div>
+      <div class="desk">
+        <p class="desk-name">DÉISE MIX</p>
+        <div class="chs"><div class="ch"><span class="nm">A</span><label class="kn">TREBLE<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="hi" aria-label="Deck A treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="mid" aria-label="Deck A mid"><output>0</output></label><label class="kn">BASS<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="lo" aria-label="Deck A bass"><output>0</output></label></div><div class="vu" id="vu0" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="vu" id="vu1" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="ch"><span class="nm">B</span><label class="kn">TREBLE<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="hi" aria-label="Deck B treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="mid" aria-label="Deck B mid"><output>0</output></label><label class="kn">BASS<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="lo" aria-label="Deck B bass"><output>0</output></label></div></div>
+        <div class="faders"><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="0" data-k="fader" aria-label="Deck A volume">A</label><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="1" data-k="fader" aria-label="Deck B volume">B</label></div>
+        <div class="cue"><button class="go" type="button" id="mxgo">PLAY NEXT ON THE 1</button>
+          <div class="row"><label><input type="checkbox" id="mxsync" checked> Auto-sync</label><button class="flat" type="button" id="mxflat">Flat EQ</button></div></div>
+        <div class="mx-x"><span>A</span><input type="range" id="mxx" min="0" max="1000" step="1" value="0" aria-label="Crossfader"><span>B</span></div>
+      </div>
+      <div class="tt" id="mxd1">
+        <div class="tt-body">
+          <svg viewBox="0 0 400 300" aria-hidden="true">
+            <rect class="plinth" x="2" y="2" width="396" height="296" rx="10"/>
+            <circle cx="22" cy="22" r="11" fill="#c9c9cf"/><circle cx="22" cy="22" r="5" fill="#8d8d94"/>
+            <circle cx="160" cy="150" r="128" fill="url(#ttDots)"/>
+            <circle cx="160" cy="150" r="121" fill="#222226"/>
+            <g class="rec"><circle cx="160" cy="150" r="117" fill="url(#ttVinyl)"/>
+              <circle cx="160" cy="150" r="112" fill="none" stroke="#ffffff10"/><circle cx="160" cy="150" r="96" fill="none" stroke="#ffffff0c"/><circle cx="160" cy="150" r="80" fill="none" stroke="#ffffff10"/><circle cx="160" cy="150" r="64" fill="none" stroke="#ffffff0c"/>
+              <path d="M160 33 A117 117 0 0 1 252 77" stroke="#ffffff22" stroke-width="10" fill="none"/>
+              <circle cx="160" cy="150" r="40" fill="#8e1621"/><text x="160" y="160" text-anchor="middle" font-size="30" font-weight="900" fill="#ffd25e" font-family="system-ui">B</text>
+              <image class="lblimg" x="120" y="110" width="80" height="80" clip-path="url(#ttLbl)" preserveAspectRatio="xMidYMid slice"/>
+              <circle cx="160" cy="150" r="4" fill="#d9d9d9"/></g>
+            <circle cx="330" cy="55" r="26" fill="#2c2c31" stroke="#0b0b0d" stroke-width="2"/>
+            <rect x="350" y="90" width="22" height="6" rx="2" fill="#555"/>
+            <g class="arm" style="transform-origin:330px 55px;transform:rotate(-14deg)">
+              <path d="M330 55 L318 150 L254 210" stroke="#d6d6dc" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="240" y="203" width="22" height="13" rx="2" fill="#1a1a1d" stroke="#d6d6dc" stroke-width="1.5" transform="rotate(-42 251 210)"/>
+              <circle cx="330" cy="55" r="12" fill="#bfbfc6"/><rect x="322" y="18" width="16" height="22" rx="3" fill="#9a9aa1"/></g>
+          </svg>
+          <div class="tt-pitch"><span>PITCH</span><input type="range" min="-8" max="8" step="0.1" value="0" data-p="1" aria-label="Deck B pitch"><output>0.0%</output></div>
+          <button type="button" class="tt-ss" data-ss="1" aria-label="Deck B start or stop">START<br>STOP</button>
+          <button type="button" class="tt-sync" data-sy="1" aria-label="Match deck B to the other deck's BPM">SYNC</button>
+        </div>
+        <div class="tt-lcd"><div class="hd"><span>DECK <b>B</b></span><span class="st"></span></div>
+          <div class="t">–</div><div class="a"></div>
+          <div class="nums"><span class="bpm"></span><span class="mk"></span><span class="left"></span></div>
+          <div class="mx-beats"><i></i><i></i><i></i><i></i></div></div>
+      </div>
     </div>
-    <div class="mx-x"><span>A</span><input type="range" id="mxx" min="0" max="1000" step="1" value="0" aria-label="Crossfader"><span>B</span></div>
     <p class="mx-back"><button class="b alt" type="button" id="mxback">Back to the jukebox</button></p>
     <p class="mx-note" id="mxnote">Auto: the jukebox mixes on the beat and swaps the basses. Touch any control to take over a mix.</p>
   </div>
@@ -1057,7 +1140,7 @@ function rampRate(d) {
   if (Math.abs(r0 - 1) < 0.002) return;
   const t0 = performance.now();
   const id = setInterval(() => {
-    if (audio !== d) return clearInterval(id);
+    if (audio !== d || d.dataset.hand) return clearInterval(id);
     const k = Math.min(1, (performance.now() - t0) / 8000);
     d.playbackRate = r0 + (1 - r0) * k;
     if (k >= 1) clearInterval(id);
@@ -1074,7 +1157,7 @@ function loadDeck(d, t, start = 0) {
   if (realMeters || hooked.has(d)) d.crossOrigin = "anonymous"; else d.removeAttribute("crossorigin");
   d.dataset.tid = t.id;
   d.dataset.off = String(start);
-  d.defaultPlaybackRate = 1; d.playbackRate = 1;
+  d.defaultPlaybackRate = 1; d.playbackRate = 1; delete d.dataset.hand;
   d.src = streamUrl(t, d, start);
 }
 function seekTo(secs) {
@@ -1156,11 +1239,11 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
     if (p) {
       // keep the two songs' beats together: measure, and nudge the new one's speed for a moment
       [300, 1300, 2300].forEach(ms => setTimeout(() => {
-        if (audio !== d || from.paused || !from.src) return;
+        if (audio !== d || from.paused || !from.src || d.dataset.hand) return;
         const e = pos(d) - (p.startB + p.rate * (pos(from) - p.at));
         if (Math.abs(e) < 0.015 || Math.abs(e) > 1) return;
         d.playbackRate = Math.min(1.1, Math.max(0.9, p.rate * (1 - e / 0.6)));
-        setTimeout(() => { if (audio === d) d.playbackRate = p.rate; }, 600);
+        setTimeout(() => { if (audio === d && !d.dataset.hand) d.playbackRate = p.rate; }, 600);
       }, ms));
       if (!manual) setTimeout(() => rampRate(d), Math.max(secs * 1000, 3200));
     }
@@ -1411,12 +1494,17 @@ function cueIn() {
     Math.max(0, (p.at - pos()) * 1000 / (audio.playbackRate || 1) - 10));
   $("mxnote").textContent = "Coming in on the next 1…";
 }
-// what each deck shows: song, BPM (at its current speed), key, the beat it's on, time left
-let mixRaf = 0;
+// what each deck shows: song, BPM (at its current speed), key, the beat it's on, time left;
+// the record turns at 33⅓ times its pitch, the tonearm travels in as the song plays, meters show each channel
+let mixRaf = 0, mixT = 0;
+const spin = [0, 0], peak = [0, 0];
+const knobAngle = v => v <= 0 ? v / -mixer.KILL * 135 : v / 6 * 135;
 function mixLoop() {
   cancelAnimationFrame(mixRaf);
   if (!mixer.on) return;
-  const tick = () => {
+  mixT = performance.now();
+  const tick = ts => {
+    const dt = Math.min(0.1, Math.max(0, ((ts || performance.now()) - mixT) / 1000)); mixT = ts || performance.now();
     decks.forEach((d, s) => {
       const box = $("mxd" + s), t = queue.find(x => x.id === d.dataset.tid), f = t?.f;
       const playing = !!d.src && !d.paused;
@@ -1432,13 +1520,36 @@ function mixLoop() {
       let beat = -1;
       if (playing && f?.bpm) { const n = Math.floor((pos(d) - (f.bar ?? f.beat ?? 0)) / (60 / f.bpm)); beat = ((n % 4) + 4) % 4; }
       lamps.forEach((l, j) => l.classList.toggle("on", j === beat));
+      // the platter, the tonearm, the label
+      if (playing && !calm) spin[s] = (spin[s] + dt * 200 * (d.playbackRate || 1)) % 360;
+      box.querySelector(".rec").setAttribute("transform", `rotate(${spin[s].toFixed(1)} 160 150)`);
+      const arm = box.querySelector(".arm"), k0 = len ? Math.min(1, pos(d) / len) : 0;
+      const ang = playing ? (k0 * 20).toFixed(1) : -14;
+      if (arm.dataset.a !== String(ang)) { arm.dataset.a = ang; arm.style.transform = `rotate(${ang}deg)`; arm.style.transitionDuration = playing && Math.abs(ang - (+arm.dataset.was || 0)) < 2 ? "0s" : ".9s"; arm.dataset.was = ang; }
+      const img = box.querySelector(".lblimg"), want = t?.albumId ? cover(t.albumId, 160) : "";
+      if (img.dataset.src !== want) { img.dataset.src = want; want ? img.setAttribute("href", want) : img.removeAttribute("href"); img.style.display = want ? "" : "none"; }
+      // pitch slider shows how fast this deck is running
+      const pi = box.querySelector("[data-p]"), pc = ((d.playbackRate || 1) - 1) * 100;
+      if (document.activeElement !== pi && Math.abs(+pi.value - pc) > 0.05) pi.value = pc.toFixed(1);
+      pi.nextElementSibling.textContent = `${pc >= 0 ? "+" : ""}${pc.toFixed(1)}%`;
+      const fo = queue.find(x => x.id === decks[1 - s].dataset.tid)?.f;
+      box.querySelector("[data-sy]").disabled = !(f?.bpm && fo?.bpm);
+      // knobs and fader
       const k = mixer.knobs(s);
-      for (const inp of box.querySelectorAll("input[data-k]")) {
-        if (document.activeElement === inp) continue;
+      for (const inp of document.querySelectorAll(`#mixer input[data-k][data-s="${s}"]`)) {
         const v = inp.dataset.k === "fader" ? Math.round(k.fader * 100) : k[inp.dataset.k];
-        if (+inp.value !== v) inp.value = v;
-        const o = inp.parentElement.querySelector("output"); if (o) o.textContent = v <= mixer.KILL ? "KILL" : (v > 0 ? "+" : "") + v;
+        if (document.activeElement !== inp && +inp.value !== v) inp.value = v;
+        const kn = inp.closest(".kn"); if (!kn) continue;
+        const shown = +inp.value;
+        kn.querySelector(".dial").style.setProperty("--a", `${knobAngle(shown).toFixed(0)}deg`);
+        kn.classList.toggle("kill", shown <= mixer.KILL);
+        kn.querySelector("output").textContent = shown <= mixer.KILL ? "KILL" : (shown > 0 ? "+" : "") + shown;
       }
+      // level meter: 10 lights, -36 dB to 0 dB, falls back slowly like a real one
+      const lv = playing ? mixer.level(s) : 0, dbv = lv > 0 ? 20 * Math.log10(lv) : -99;
+      const n = Math.max(0, Math.min(10, Math.round((dbv + 36) / 3.6)));
+      peak[s] = n >= peak[s] ? n : Math.max(n, peak[s] - dt * 12);
+      $("vu" + s).querySelectorAll("i").forEach((l, j) => l.classList.toggle("on", j < Math.round(peak[s])));
     });
     if (document.activeElement !== $("mxx")) $("mxx").value = Math.round(mixer.x * 1000);
     const on = !audio.paused && !!now();
@@ -1465,7 +1576,49 @@ $("mixer").addEventListener("input", e => {
   mixer.knob(+inp.dataset.s, inp.dataset.k, v);
 });
 // double-click a knob to set it back to the middle
-$("mixer").addEventListener("dblclick", e => { const inp = e.target.closest("input[data-k]"); if (inp && inp.dataset.k !== "fader") { mixer.knob(+inp.dataset.s, inp.dataset.k, 0); } });
+$("mixer").addEventListener("dblclick", e => { const inp = e.target.closest(".kn")?.querySelector("input"); if (inp) { inp.value = 0; mixer.knob(+inp.dataset.s, inp.dataset.k, 0); } });
+// knobs turn like real ones: drag up or down (or use the mouse wheel, or the arrow keys once clicked)
+function turnKnob(inp, v) {
+  v = Math.max(mixer.KILL, Math.min(6, Math.round(v)));
+  if (+inp.value === v) return;
+  inp.value = v; inp.dispatchEvent(new Event("input", { bubbles: true }));
+}
+document.querySelectorAll("#mixer .kn").forEach(kn => {
+  const inp = kn.querySelector("input");
+  let y0 = 0, a0 = 0;
+  kn.addEventListener("pointerdown", e => {
+    e.preventDefault(); inp.focus({ preventScroll: true });
+    y0 = e.clientY; a0 = knobAngle(+inp.value); kn.setPointerCapture(e.pointerId);
+  });
+  kn.addEventListener("pointermove", e => {
+    if (!kn.hasPointerCapture(e.pointerId)) return;
+    const a = Math.max(-135, Math.min(135, a0 + (y0 - e.clientY) * 1.6));
+    turnKnob(inp, a <= 0 ? a / 135 * -mixer.KILL : a / 135 * 6);
+  });
+  kn.addEventListener("wheel", e => { e.preventDefault(); turnKnob(inp, +inp.value + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
+  kn.addEventListener("click", e => e.preventDefault());
+});
+// pitch: nudge a deck's speed by up to 8% (the key stays put)
+document.querySelectorAll("#mixer [data-p]").forEach(pi => pi.addEventListener("input", () => {
+  const d = decks[+pi.dataset.p]; grab();
+  d.dataset.hand = "1"; d.preservesPitch = true; d.playbackRate = 1 + pi.value / 100;
+}));
+document.querySelectorAll("#mixer [data-p]").forEach(pi => pi.addEventListener("dblclick", () => { pi.value = 0; pi.dispatchEvent(new Event("input")); }));
+// sync: set this deck's speed so its BPM matches the other deck's (half or double time counts), within 8%
+document.querySelectorAll("#mixer [data-sy]").forEach(b => b.addEventListener("click", () => {
+  const s = +b.dataset.sy, d = decks[s], o = decks[1 - s];
+  const fd = queue.find(x => x.id === d.dataset.tid)?.f, fo = queue.find(x => x.id === o.dataset.tid)?.f;
+  if (!fd?.bpm || !fo?.bpm) return;
+  const target = fo.bpm * (o.playbackRate || 1);
+  for (const m of [1, 2, 0.5]) { const r = target * m / fd.bpm; if (Math.abs(r - 1) <= 0.08) { grab(); d.dataset.hand = "1"; d.preservesPitch = true; d.playbackRate = r; return; } }
+  $("mxnote").textContent = "Those two tempos are too far apart to sync (more than 8%).";
+}));
+// start/stop: the deck on air pauses or plays; the other deck brings the next song in
+document.querySelectorAll("#mixer [data-ss]").forEach(b => b.addEventListener("click", () => {
+  const d = decks[+b.dataset.ss];
+  if (d === audio || !now()) return $("kplay").click();
+  if (mixMode === "manual") cueIn(); else $("knext").click();
+}));
 $("mxflat").addEventListener("click", () => decks.forEach((d, s) => ["lo", "mid", "hi"].forEach(k => mixer.knob(s, k, 0))));
 $("mxgo").addEventListener("click", cueIn);
 if (mixMode !== "off" && canMix()) addEventListener("pointerdown", () => { if (!mixer.on) openMixer(true); }, { once: true });
