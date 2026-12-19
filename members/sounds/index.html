@@ -788,9 +788,10 @@ let viewNow = { kind: "home" }, trail = [], tab = "home";
 let decadeCount = null;   // albums per decade, counted once a visit
 async function decadesHere() {
   if (decadeCount) return decadeCount;
-  const r = await jf.api(albumsQuery({ Limit: 3000, EnableUserData: "false", Fields: "ProductionYear" }));
+  // the search's album list has the years too, and is kept in the browser, so later visits don't wait for Jellyfin
+  const items = await loadAlbumIndex().catch(async () => (await jf.api(albumsQuery({ Limit: 3000, EnableUserData: "false", Fields: "ProductionYear", EnableTotalRecordCount: "false" }))).Items);
   decadeCount = {};
-  for (const a of r.Items) if (a.ProductionYear) { const d = Math.floor(a.ProductionYear / 10) * 10; decadeCount[d] = (decadeCount[d] || 0) + 1; }
+  for (const a of items) if (a.ProductionYear) { const d = Math.floor(a.ProductionYear / 10) * 10; decadeCount[d] = (decadeCount[d] || 0) + 1; }
   return decadeCount;
 }
 
