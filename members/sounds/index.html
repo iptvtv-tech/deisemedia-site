@@ -1678,18 +1678,46 @@ const pickState = [{ found: null, key: "" }, { found: null, key: "" }];
 const pickRow = (t, i) => `<li><span class="w"><b>${esc(t.name)}</b><small>${esc(t.artist)}</small></span>
   <span class="fx${fitsNow(t) ? " ok" : ""}">${t.f?.bpm ? `${t.f.bpm.toFixed(0)} ${esc(t.f.mkey || "")}` : ""}</span>
   <button type="button" data-pick="${i}">LOAD</button></li>`;
+// before you type: what's coming up in the queue, then songs that would mix well after the song this
+// deck will follow (close in tempo and key, same sort of music), found from the library
+const matchCache = new Map();
+function seedFor(s) { return decks[s] === audio && now() ? queue[at + 1] || now() : now(); }
+function matchesFor(s) {
+  const seed = seedFor(s); if (!seed) return [];
+  const m = matchCache.get(seed.id);
+  if (m) return m.list;
+  const entry = { list: [] }; matchCache.set(seed.id, entry);
+  if (matchCache.size > 30) matchCache.delete(matchCache.keys().next().value);
+  engine.mixFrom(seed, 24, new Set(queue.map(t => t.id))).then(list => {
+    // measured songs that fit the seed's tempo first
+    const fb = seed.f, fit = t => fb?.bpm && t.f?.bpm ? Math.max(0, 1 - tempoGap(fb.bpm, t.f.bpm) / 0.09) + (keyFits(fb.mkey, t.f.mkey) > 0 ? 0.5 : 0) : -1;
+    entry.list = list.map((t, i) => [t, fit(t) * 3 - i * 0.05]).sort((x, y) => y[1] - x[1]).map(x => x[0]).slice(0, 12);
+    pickState.forEach((_, k) => drawPick(k, false, true));
+  }).catch(() => matchCache.delete(seed.id));
+  return entry.list;
+}
 function pickList(s) {
   const st = pickState[s];
-  return st.found ?? queue.slice(Math.max(0, at + 1), at + 16);
+  if (st.found) return st.found;
+  const up = queue.slice(Math.max(0, at + 1), at + 7), ids = new Set(up.map(t => t.id));
+  st.upN = up.length;
+  return [...up, ...matchesFor(s).filter(t => !ids.has(t.id))];
 }
-function drawPick(s, force) {
+function drawPick(s, force, fresh) {
   const box = document.querySelector(`.pick[data-pk="${s}"]`), ol = box.querySelector("ol"), st = pickState[s];
-  if (ol.hidden && !force) return;
+  if (ol.hidden && !force && !fresh) return;
   const list = pickList(s);
   const key = (st.found ? "f" : "q") + at + "|" + list.map(t => t.id + (t.f?.bpm || "")).join(",");
   if (key === st.key && !force) return; st.key = key;
-  ol.innerHTML = (st.found ? "" : `<li class="sec">COMING UP IN THE QUEUE · or type to search</li>`)
-    + (list.length ? list.map(pickRow).join("") : `<li class="empty">${st.found ? "Nothing found." : "The queue's empty: type a song or artist."}</li>`);
+  if (st.found) {
+    ol.innerHTML = list.length ? list.map(pickRow).join("") : `<li class="empty">Nothing found.</li>`;
+    return;
+  }
+  const seed = seedFor(s), up = list.slice(0, st.upN), more = list.slice(st.upN);
+  ol.innerHTML = `<li class="sec">COMING UP IN THE QUEUE · or type to search</li>`
+    + (up.length ? up.map(pickRow).join("") : `<li class="empty">The queue's empty.</li>`)
+    + (seed ? `<li class="sec">GOOD MATCHES FOR ${esc(seed.name.toUpperCase())}</li>`
+      + (more.length ? more.map((t, i) => pickRow(t, st.upN + i)).join("") : `<li class="empty">Finding songs that mix well…</li>`) : "");
 }
 function openPick(s, open) {
   const box = document.querySelector(`.pick[data-pk="${s}"]`), ol = box.querySelector("ol");
