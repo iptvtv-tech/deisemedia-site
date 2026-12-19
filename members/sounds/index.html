@@ -1365,6 +1365,19 @@ function freePoints(a, b, o) {
   const startB = f0 + n * barB;
   return { k, startB, outEarly: Math.max(0, end - (first + k * barA + len)), inLate: startB - f0 };
 }
+// Where a song's sound really ends. The scan's "ends" is sometimes minutes early (it heard a long quiet
+// patch as the end: Smack My Bitch Up 3:14 of 5:43), so more than 20 s before the end it's only
+// believed when the track picture shows the rest is quiet too; with no picture, the full length.
+function endOf(t) {
+  const f = t?.f, secs = t?.secs || f?.len || 0, ends = f?.ends;
+  if (!ends || !secs || secs - ends <= 20) return ends || secs;
+  const wv = waveFor(t);
+  if (!wv || !f.len) return secs;
+  const n = wv.length >> 1, dt = f.len / n;
+  let last = -1;
+  for (let i = n - 1; i >= 0; i--) if (B36.indexOf(wv[2 * i]) / 35 >= 0.3) { last = i; break; }
+  return last < 0 ? ends : Math.min(secs, Math.max(ends, (last + 1) * dt));
+}
 function beatPlan() {
   const a = now(), b = queue[at + 1];
   // On the decks (Auto) the DJ picks the length from the style; the Blend slider plays no part
@@ -1372,10 +1385,12 @@ function beatPlan() {
   if (!canFade || (!xfade && !dj) || !a || !b) return null;
   // (the track pictures can arrive after the first look: plan again then, unless the new song is
   // already waiting on the spare deck at the old start point)
-  const w = dj && !!(waveFor(a) && waveFor(b));
-  if (plan && plan.a === a.id && plan.b === b.id && plan.xf === xfade && plan.dj === dj
-    && (plan.w === w || other().dataset.tid === b.id)) return plan.ok ? plan : null;
-  plan = { a: a.id, b: b.id, xf: xfade, dj, w, ok: false };
+  // (a "no" is never kept while either song's measurements are still on their way: the old code
+  // remembered that first "no" for the rest of the song, so the mix fell back to a plain fade)
+  const w = dj && !!(waveFor(a) && waveFor(b)), fl = a.f !== undefined && b.f !== undefined;
+  if (plan && plan.a === a.id && plan.b === b.id && plan.xf === xfade && plan.dj === dj && plan.fl === fl
+    && (plan.w === w || (plan.ok && other().dataset.tid === b.id))) return plan.ok ? plan : null;
+  plan = { a: a.id, b: b.id, xf: xfade, dj, w, fl, ok: false };
   const fa = a.f, fb = b.f;
   if (!fa?.bpm || !fb?.bpm || (fa.bpm_conf ?? 1) < 0.3 || (fb.bpm_conf ?? 1) < 0.3) return null;
   const barA = 240 / fa.bpm, barB = 240 / fb.bpm;
@@ -1385,17 +1400,17 @@ function beatPlan() {
   if (dj) {
     // dance = 32 bars, the rest 16, keys that clash 8 (about 60 s / 30 s / 15 s at 128 BPM),
     // fewer when the song is too short for that
-    const room = Math.floor((fa.ends || a.secs || 0) * 0.4 / barA);
+    const room = Math.floor(endOf(a) * 0.4 / barA);
     const want = MOVE_BARS[style] ?? 16;
     bars = [32, 16, 8, 4].filter(n => n <= want).find(n => room >= n) || Math.max(1, Math.min(want, room));
   } else {
-    const want = blendFor(fa.ends || a.secs) * (style === "long" ? 1 : 0.6);
+    const want = blendFor(endOf(a)) * (style === "long" ? 1 : 0.6);
     bars = style === "cut" ? 1 : Math.max(1, Math.round(want / barA));
     if (style === "long" && bars >= 8) bars = bars >= 16 ? 16 : 8;   // whole phrases
     else if ((style === "short" || style === "clash") && bars >= 4) bars = Math.floor(bars / 4) * 4;
   }
   const len = bars * barA;
-  const end = fa.ends || a.secs, first = fa.bar ?? fa.beat ?? 0;
+  const end = endOf(a), first = fa.bar ?? fa.beat ?? 0;
   let k = Math.floor((end - len - first) / barA);
   if (k < 2) return null;
   // start on the top of an 8-bar phrase, as near the outro as it fits
