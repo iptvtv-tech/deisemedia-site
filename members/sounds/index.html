@@ -443,7 +443,12 @@ body.djon .tojb{display:none}
 .pick-list[hidden]{display:none}
 .pick-list .sec{font:800 10px system-ui;letter-spacing:.14em;color:#888;background:none;padding:4px 4px 0}
 .dseek{display:flex;align-items:center;gap:6px;margin-top:6px;font:600 11px ui-monospace,monospace;color:#9fb5a5}
-.dseek input{flex:1;accent-color:#ffd25e;margin:0;height:18px;min-height:0}
+.dseek .strip{position:relative;flex:1;height:46px;background:#06100b;border:1px solid #1d2e24;border-radius:6px;overflow:hidden}
+.dseek canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.dseek .done{position:absolute;left:0;top:0;bottom:0;width:0;background:#00000073;pointer-events:none}
+.dseek .head{position:absolute;top:0;bottom:0;left:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 6px #fff;pointer-events:none}
+.dseek input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;min-height:0}
+.dseek .strip:has(input:focus-visible){outline:2px solid #ffd25e;outline-offset:1px}
 body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{display:none}
 .upn{margin-top:4px;font-size:11px;color:#9fb5a5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .upn b{color:#e9f5ea}
@@ -579,7 +584,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
           <div class="t">–</div><div class="a"></div>
           <div class="nums"><span class="bpm"></span><span class="mk"></span><span class="left"></span></div>
           <div class="mx-beats"><i></i><i></i><i></i><i></i></div>
-          <div class="dseek"><span class="c">0:00</span><input type="range" min="0" max="1000" value="0" data-sk="0" aria-label="Position in deck A's track"><span class="e">0:00</span></div>
+          <div class="dseek"><span class="c">0:00</span><div class="strip"><canvas aria-hidden="true"></canvas><i class="done"></i><i class="head"></i><input type="range" min="0" max="1000" value="0" data-sk="0" aria-label="Position in deck A's track"></div><span class="e">0:00</span></div>
           <div class="upn" hidden>Then on this deck: <b></b></div></div>
         <div class="pick" data-pk="0"><input type="search" placeholder="Choose a track for deck A…" autocomplete="off" aria-label="Choose a track for deck A" aria-expanded="false"><ol class="nxr-list pick-list" hidden></ol></div>
       </div>
@@ -617,7 +622,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
           <div class="t">–</div><div class="a"></div>
           <div class="nums"><span class="bpm"></span><span class="mk"></span><span class="left"></span></div>
           <div class="mx-beats"><i></i><i></i><i></i><i></i></div>
-          <div class="dseek"><span class="c">0:00</span><input type="range" min="0" max="1000" value="0" data-sk="1" aria-label="Position in deck B's track"><span class="e">0:00</span></div>
+          <div class="dseek"><span class="c">0:00</span><div class="strip"><canvas aria-hidden="true"></canvas><i class="done"></i><i class="head"></i><input type="range" min="0" max="1000" value="0" data-sk="1" aria-label="Position in deck B's track"></div><span class="e">0:00</span></div>
           <div class="upn" hidden>Then on this deck: <b></b></div></div>
         <div class="pick" data-pk="1"><input type="search" placeholder="Choose a track for deck B…" autocomplete="off" aria-label="Choose a track for deck B" aria-expanded="false"><ol class="nxr-list pick-list" hidden></ol></div>
       </div>
@@ -1559,6 +1564,9 @@ function mixLoop() {
       const sk = box.querySelector("[data-sk]");
       if (!sk.matches(":active") && document.activeElement !== sk) sk.value = len ? Math.round(pos(d) / len * 1000) : 0;
       box.querySelector(".dseek .c").textContent = mins(len ? sk.value / 1000 * len : 0);
+      drawWave(d, box, t);
+      const hp = `${(sk.value / 10).toFixed(2)}%`;
+      box.querySelector(".strip .done").style.width = hp; box.querySelector(".strip .head").style.left = hp;
       box.querySelector(".dseek .e").textContent = len ? mins(len) : "0:00";
       sk.disabled = !t;
       box.querySelector(".left").textContent = len ? `-${mins(len - pos(d))}` : "";
@@ -1766,6 +1774,56 @@ document.querySelectorAll("#mixer .pick").forEach(box => {
   });
   inp.addEventListener("blur", () => setTimeout(() => { if (!box.contains(document.activeElement)) openPick(s, false); }, 150));
 });
+// the track picture: the scan's loudness sketch (bright = loud, warm = bass-heavy), a tick on every bar's 1
+// (brighter every 8 bars), green where the beat starts and red where the outro starts
+const waves = new Map();
+let waveOff = false;
+function waveFor(t) {
+  if (!t?.f || waveOff) return null;
+  const id = songKey(t) + "|" + t.f.len;
+  if (waves.has(id)) return waves.get(id);
+  waves.set(id, null);
+  call("music-wave", { k: songKey(t), len: t.f.len }).then(r => {
+    waves.set(id, r.wave || "");
+    decks.forEach(d => { if (d.dataset.tid === t.id) d._waveKey = ""; });
+  }).catch(() => { waveOff = true; });
+  return null;
+}
+const B36 = "0123456789abcdefghijklmnopqrstuvwxyz";
+function drawWave(d, box, t) {
+  const cv = box.querySelector(".strip canvas"), w = cv.clientWidth, h = cv.clientHeight;
+  const wave = waveFor(t), f = t?.f, len = deckLen(d) || f?.len || 0;
+  const key = [t?.id, wave ? wave.length : 0, w, h, Math.round(len)].join("|");
+  if (d._waveKey === key) return; d._waveKey = key;
+  const r = devicePixelRatio || 1;
+  cv.width = Math.round(w * r); cv.height = Math.round(h * r);
+  const g = cv.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
+  if (!t || !len) return;
+  const X = secs => secs / len * w;
+  if (wave) {
+    const n = wave.length / 2, span = Math.min(len, f.len || len), bw = X(span) / n;
+    for (let i = 0; i < n; i++) {
+      const lv = B36.indexOf(wave[2 * i]) / 35, bs = B36.indexOf(wave[2 * i + 1]) / 35;
+      const bh = Math.max(1, lv * (h - 4));
+      g.fillStyle = `hsl(${(48 - bs * 40).toFixed(0)},${(70 + bs * 30).toFixed(0)}%,${(38 + lv * 26).toFixed(0)}%)`;
+      g.fillRect(i * bw, (h - bh) / 2, Math.max(1, bw - 0.4), bh);
+    }
+  } else {
+    g.fillStyle = "#1d2e24"; g.fillRect(0, h / 2 - 1, w, 2);
+  }
+  if (f?.bpm) {
+    const barLen = 240 / f.bpm, first = f.bar ?? f.beat ?? 0;
+    let k = 0;
+    for (let s = first; s < len; s += barLen, k++) {
+      const big = k % 8 === 0;
+      if (!big && barLen / len * w < 3) continue;
+      g.fillStyle = big ? "#ffffff66" : "#ffffff22";
+      g.fillRect(X(s), 0, 1, big ? h : 6);
+    }
+    g.fillStyle = "#3fe07a"; g.fillRect(X(first) - 1, 0, 2, h);
+  }
+  if (f?.outro && f.outro < len - 1) { g.fillStyle = "#ff5a5a"; g.fillRect(X(f.outro) - 1, 0, 2, h); }
+}
 document.querySelectorAll("#mixer [data-sk]").forEach(sk => sk.addEventListener("change", () => {
   const d = decks[+sk.dataset.sk], len = deckLen(d);
   if (len) seekDeck(d, sk.value / 1000 * len);
