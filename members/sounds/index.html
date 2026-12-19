@@ -434,7 +434,27 @@ body.djon .tojb{display:none}
 .cue label{font-size:12px;color:#ccc;display:flex;gap:5px;align-items:center}
 .cue label input{width:16px;height:16px;min-height:0;margin:0;accent-color:#ffd25e}
 .cue .flat{background:#2c2c32;color:#ddd;border:1px solid #444;border-radius:6px;padding:5px 9px;font:700 11px system-ui;cursor:pointer}
-.mx-x{margin-top:10px;display:flex;align-items:center;gap:8px;font:900 12px system-ui;color:#ffd25e;padding:8px;background:#0b0b0d;border-radius:6px}
+.kn.sm .dial{width:30px;height:30px}
+.kn.flt .dial::after{background:#7fd3ff}
+.ch .nm{display:flex;align-items:center;gap:5px}
+.clip{width:9px;height:9px;border-radius:50%;background:#3a1416;display:inline-block}
+.clip.on{background:#ff3b3b;box-shadow:0 0 8px #ff3b3b}
+.asg{display:flex;gap:2px;margin-top:4px}
+.asg button,.xcv button{border:1px solid #000;border-radius:4px;background:#2a2a2f;color:#aaa;font:800 8px system-ui;letter-spacing:.06em;padding:4px 5px;cursor:pointer}
+.asg button[aria-pressed=true],.xcv button[aria-pressed=true]{background:#ffd25e;color:#2a0a0e}
+.mstr{display:flex;align-items:center;gap:6px;margin-top:8px;font:800 9px system-ui;letter-spacing:.12em;color:#999}
+.mvu{flex:1;display:flex;gap:2px;height:9px;padding:2px;background:#0b0b0d;border-radius:3px}
+.mvu i{flex:1;border-radius:1px;background:#13261a}
+.mvu i:nth-child(n+9){background:#2b2710}
+.mvu i:nth-child(n+12){background:#2a1214}
+.mvu i.on{background:#3fe07a}
+.mvu i:nth-child(n+9).on{background:#ffd25e}
+.mvu i:nth-child(n+12).on{background:#ff4b4b}
+.lim{font:900 8px system-ui;padding:2px 4px;border-radius:3px;color:#555;background:#1a1a1d}
+.lim.on{color:#2a0a0e;background:#ff9b3b}
+.xcv{display:flex;align-items:center;justify-content:center;gap:3px;margin-top:10px;font:800 9px system-ui;letter-spacing:.12em;color:#999}
+.xcv span{margin-right:4px}
+.mx-x{margin-top:6px;display:flex;align-items:center;gap:8px;font:900 12px system-ui;color:#ffd25e;padding:8px;background:#0b0b0d;border-radius:6px}
 .mx-x input{flex:1;accent-color:#d9d9d9;height:26px;margin:0}
 .tt-ctl{display:flex;gap:5px;margin-top:6px}
 .tt-ctl button{flex:1;min-height:30px;border-radius:5px;border:1px solid #000;background:linear-gradient(#4a4a50,#2e2e33);color:#eee;font:800 10px system-ui;letter-spacing:.08em;cursor:pointer;box-shadow:0 2px 0 #000;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -606,9 +626,11 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
       </div>
       <div class="desk">
         <p class="desk-name">DÉISE MIX</p>
-        <div class="chs"><div class="ch"><span class="nm">A</span><label class="kn">TREBLE<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="hi" aria-label="Deck A treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="mid" aria-label="Deck A mid"><output>0</output></label><label class="kn">BASS<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="lo" aria-label="Deck A bass"><output>0</output></label></div><div class="vu" id="vu0" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="vu" id="vu1" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="ch"><span class="nm">B</span><label class="kn">TREBLE<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="hi" aria-label="Deck B treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="mid" aria-label="Deck B mid"><output>0</output></label><label class="kn">BASS<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="lo" aria-label="Deck B bass"><output>0</output></label></div></div>
-        <div class="faders"><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="0" data-k="fader" aria-label="Deck A volume">A</label><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="1" data-k="fader" aria-label="Deck B volume">B</label></div>
+        <div class="chs"><div class="ch"><span class="nm">A<i class="clip" id="clip0" title="Clipping: turn the gain down"></i></span><label class="kn sm">GAIN<span class="dial"></span><input class="sr" type="range" min="-12" max="12" step="1" value="0" data-s="0" data-k="gain" aria-label="Deck A gain"><output>0</output></label><label class="kn">TREBLE<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="hi" aria-label="Deck A treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="mid" aria-label="Deck A mid"><output>0</output></label><label class="kn">BASS<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="lo" aria-label="Deck A bass"><output>0</output></label><label class="kn sm">FILTER<span class="dial"></span><input class="sr" type="range" min="-100" max="100" step="2" value="0" data-s="0" data-k="filt" aria-label="Deck A filter"><output>0</output></label></div><div class="vu" id="vu0" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="vu" id="vu1" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="ch"><span class="nm">B<i class="clip" id="clip1" title="Clipping: turn the gain down"></i></span><label class="kn sm">GAIN<span class="dial"></span><input class="sr" type="range" min="-12" max="12" step="1" value="0" data-s="1" data-k="gain" aria-label="Deck B gain"><output>0</output></label><label class="kn">TREBLE<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="hi" aria-label="Deck B treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="mid" aria-label="Deck B mid"><output>0</output></label><label class="kn">BASS<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="lo" aria-label="Deck B bass"><output>0</output></label><label class="kn sm">FILTER<span class="dial"></span><input class="sr" type="range" min="-100" max="100" step="2" value="0" data-s="1" data-k="filt" aria-label="Deck B filter"><output>0</output></label></div></div>
+        <div class="faders"><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="0" data-k="fader" aria-label="Deck A volume">A<span class="asg" role="group" aria-label="Deck A crossfader assign" data-asg="0"><button type="button" data-a="A">A</button><button type="button" data-a="THRU">THRU</button><button type="button" data-a="B">B</button></span></label><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="1" data-k="fader" aria-label="Deck B volume">B<span class="asg" role="group" aria-label="Deck B crossfader assign" data-asg="1"><button type="button" data-a="A">A</button><button type="button" data-a="THRU">THRU</button><button type="button" data-a="B">B</button></span></label></div>
+        <div class="mstr"><span>MASTER</span><span class="mvu" id="mvu" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b class="lim" id="mlim" title="The limiter is holding the peaks down">LIMIT</b></div>
         <div class="cue"><div class="row"><label><input type="checkbox" id="mxsync" checked> Start on the beat</label><button class="flat" type="button" id="mxflat">Flat EQ</button></div></div>
+        <div class="xcv" role="group" aria-label="Crossfader curve"><span>CURVE</span><button type="button" data-cv="smooth" title="Equal power: for long blends">SMOOTH</button><button type="button" data-cv="linear">LINEAR</button><button type="button" data-cv="sharp" title="Cuts in at the very ends: for quick cuts">SHARP</button></div>
         <div class="mx-x"><span>A</span><input type="range" id="mxx" min="0" max="1000" step="1" value="0" aria-label="Crossfader"><span>B</span></div>
       </div>
       <div class="tt" id="mxd1">
@@ -1221,18 +1243,36 @@ function beatPlan() {
   const fa = a.f, fb = b.f;
   if (!fa?.bpm || !fb?.bpm || (fa.bpm_conf ?? 1) < 0.3 || (fb.bpm_conf ?? 1) < 0.3) return null;
   const barA = 240 / fa.bpm, barB = 240 / fb.bpm;
-  const bars = Math.max(1, Math.round(blendFor(fa.ends || a.secs) / barA)), len = bars * barA;
+  // the style: a long EQ blend for dance music, shorter for the rest, a quick cut on the 1 when keys clash
+  const style = mixStyle(a, b);
+  const want = blendFor(fa.ends || a.secs) * (style === "long" ? 1 : 0.6);
+  let bars = style === "cut" ? 1 : Math.max(1, Math.round(want / barA));
+  if (style === "long" && bars >= 8) bars = bars >= 16 ? 16 : 8;   // whole phrases
+  else if (style === "short" && bars >= 4) bars = Math.floor(bars / 4) * 4;
+  const len = bars * barA;
   const end = fa.ends || a.secs, first = fa.bar ?? fa.beat ?? 0;
-  const k = Math.floor((end - len - first) / barA);
+  let k = Math.floor((end - len - first) / barA);
   if (k < 2) return null;
+  // start on the top of an 8-bar phrase, as near the outro as it fits
+  const kp = Math.floor(k / 8) * 8, kOut = fa.outro ? Math.ceil((fa.outro - first) / barA) : 0;
+  if (kp >= 2 && kp >= kOut - 8) k = kp;
   // the new song's first "1" after any silence at its start
   const startB = firstOne(b);
   let rate = 1;
   for (const m of [1, 2, 0.5]) { const r = fa.bpm * m / fb.bpm; if (Math.abs(r - 1) <= 0.06) { rate = r; break; } }
-  Object.assign(plan, { ok: true, at: first + k * barA, len, bars, startB, rate });
+  Object.assign(plan, { ok: true, at: first + k * barA, len, bars, startB, rate, style, sweep: style === "long" && (fa.energy ?? 0.5) >= (fb.energy ?? 0.5) - 0.1 });
   return plan;
 }
 function noBeat() { clearTimeout(beatTimer); beatTimer = 0; }
+// how the Auto DJ mixes two records: "long" club EQ blend for dance music, "short" for the rest,
+// "cut" straight over on the 1 when their keys clash (a long blend would sound out of tune)
+const DANCE = /house|techno|trance|dance|electro|edm|drum|bass|garage|disco|club|electronic|dubstep|hardstyle|breakbeat|eurodance|jungle/i;
+function mixStyle(a, b) {
+  const fa = a?.f, fb = b?.f;
+  if (fa?.mkey && fb?.mkey && keyFits(fa.mkey, fb.mkey) <= 0) return "cut";
+  const dance = t => (t?.genres || []).some(g => DANCE.test(g));
+  return dance(a) && dance(b) ? "long" : dance(a) || dance(b) ? (((fa?.energy ?? 0) + (fb?.energy ?? 0)) / 2 > 0.6 ? "long" : "short") : "short";
+}
 // a song's first "1" after any silence at its start (0 when it hasn't been measured)
 function firstOne(t) {
   const f = t?.f; if (!f?.bpm) return 0;
@@ -1316,7 +1356,7 @@ function endFade() {
   const gone = fading.from;
   clearInterval(fading.timer); clearDeck(gone); fading = null;
   audio.volume = vv();
-  if (mixOn()) { mixer.reset(gone); mixer.setX(mixer.x); }
+  if (mixOn()) { mixer.settle(gone, audio); mixer.reset(gone); mixer.setX(mixer.x); }
 }
 // Start the next song on the spare deck and blend into it over `secs` seconds
 function blendTo(i, secs, p = null, fromStart = false, manual = false) {
@@ -1343,11 +1383,14 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
       watchEnd(from);
     } else if (secs > 0) {
       const t0 = performance.now();
-      // the basses swap halfway, on a bar
-      const swap = p && p.bars > 1 ? Math.round(p.bars / 2) / p.bars : 0.5;
+      // the basses swap on a bar: halfway for a short blend, later in a long club blend
+      const style = p?.style || (secs >= 12 ? "long" : "short");
+      const half = style === "long" ? 0.55 : 0.5;
+      const swap = p && p.bars > 1 ? Math.max(1, Math.round(p.bars * half)) / p.bars : half;
+      const mix = { style, swap, sweep: p?.sweep ?? style === "long" };
       fading = { from, timer: setInterval(() => {
         const k = Math.min(1, (performance.now() - t0) / (secs * 1000));
-        if (mixOn()) mixer.step(from, audio, k, swap);
+        if (mixOn()) mixer.step(from, audio, k, mix);
         else {
           // equal-power curve: the overall loudness stays level through the blend
           from.volume = vv(from) * Math.cos(k * Math.PI / 2);
@@ -1628,7 +1671,8 @@ function cueIn() {
 // the record turns at 33⅓ times its pitch, the tonearm travels in as the song plays, meters show each channel
 let mixRaf = 0, mixT = 0;
 const spin = [0, 0], peak = [0, 0];
-const knobAngle = v => v <= 0 ? v / -mixer.KILL * 135 : v / 6 * 135;
+const knobAngle = (v, k = "lo") => k === "gain" ? v / 12 * 135 : k === "filt" ? v / 100 * 135 : v <= 0 ? v / -mixer.KILL * 135 : v / 6 * 135;
+const knobText = (v, k) => k === "filt" ? (Math.abs(v) <= 3 ? "OFF" : v < 0 ? "LOW" : "HIGH") : k === "gain" ? `${v > 0 ? "+" : ""}${v}dB` : v <= mixer.KILL ? "KILL" : (v > 0 ? "+" : "") + v;
 function mixLoop() {
   cancelAnimationFrame(mixRaf);
   if (!mixer.on) return;
@@ -1679,13 +1723,14 @@ function mixLoop() {
       // knobs and fader
       const k = mixer.knobs(s);
       for (const inp of document.querySelectorAll(`#mixer input[data-k][data-s="${s}"]`)) {
-        const v = inp.dataset.k === "fader" ? Math.round(k.fader * 100) : k[inp.dataset.k];
+        const kk = inp.dataset.k, v = kk === "fader" ? Math.round(k.fader * 100) : kk === "filt" ? Math.round(k.filt * 100) : k[kk];
         if (document.activeElement !== inp && +inp.value !== v) inp.value = v;
         const kn = inp.closest(".kn"); if (!kn) continue;
         const shown = +inp.value;
-        kn.querySelector(".dial").style.setProperty("--a", `${knobAngle(shown).toFixed(0)}deg`);
-        kn.classList.toggle("kill", shown <= mixer.KILL);
-        kn.querySelector("output").textContent = shown <= mixer.KILL ? "KILL" : (shown > 0 ? "+" : "") + shown;
+        kn.querySelector(".dial").style.setProperty("--a", `${knobAngle(shown, kk).toFixed(0)}deg`);
+        kn.classList.toggle("kill", ["lo", "mid", "hi"].includes(kk) && shown <= mixer.KILL);
+        kn.classList.toggle("flt", kk === "filt" && Math.abs(shown) > 3);
+        kn.querySelector("output").textContent = knobText(shown, kk);
       }
       // level meter: 10 lights, -36 dB to 0 dB, falls back slowly like a real one
       const lv = playing ? mixer.level(s) : 0, dbv = lv > 0 ? 20 * Math.log10(lv) : -99;
@@ -1693,6 +1738,8 @@ function mixLoop() {
       peak[s] = n >= peak[s] ? n : Math.max(n, peak[s] - dt * 12);
       $("vu" + s).querySelectorAll("i").forEach((l, j) => l.classList.toggle("on", j < Math.round(peak[s])));
     });
+    for (const s of [0, 1]) { const c = $("clip" + s); if (mixer.level(s) >= 0.99) c._t = performance.now(); c.classList.toggle("on", performance.now() - (c._t || 0) < 900); }
+    { const m = mixer.masterLevel(), n = Math.max(0, Math.min(12, Math.round((20 * Math.log10(m || 1e-6) + 36) / 3))); $("mvu").querySelectorAll("i").forEach((l, j) => l.classList.toggle("on", j < n)); $("mlim").classList.toggle("on", mixer.limiting()); }
     if (handMix()) follow();
     drawBrowser();
     decks.forEach((d, s) => { const u = $("mxd" + s).querySelector(".upn"), t = !handMix() && d === audio && now() ? queue[at + 2] : null;
@@ -1714,14 +1761,22 @@ $("mixer").addEventListener("input", e => {
   if (inp.id === "mxx") { setManual(); mixer.setX(inp.value / 1000); return; }
   if (!inp.dataset.k) return;
   if (inp.dataset.k === "fader") setManual(); else grab();
-  const v = inp.dataset.k === "fader" ? inp.value / 100 : +inp.value;
+  const v = inp.dataset.k === "fader" ? inp.value / 100 : inp.dataset.k === "filt" ? inp.value / 100 : +inp.value;
   mixer.knob(+inp.dataset.s, inp.dataset.k, v);
 });
 // double-click a knob to set it back to the middle
 $("mixer").addEventListener("dblclick", e => { const inp = e.target.closest(".kn")?.querySelector("input"); if (inp) { inp.value = 0; mixer.knob(+inp.dataset.s, inp.dataset.k, 0); } });
+// crossfader curve and each channel's assign switch (A / THRU / B), kept per browser
+function drawXsw() {
+  document.querySelectorAll("[data-cv]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.cv === mixer.curve)));
+  document.querySelectorAll("[data-asg]").forEach(g => g.querySelectorAll("[data-a]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.a === mixer.assign(+g.dataset.asg)))));
+}
+document.querySelectorAll("[data-cv]").forEach(b => b.addEventListener("click", () => { mixer.setCurve(b.dataset.cv); drawXsw(); }));
+document.querySelectorAll("[data-asg] [data-a]").forEach(b => b.addEventListener("click", e => { e.preventDefault(); mixer.setAssign(+b.closest("[data-asg]").dataset.asg, b.dataset.a); drawXsw(); }));
+drawXsw();
 // knobs turn like real ones: drag up or down (or use the mouse wheel, or the arrow keys once clicked)
 function turnKnob(inp, v) {
-  v = Math.max(mixer.KILL, Math.min(6, Math.round(v)));
+  v = Math.max(+inp.min, Math.min(+inp.max, Math.round(v / (+inp.step || 1)) * (+inp.step || 1)));
   if (+inp.value === v) return;
   inp.value = v; inp.dispatchEvent(new Event("input", { bubbles: true }));
 }
@@ -1730,14 +1785,15 @@ document.querySelectorAll("#mixer .kn").forEach(kn => {
   let y0 = 0, a0 = 0;
   kn.addEventListener("pointerdown", e => {
     e.preventDefault(); inp.focus({ preventScroll: true });
-    y0 = e.clientY; a0 = knobAngle(+inp.value); kn.setPointerCapture(e.pointerId);
+    y0 = e.clientY; a0 = knobAngle(+inp.value, inp.dataset.k); kn.setPointerCapture(e.pointerId);
   });
   kn.addEventListener("pointermove", e => {
     if (!kn.hasPointerCapture(e.pointerId)) return;
     const a = Math.max(-135, Math.min(135, a0 + (y0 - e.clientY) * 1.6));
-    turnKnob(inp, a <= 0 ? a / 135 * -mixer.KILL : a / 135 * 6);
+    const k = inp.dataset.k;
+    turnKnob(inp, k === "gain" ? a / 135 * 12 : k === "filt" ? a / 135 * 100 : a <= 0 ? a / 135 * -mixer.KILL : a / 135 * 6);
   });
-  kn.addEventListener("wheel", e => { e.preventDefault(); turnKnob(inp, +inp.value + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
+  kn.addEventListener("wheel", e => { e.preventDefault(); turnKnob(inp, +inp.value + (e.deltaY < 0 ? 1 : -1) * (inp.dataset.k === "filt" ? 4 : 1)); }, { passive: false });
   kn.addEventListener("click", e => e.preventDefault());
 });
 // pitch: nudge a deck's speed by up to 8% (the key stays put)
@@ -1894,7 +1950,7 @@ document.querySelectorAll("#mixer [data-sk]").forEach(sk => sk.addEventListener(
 // happens by itself. The bottom bar, lock screen and Jellyfin's "now playing" follow the louder deck.
 const AB = s => "AB"[s];
 const mxNote = txt => { $("mxnote").textContent = txt; };
-const weightOf = s => { const k = mixer.knobs(s); return k.fader * (s === 0 ? Math.cos(mixer.x * Math.PI / 2) : Math.sin(mixer.x * Math.PI / 2)); };
+const weightOf = s => mixer.weight(s);
 const isOut = s => !!decks[s].src && !decks[s].paused && weightOf(s) > 0.05;
 // the deck to put a record on: one that isn't playing, the quieter one if both are free
 function freeDeck() {
@@ -2054,7 +2110,24 @@ document.querySelectorAll("#mixer [data-bend]").forEach(b => {
   b.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); bend(s, dir, true); } });
   b.addEventListener("keyup", () => bend(s, dir, false));
 });
-$("mxflat").addEventListener("click", () => decks.forEach((d, s) => ["lo", "mid", "hi"].forEach(k => mixer.knob(s, k, 0))));
+// ── one control surface for every way of playing the decks ──
+// The buttons above use these, and a USB DJ controller (Web MIDI, planned) will map its jog wheels,
+// faders and knobs onto the same calls, so it behaves exactly like the screen.
+const djSurface = Object.freeze({
+  start: s => { setManual(); mStart(s); },
+  cue: s => { setManual(); mCue(s); },
+  sync: s => { setManual(); mSync(s); },
+  bend: (s, dir, on) => bend(s, dir, on),
+  load: (s, t) => deckLoad(s, t),
+  pitch: (s, pct) => { const pi = document.querySelector(`#mixer [data-p="${s}"]`); pi.value = Math.max(-8, Math.min(8, pct)); pi.dispatchEvent(new Event("input")); },
+  knob: (s, k, v) => { const inp = document.querySelector(`#mixer input[data-s="${s}"][data-k="${k}"]`); if (!inp) return; inp.value = v; inp.dispatchEvent(new Event("input", { bubbles: true })); },
+  crossfader: v => { const x = $("mxx"); x.value = Math.round(Math.max(0, Math.min(1, v)) * 1000); x.dispatchEvent(new Event("input", { bubbles: true })); },
+  curve: c => { mixer.setCurve(c); drawXsw(); },
+  assign: (s, a) => { mixer.setAssign(s, a); drawXsw(); },
+  state: () => ({ mode: mixMode, x: mixer.x, decks: decks.map((d, s) => ({ track: trackOn(d)?.name || null, playing: !d.paused, pos: pos(d), rate: d.playbackRate, knobs: mixer.knobs(s) })) }),
+});
+window.deiseDJ = djSurface;
+$("mxflat").addEventListener("click", () => decks.forEach((d, s) => ["lo", "mid", "hi", "filt"].forEach(k => mixer.knob(s, k, 0))));
 if (mixMode !== "off" && canMix()) addEventListener("pointerdown", () => { if (!mixer.on) openMixer(true); }, { once: true });
 
 function hookRadio(el) {
