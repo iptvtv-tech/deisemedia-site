@@ -104,12 +104,20 @@ export function score(c, seeds, recent) {
 // Pick n songs from the ranked candidates: no repeats, one artist never twice in a row,
 // and at most 3 songs by any one artist in a mix of 20.
 // With a set tempo (`tempo`), the rules come in this order:
+//   0. with seeds, it must sound like them (same artist or a genre in common), if anything does
 //   1. the song must be within 4% of the set's tempo (then 8%, then the nearest there is)
-//   2. then it should sound right: same sort of music, artist, decade (the score)
+//   2. then the best fit: same sort of music, artist, decade (the score)
 //   3. then the best key match with the song before
 // and after each song the set's tempo climbs a little (step), up to its top (max).
 // measuredOnly: only songs the server has measured (the DJ decks beat-mix every change).
 export function choose(cands, seeds, n, { exclude = new Set(), rand = Math.random, tempo = null, measuredOnly = false } = {}) {
+  // "Sounds like the seeds": same artist, or at least one genre in common. With seeds this is a
+  // gate that comes before tempo: when nothing that sounds right fits the tempo, the tempo gives
+  // way (nearest there is), never the sound. Only if nothing at all sounds right does it open up.
+  const seedArtists = new Set(seeds.map(artistKey).filter(Boolean));
+  const seedGenres = new Set(seeds.flatMap(t => t.genres.map(g => g.toLowerCase())));
+  const soundsRight = c => seedArtists.has(artistKey(c)) || c.genres.some(g => seedGenres.has(g.toLowerCase()));
+  const gates = seeds.length && (seedGenres.size || seedArtists.size) ? [soundsRight, () => true] : [() => true];
   const hist = history.get();
   const recent = new Map(hist.map((id, i) => [id, i / hist.length]));
   const usedKeys = new Set([...seeds].map(songKey));
@@ -141,9 +149,9 @@ export function choose(cands, seeds, n, { exclude = new Set(), rand = Math.rando
   while (out.length < n) {
     let pick = null;
     // tempo first, then the artist rules; loosen a rule only when nothing fits
-    tiers: for (const tier of tempoTiers()) for (const rule of artistRules) {
+    tiers: for (const gate of gates) for (const tier of tempoTiers()) for (const rule of artistRules) {
       const ok = [];
-      for (const r of ranked) { if (!usedKeys.has(songKey(r.c)) && tier(r.c) && rule(r.c)) { ok.push(r); if (ok.length >= 40) break; } }
+      for (const r of ranked) { if (!usedKeys.has(songKey(r.c)) && gate(r.c) && tier(r.c) && rule(r.c)) { ok.push(r); if (ok.length >= 40) break; } }
       if (!ok.length) continue;
       const val = r => tempo
         ? r.s + keyFits(prev?.f?.mkey, r.c.f?.mkey) * 0.8 + (tempo.target && r.c.f?.bpm ? (1 - gap(r.c) / WIDE) * 3 : 0)
