@@ -1298,12 +1298,14 @@ function beatPlan() {
   return plan;
 }
 function noBeat() { clearTimeout(beatTimer); beatTimer = 0; }
-// how the Auto DJ mixes two records: "long" club EQ blend for dance music, "short" for the rest,
-// "cut" straight over on the 1 when their keys clash (a long blend would sound out of tune)
+// how the Auto DJ mixes two records: "long" club EQ blend for dance music, "short" for the rest
+// and for keys that clash
 const DANCE = /house|techno|trance|dance|electro|edm|drum|bass|garage|disco|club|electronic|dubstep|hardstyle|breakbeat|eurodance|jungle/i;
 function mixStyle(a, b) {
   const fa = a?.f, fb = b?.f;
-  if (fa?.mkey && fb?.mkey && keyFits(fa.mkey, fb.mkey) <= 0) return "cut";
+  // keys that clash get a short blend (a long one would sound out of tune). Most pairs of songs
+  // aren't in matching keys, so this must never become a cut, or the Auto DJ would hardly mix at all.
+  if (fa?.mkey && fb?.mkey && keyFits(fa.mkey, fb.mkey) <= 0) return "short";
   const dance = t => (t?.genres || []).some(g => DANCE.test(g));
   return dance(a) && dance(b) ? "long" : dance(a) || dance(b) ? (((fa?.energy ?? 0) + (fb?.energy ?? 0)) / 2 > 0.6 ? "long" : "short") : "short";
 }
