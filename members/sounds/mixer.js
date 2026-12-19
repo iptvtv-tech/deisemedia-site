@@ -127,21 +127,48 @@ export function makeMixer({ ctx, out, decks }) {
     //  long  – a club EQ blend: the new record comes in with its bass cut and mids low (its highs first),
     //          the basses swap on a bar, then the old record's mids and highs roll away (and a filter sweep
     //          takes it out if `sweep`)
-    //  short – a quicker blend with the bass swap
+    //  short – a quicker blend with the bass swap (also "bass": the bass-swap move)
+    //  eq3   – three-band blend, treble then mids then bass
+    //  filter – the old record thins away under a high-pass filter (keys that clash)
+    //  drop  – the old record closes down under a low-pass, the new one slams in on the 1
+    //  mid   – the mids swap halfway (vocals never clash), the basses later
     //  cut   – straight over on the 1
     step(from, to, k, mix) {
       const { style = "short", swap = 0.5, sweep = false } = typeof mix === "number" ? { swap: mix } : (mix || {});
       const a = side(from), b = side(to);
       const lin = (k0, k1) => Math.min(1, Math.max(0, (k - k0) / (k1 - k0)));
       // the crossfader: the curve the DJ picked does the rest
-      let xx = style === "cut" ? (k < 0.5 ? 0 : 1) : style === "long" ? lin(0, 0.35) : k;
+      // (in the EQ blends the crossfader goes to the middle, so both records play while the knobs
+      // hand the bands over, and only moves fully across at the end)
+      const mid2 = (a0, a1, b0) => 0.5 * lin(a0, a1) + 0.5 * lin(b0, 1);
+      const XX = { cut: k < 0.5 ? 0 : 1, long: mid2(0, 0.35, 0.85), eq3: mid2(0, 0.25, 0.85), mid: mid2(0, 0.3, 0.8), drop: k < 0.97 ? 0 : 1 };
+      let xx = XX[style] ?? k;
       x = a === 0 ? xx : 1 - xx;
       if (b === a) x = b;
       // a deck on THRU isn't on the crossfader: the channel faders do the fade for it
-      const fFrom = assign[a] === "THRU" ? (style === "cut" ? (k < 0.5 ? 1 : 0) : 1 - lin(style === "long" ? 0.75 : 0.5, 1)) : 1;
-      const fTo = assign[b] === "THRU" ? (style === "cut" ? (k < 0.5 ? 0 : 1) : lin(0, style === "long" ? 0.3 : 0.5)) : 1;
+      const hard = style === "cut" || style === "drop", at = style === "drop" ? 0.97 : 0.5;
+      const fFrom = assign[a] === "THRU" ? (hard ? (k < at ? 1 : 0) : 1 - lin(style === "long" || style === "eq3" ? 0.75 : 0.5, 1)) : 1;
+      const fTo = assign[b] === "THRU" ? (hard ? (k < at ? 0 : 1) : lin(0, style === "long" || style === "eq3" ? 0.3 : 0.5)) : 1;
       const swapped = k >= swap;
-      if (style === "long") {
+      const K = KILL;
+      if (style === "eq3") {
+        // three-band: the new record comes in treble first, then its mids, then its bass on the swap;
+        // the old one hands back its bass on the swap, then its mids, then its treble
+        apply(to, { hi: K + (0 - K) * lin(0, 0.25), mid: K + (0 - K) * lin(0.25, 0.5), lo: swapped ? 0 : K, fader: ui[b].fader * fTo });
+        apply(from, { lo: swapped ? K : 0, mid: K * lin(Math.max(swap, 0.6), 0.85), hi: K * lin(0.8, 1), fader: ui[a].fader * fFrom });
+      } else if (style === "filter") {
+        // filter fade: the old record thins away under a rising high-pass while the new one rises
+        apply(from, { filt: 0.85 * lin(0, 1), lo: swapped ? K : 0, fader: ui[a].fader * fFrom });
+        apply(to, { lo: swapped ? 0 : K, fader: ui[b].fader * fTo });
+      } else if (style === "drop") {
+        // filter drop: the old record closes down under a low-pass, then the new one slams in on the 1
+        apply(from, { filt: -0.85 * lin(0, 0.95), fader: ui[a].fader * fFrom });
+        apply(to, { fader: ui[b].fader * fTo });
+      } else if (style === "mid") {
+        // mid swap: the mids (the vocals) change over halfway so two voices never fight, the basses later
+        apply(to, { mid: swapped ? 0 : K, lo: k >= 0.75 ? 0 : K, fader: ui[b].fader * fTo });
+        apply(from, { mid: swapped ? K : 0, lo: k >= 0.75 ? K : 0, hi: K * lin(0.75, 1), fader: ui[a].fader * fFrom });
+      } else if (style === "long") {
         apply(to, { lo: swapped ? 0 : KILL, mid: -12 + 12 * lin(0.15, swap), fader: ui[b].fader * fTo });
         apply(from, {
           lo: swapped ? KILL : 0,
