@@ -1425,8 +1425,11 @@ function fadeWhy(a, b) {
 }
 function noBeat() { clearTimeout(beatTimer); beatTimer = 0; }
 // The Auto DJ's five moves on the decks, and how many bars each one takes
-const MOVE_BARS = { eq3: 32, bass: 16, filter: 16, drop: 4, mid: 16, long: 32, short: 16, clash: 8, cut: 1 };
-let lastMove = "";
+const MOVE_BARS = { eq3: 32, bass: 16, filter: 16, drop: 8, mid: 16, long: 32, short: 16, clash: 8, cut: 1 };
+let lastMove = "", sinceDrop = 9;
+// energy is a rank across the library (0-100), so a jump of 30 is a real lift; and a drop is a treat,
+// not a habit: at most one in every four mixes (it's the shortest move, the new record slams in at the end)
+const DROP_LIFT = 30, DROP_EVERY = 4;
 // pick the move for this pair: a clash of keys → filter fade; a clear lift in energy → filter drop;
 // two dance records → three-band blend; one → bass swap; neither (vocals, bands) → mid swap.
 // Never the same move twice running.
@@ -1435,8 +1438,8 @@ function pickMove(a, b) {
   const clash = fa?.mkey && fb?.mkey && keyFits(fa.mkey, fb.mkey) <= 0;
   const dance = t => (t?.genres || []).some(g => DANCE.test(g));
   const lift = fa?.energy != null && fb?.energy != null ? fb.energy - fa.energy : 0;
-  let m = clash ? "filter" : lift >= 15 ? "drop" : dance(a) && dance(b) ? "eq3" : dance(a) || dance(b) ? "bass" : "mid";
-  if (m === lastMove) m = { eq3: "bass", bass: "eq3", filter: "drop", drop: "filter", mid: "bass" }[m];
+  let m = clash ? "filter" : lift >= DROP_LIFT && sinceDrop >= DROP_EVERY ? "drop" : dance(a) && dance(b) ? "eq3" : dance(a) || dance(b) ? "bass" : "mid";
+  if (m === lastMove) m = { eq3: "bass", bass: "eq3", filter: sinceDrop >= DROP_EVERY ? "drop" : "bass", drop: "filter", mid: "bass" }[m];
   return m;
 }
 // how the Auto DJ mixes two records: "long" club EQ blend for dance music, "short" for the rest
@@ -1565,6 +1568,7 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
       const style = p?.style || (secs >= 12 ? "long" : "short");
       const half = style === "long" || style === "eq3" ? 0.55 : 0.5;
       lastMove = p?.style || "fade";
+      sinceDrop = lastMove === "drop" ? 0 : sinceDrop + 1;
       const swap = p && p.bars > 1 ? Math.max(1, Math.round(p.bars * half)) / p.bars : half;
       const mix = { style, swap, sweep: p?.sweep ?? style === "long" };
       fading = { from, timer: setInterval(() => {
