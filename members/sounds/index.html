@@ -884,6 +884,49 @@ async function render(v) {
   } catch (err) { if (gen === renderGen) lost(err); }
 }
 let renderGen = 0;
+// answers kept for 10 minutes, so going Back (or opening the same album again) is instant
+const memoStore = new Map();
+function memo(key, f, ttl = 600e3) {
+  const hit = memoStore.get(key);
+  if (hit && Date.now() - hit.at < ttl) return hit.p;
+  const p = f(); memoStore.set(key, { at: Date.now(), p });
+  p.catch(() => memoStore.delete(key));
+  if (memoStore.size > 200) memoStore.delete(memoStore.keys().next().value);
+  return p;
+}
+function albumHtml(al, songs) {
+  const total = songs ? songs.reduce((s, t) => s + t.secs, 0) : 0;
+  const artistId = artistOf(al);
+  const fav = !!al.UserData?.IsFavorite;
+  const genres = tidyGenres(al.Genres).slice(0, 5);
+  const label = al.Studios?.[0]?.Name;
+  const bits = songs ? [al.ProductionYear, `${songs.length} tracks`, `${Math.round(total / 60)} min`, label] : [al.ProductionYear];
+  return `<div class="albumview"><div class="cvbig">${albumArt(al, 440)}</div><div>
+      <h2>${esc(al.Name)}</h2><p class="muted">${artistId ? `<button class="linkbtn" type="button" data-artist="${esc(artistId)}" data-name="${esc(al.AlbumArtist)}">${esc(al.AlbumArtist)}</button>${bits.some(Boolean) ? " · " : ""}` : esc(al.AlbumArtist ? `${al.AlbumArtist} · ` : "")}${esc(bits.filter(Boolean).join(" · "))}</p>
+      ${genres.length ? `<div class="gtags">${genres.map(g => `<span>${esc(g)}</span>`).join("")}</div>` : ""}
+      ${songs ? `<div class="acts"><button class="b" type="button" data-playl="album">▶ Play</button><button class="b alt" type="button" data-shufl="album">Shuffle</button><button class="b alt" type="button" data-mixl="album">✦ Mix like this</button><button class="b alt" type="button" data-queuel="album">+ Queue all</button><button class="b alt" type="button" data-fav="${esc(al.Id)}" aria-pressed="${fav}">♥ ${fav ? "Hearted" : "Heart it"}</button></div>
+      ${al.Overview ? `<div class="about"><h3>About this album</h3>${bio(al.Overview)}</div>` : ""}
+      ${trackList("album", songs)}` : `<p class="muted">Fetching the tracks…</p>`}</div></div>`;
+}
+function artistHero(id, info, name, count) {
+  const facts = artistFacts(info);
+  const genres = tidyGenres(info?.Genres).slice(0, 6);
+  const backdrop = info?.BackdropImageTags?.length ? `${state.server}/Items/${encodeURIComponent(id)}/Images/Backdrop/0?fillWidth=1400&quality=70` : "";
+  const logo = info?.ImageTags?.Logo ? `${state.server}/Items/${encodeURIComponent(id)}/Images/Logo?fillWidth=480&quality=90` : "";
+  const line = [...facts, count != null ? `${count} album${count === 1 ? "" : "s"} here` : ""].filter(Boolean);
+  return `<div class="hero"${backdrop ? ` style="--bd:url('${esc(backdrop)}')"` : ""}>
+      <span class="av">${sleeve(name)}${coverImg(id, 320)}</span>
+      <div class="hinfo">${logo ? `<img class="logo" src="${esc(logo)}" alt="${esc(name)}" onerror="this.replaceWith(Object.assign(document.createElement('h2'),{textContent:this.alt}))">` : `<h2>${esc(name)}</h2>`}
+        <p class="facts">${esc(line.join(" · "))}</p>
+        ${genres.length ? `<div class="gtags">${genres.map(g => `<span>${esc(g)}</span>`).join("")}</div>` : ""}
+        <div class="acts"><button class="b" type="button" data-amix="${esc(id)}">✦ Play a mix</button><button class="b alt" type="button" data-ashuf="${esc(id)}">Shuffle all their songs</button><button class="b alt" type="button" data-fav="${esc(id)}" aria-pressed="${!!info?.UserData?.IsFavorite}">♥ ${info?.UserData?.IsFavorite ? "Hearted" : "Heart it"}</button></div>
+      </div></div>`;
+}
+function artistAbout(info, name) {
+  if (!info?.Overview) return "";
+  const links = (info.ExternalUrls || []).filter(x => /^https:\/\//.test(x.Url)).slice(0, 3);
+  return `<div class="about"><h3>About ${esc(name)}</h3>${bio(info.Overview)}${links.length ? `<p class="muted">More: ${links.map(l => `<a href="${esc(l.Url)}" target="_blank" rel="noopener noreferrer">${esc(l.Name.replace(/ Artist$/, ""))}</a>`).join(" · ")}</p>` : ""}</div>`;
+}
 
 const VIEWS = {
   async home() {
@@ -947,52 +990,50 @@ const VIEWS = {
       + (ar.Items.length ? `<h3 style="margin-top:22px">Artists</h3>${grid(ar.Items, artistCard)}` : "");
   },
   async album(v) {
-    busy("Opening…");
+    // show what the album list already knows straight away; the tracks fill in when Jellyfin answers
+    const quick = albumIndex?.find(x => x.Id === v.id);
+    if (quick) $("view").innerHTML = backBtn() + albumHtml(quick, null);
+    else busy("Opening…");
     const [a, tr] = await Promise.all([
-      jf.api(`/Items?${q({ userId: uid(), Ids: v.id, Fields: "ProductionYear,Genres,Overview,Studios", EnableUserData: "true" })}`),
-      jf.api(`/Items?${q({ userId: uid(), ParentId: v.id, IncludeItemTypes: "Audio", Recursive: "true", SortBy: "ParentIndexNumber,IndexNumber,SortName", Fields: "Genres,ProductionYear", EnableUserData: "true" })}`),
+      memo(`al:${v.id}`, () => jf.api(`/Items?${q({ userId: uid(), Ids: v.id, Fields: "ProductionYear,Genres,Overview,Studios", EnableUserData: "true" })}`)),
+      memo(`tr:${v.id}`, () => jf.api(`/Items?${q({ userId: uid(), ParentId: v.id, IncludeItemTypes: "Audio", Recursive: "true", SortBy: "ParentIndexNumber,IndexNumber,SortName", Fields: "Genres,ProductionYear", EnableUserData: "true" })}`)),
     ]);
-    const al = a.Items[0] ?? { Name: "Album" };
-    const songs = tr.Items.map(track);
-    const total = songs.reduce((s, t) => s + t.secs, 0);
-    const artistId = artistOf(al);
-    const fav = !!al.UserData?.IsFavorite;
-    const genres = tidyGenres(al.Genres).slice(0, 5);
-    const label = al.Studios?.[0]?.Name;
-    return backBtn() + `<div class="albumview"><div class="cvbig">${albumArt(al, 440)}</div><div>
-      <h2>${esc(al.Name)}</h2><p class="muted">${artistId ? `<button class="linkbtn" type="button" data-artist="${esc(artistId)}" data-name="${esc(al.AlbumArtist)}">${esc(al.AlbumArtist)}</button> · ` : esc(al.AlbumArtist ? `${al.AlbumArtist} · ` : "")}${esc([al.ProductionYear, `${songs.length} tracks`, `${Math.round(total / 60)} min`, label].filter(Boolean).join(" · "))}</p>
-      ${genres.length ? `<div class="gtags">${genres.map(g => `<span>${esc(g)}</span>`).join("")}</div>` : ""}
-      <div class="acts"><button class="b" type="button" data-playl="album">▶ Play</button><button class="b alt" type="button" data-shufl="album">Shuffle</button><button class="b alt" type="button" data-mixl="album">✦ Mix like this</button><button class="b alt" type="button" data-queuel="album">+ Queue all</button><button class="b alt" type="button" data-fav="${esc(v.id)}" aria-pressed="${fav}">♥ ${fav ? "Hearted" : "Heart it"}</button></div>
-      ${al.Overview ? `<div class="about"><h3>About this album</h3>${bio(al.Overview)}</div>` : ""}
-      ${trackList("album", songs)}</div></div>`;
+    return backBtn() + albumHtml(a.Items[0] ?? quick ?? { Name: "Album" }, tr.Items.map(track));
   },
   async artist(v) {
-    busy("Opening…");
-    const [info, albs, top, sim] = await Promise.all([
-      artistInfo(v.id),
-      jf.api(albumsQuery({ AlbumArtistIds: v.id, SortBy: "ProductionYear,SortName", Limit: 200 })),
-      jf.api(songsQuery({ ArtistIds: v.id, SortBy: "PlayCount,Random", SortOrder: "Descending", Limit: 40 })),
-      jf.api(`/Items/${encodeURIComponent(v.id)}/Similar?${q({ userId: uid(), Limit: 12 })}`).catch(() => ({ Items: [] })),
-    ]);
-    const name = info?.Name || v.name;
-    const songs = engineChoose(theirs(top.Items, v.id).map(track), 8);
-    const simArtists = (sim.Items || []).filter(x => x.Type === "MusicArtist");
-    const facts = artistFacts(info);
-    const genres = tidyGenres(info?.Genres).slice(0, 6);
-    const links = (info?.ExternalUrls || []).filter(x => /^https:\/\//.test(x.Url)).slice(0, 3);
-    const backdrop = info?.BackdropImageTags?.length ? `${state.server}/Items/${encodeURIComponent(v.id)}/Images/Backdrop/0?fillWidth=1400&quality=70` : "";
-    const logo = info?.ImageTags?.Logo ? `${state.server}/Items/${encodeURIComponent(v.id)}/Images/Logo?fillWidth=480&quality=90` : "";
-    return backBtn() + `<div class="hero"${backdrop ? ` style="--bd:url('${esc(backdrop)}')"` : ""}>
-      <span class="av">${sleeve(name)}${coverImg(v.id, 320)}</span>
-      <div class="hinfo">${logo ? `<img class="logo" src="${esc(logo)}" alt="${esc(name)}" onerror="this.replaceWith(Object.assign(document.createElement('h2'),{textContent:this.alt}))">` : `<h2>${esc(name)}</h2>`}
-        <p class="facts">${esc([...facts, `${albs.TotalRecordCount} album${albs.TotalRecordCount === 1 ? "" : "s"} here`].join(" · "))}</p>
-        ${genres.length ? `<div class="gtags">${genres.map(g => `<span>${esc(g)}</span>`).join("")}</div>` : ""}
-        <div class="acts"><button class="b" type="button" data-amix="${esc(v.id)}">✦ Play a mix</button><button class="b alt" type="button" data-ashuf="${esc(v.id)}">Shuffle all their songs</button><button class="b alt" type="button" data-fav="${esc(v.id)}" aria-pressed="${!!info?.UserData?.IsFavorite}">♥ ${info?.UserData?.IsFavorite ? "Hearted" : "Heart it"}</button></div>
-      </div></div>`
-      + (info?.Overview ? `<div class="about"><h3>About ${esc(name)}</h3>${bio(info.Overview)}${links.length ? `<p class="muted">More: ${links.map(l => `<a href="${esc(l.Url)}" target="_blank" rel="noopener noreferrer">${esc(l.Name.replace(/ Artist$/, ""))}</a>`).join(" · ")}</p>` : ""}</div>` : "")
-      + (songs.length ? `<h3>Top songs</h3>${trackList("top", songs, true)}` : "")
-      + (albs.Items.length ? `<h3 style="margin-top:22px">Albums</h3>${grid(albs.Items, albumCard)}` : "")
-      + (simArtists.length ? `<h3 style="margin-top:22px">If you like ${esc(name)}</h3>${row(simArtists, artistCard)}` : "");
+    // the page appears at once (name, albums from the album list) and each part fills in as it
+    // arrives, so one slow answer from Jellyfin doesn't hold up the rest
+    const gen = renderGen, id = v.id;
+    const idxAlbums = albumIndex ? albumIndex.filter(a => a.AlbumArtists.some(x => x.Id === id)).sort((x, y) => (x.ProductionYear || 0) - (y.ProductionYear || 0) || x.Name.localeCompare(y.Name)) : null;
+    // (artist details already fetched are used now; ones still on their way don't hold the page up)
+    const known = artistCache.has(id) ? await Promise.race([artistCache.get(id), Promise.resolve(null)]) : null;
+    let shown; const ready = new Promise(r => { shown = r; });
+    const name = known?.Name || v.name || idxAlbums?.[0]?.AlbumArtists.find(x => x.Id === id)?.Name || "";
+    const fill = (slot, html) => { if (gen !== renderGen) return false; const el = $(slot); if (el) el.innerHTML = html; return !!el; };
+    const later = async (p, f) => { try { const r = await p; await ready; await new Promise(res => setTimeout(res)); f(r); } catch {} };
+    const albsP = memo(`aa:${id}`, () => jf.api(albumsQuery({ AlbumArtistIds: id, SortBy: "ProductionYear,SortName", Limit: 200 })));
+    const infoP = artistInfo(id);
+    let count = idxAlbums?.length ?? null;
+    later(albsP, albs => { count = albs.TotalRecordCount; fill("arAlb", albs.Items.length ? `<h3 style="margin-top:22px">Albums</h3>${grid(albs.Items, albumCard)}` : ""); later(infoP, info => drawHero(info)); });
+    const drawHero = info => {
+      fill("arHero", artistHero(id, info, info?.Name || name, count));
+      fill("arAbout", artistAbout(info, info?.Name || name));
+    };
+    later(infoP, drawHero);
+    later(memo(`top:${id}`, () => jf.api(songsQuery({ ArtistIds: id, SortBy: "PlayCount,Random", SortOrder: "Descending", Limit: 40 }))), top => {
+      const songs = engineChoose(theirs(top.Items, id).map(track), 8);
+      if (fill("arTop", songs.length ? `<h3>Top songs</h3>${trackList("top", songs, true)}` : "")) markNow();
+    });
+    later(memo(`sim:${id}`, () => jf.api(`/Items/${encodeURIComponent(id)}/Similar?${q({ userId: uid(), Limit: 12 })}`).catch(() => ({ Items: [] }))), sim => {
+      const simArtists = (sim.Items || []).filter(x => x.Type === "MusicArtist");
+      fill("arSim", simArtists.length ? `<h3 style="margin-top:22px">If you like ${esc(name)}</h3>${row(simArtists, artistCard)}` : "");
+    });
+    // with no album list in the browser yet, wait for the albums so the page isn't empty
+    if (!idxAlbums) { busy("Opening…"); await albsP.catch(() => null); }
+    shown();
+    return backBtn() + `<div id="arHero">${artistHero(id, known, name, count)}</div><div id="arAbout">${artistAbout(known, name)}</div>`
+      + `<div id="arTop"><h3>Top songs</h3><p class="muted">Finding their top songs…</p></div>`
+      + `<div id="arAlb">${idxAlbums?.length ? `<h3 style="margin-top:22px">Albums</h3>${grid(idxAlbums, albumCard)}` : ""}</div><div id="arSim"></div>`;
   },
   async search(v) {
     const term = v.term, idx = await loadAlbumIndex().catch(() => null);
@@ -1129,6 +1170,7 @@ async function timeMachine(d) {
 // Hearts: kept in Jellyfin, so they show in Finamp and the Picture House too
 async function heart(id, btn) {
   const on = btn.getAttribute("aria-pressed") !== "true";
+  memoStore.clear(); artistCache.delete(id);   // kept answers now show the old heart
   btn.setAttribute("aria-pressed", String(on));
   if (btn.classList.contains("b")) btn.textContent = on ? "♥ Hearted" : "♥ Heart it";
   try {
