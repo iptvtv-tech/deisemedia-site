@@ -370,6 +370,13 @@ body.djon .tojb{display:none}
 .mx-tr button{min-width:44px;min-height:40px;border-radius:8px;border:1px solid #444;background:#2c2c32;color:#eee;font-size:16px;font-weight:800;cursor:pointer}
 .mx-tr button.red{background:#8e1621;border-color:#b02a35}
 .mx-tr button.w{font-size:13px;padding:0 12px}
+.pfm{position:fixed;z-index:60;min-width:210px;padding:8px;border-radius:12px;background:#1a0509f7;border:1px solid var(--gold);box-shadow:0 12px 30px #000a;display:grid;gap:4px}
+.pfm[hidden]{display:none}
+.pfm p{margin:2px 6px 4px;font:800 11px system-ui;letter-spacing:.14em;text-transform:uppercase;color:var(--gold2)}
+.pfm button{display:flex;justify-content:space-between;align-items:baseline;gap:12px;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid transparent;background:transparent;color:#f3e6c8;font:700 15px system-ui;text-align:left;cursor:pointer}
+.pfm button small{font:500 12px system-ui;color:var(--dim)}
+.pfm button:hover,.pfm button:focus-visible{background:#ffffff14;border-color:#d6aa5280;outline:none}
+.pfm button.on{border-color:var(--gold);background:#d6aa5222}
 .mx-back{margin:12px 0 0;text-align:center}
 .mx-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
 .mx-top h2{margin:0;font-size:18px;letter-spacing:.12em;color:#ffd25e}
@@ -394,6 +401,13 @@ body.djon .tojb{display:none}
 .tt-lcd{margin-top:6px;background:#0a1410;border:1px solid #23362c;border-radius:8px;padding:7px 10px;font:600 13px system-ui;min-height:76px}
 .tt-lcd .hd{display:flex;justify-content:space-between;font:800 11px system-ui;letter-spacing:.14em;color:#8a8;margin-bottom:2px}
 .tt-lcd .hd b{color:#ffd25e}
+.tt-lcd .tk{display:flex;gap:10px;align-items:center}
+.tt-lcd .tk .nm{flex:1;min-width:0}
+.tt-lcd .art{flex:none;width:46px;height:46px;border-radius:4px;overflow:hidden;position:relative;background:#14241b;border:1px solid #23362c}
+.tt-lcd .art:empty{visibility:hidden}
+.tt-lcd .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+body.djon .bar{display:none}
+body.djon.hasbar{padding-bottom:0}
 .tt-lcd .t{font-weight:800;color:#e9f5ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tt-lcd .a{color:#9fb5a5;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tt-lcd .nums{display:flex;gap:12px;margin:4px 0 0;font:700 13px ui-monospace,monospace;color:#7fe0a0}
@@ -617,7 +631,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
           <button type="button" class="tt-ss" data-ss="0" aria-label="Deck A start or stop">START<br>STOP</button>
         </div>
         <div class="tt-lcd"><div class="hd"><span>DECK <b>A</b></span><span class="st"></span></div>
-          <div class="t">–</div><div class="a"></div>
+          <div class="tk"><div class="nm"><div class="t">–</div><div class="a"></div></div><span class="art" aria-hidden="true"></span></div>
           <div class="nums"><span class="bpm"></span><span class="mk"></span><span class="left"></span></div>
           <div class="mx-beats"><i></i><i></i><i></i><i></i></div>
           <div class="dseek"><span class="c">0:00</span><div class="strip"><canvas aria-hidden="true"></canvas><i class="done"></i><i class="head"></i><input type="range" min="0" max="1000" value="0" data-sk="0" aria-label="Position in deck A's track"></div><span class="e">0:00</span></div>
@@ -656,7 +670,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
           <button type="button" class="tt-ss" data-ss="1" aria-label="Deck B start or stop">START<br>STOP</button>
         </div>
         <div class="tt-lcd"><div class="hd"><span>DECK <b>B</b></span><span class="st"></span></div>
-          <div class="t">–</div><div class="a"></div>
+          <div class="tk"><div class="nm"><div class="t">–</div><div class="a"></div></div><span class="art" aria-hidden="true"></span></div>
           <div class="nums"><span class="bpm"></span><span class="mk"></span><span class="left"></span></div>
           <div class="mx-beats"><i></i><i></i><i></i><i></i></div>
           <div class="dseek"><span class="c">0:00</span><div class="strip"><canvas aria-hidden="true"></canvas><i class="done"></i><i class="head"></i><input type="range" min="0" max="1000" value="0" data-sk="1" aria-label="Position in deck B's track"></div><span class="e">0:00</span></div>
@@ -726,6 +740,14 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
   </section>
 </div>
 
+<div class="pfm" id="pfm" role="menu" aria-label="Pick for me: what speed?" hidden>
+  <p>Pick for me</p>
+  <button type="button" role="menuitem" data-tempo="">Any speed<small>a bit of everything</small></button>
+  <button type="button" role="menuitem" data-tempo="chill">Chilled<small>under 95 BPM</small></button>
+  <button type="button" role="menuitem" data-tempo="groove">Groove<small>95–118 BPM</small></button>
+  <button type="button" role="menuitem" data-tempo="upbeat">Upbeat<small>118–135 BPM</small></button>
+  <button type="button" role="menuitem" data-tempo="fast">Fast<small>135+ BPM</small></button>
+</div>
 <div class="bar" id="bar" hidden>
   <div class="np"><span class="cv" id="bcv"></span><span style="min-width:0"><b id="btitle"></b><small id="bartist"></small></span></div>
   <div class="ctl">
@@ -739,7 +761,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
   <div class="qtools">
     <label><input type="checkbox" id="keepon" checked> Keep it going: add songs like these when the queue runs out</label>
     <div class="blend"><label for="xfade">Blend songs</label><input id="xfade" type="range" min="0" max="60" step="1" value="5"><output id="xfadev" for="xfade">5 s</output>
-      <small id="xfaden">The next song fades in as this one fades out. 0 = straight after, no gap.</small></div>
+      <small id="xfaden">The next song fades in as this one fades out. 0 = straight after, no gap. The DJ decks set their own blends.</small></div>
     <div class="blend" id="bpmtools" hidden><label for="ptempo">Pick for me</label><select id="ptempo">
       <option value="">Any speed</option><option value="chill">Chilled (under 95 BPM)</option><option value="groove">Groove (95–118 BPM)</option>
       <option value="upbeat">Upbeat (118–135 BPM)</option><option value="fast">Fast (135+ BPM)</option></select>
@@ -1220,7 +1242,10 @@ try { const v = parseInt(localStorage.getItem("deise-xfade"), 10); if (v >= 0 &&
 const appleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const canFade = !appleTouch && (() => { const a = new Audio(); try { a.volume = 0.5; } catch {} return a.volume === 0.5; })();
 // (never more than 40% of the song, so a short song isn't all blend)
-const blendFor = secs => Math.min(xfade, Math.max(0, (secs || 0) * 0.4));
+// The Blend slider is for the jukebox only: with the decks open the Auto DJ uses its own
+// lengths (whole bars for measured songs, an 8 s fade for songs the scan hasn't reached yet)
+const DJ_FADE = 8;
+const blendFor = secs => Math.min(mixer.on ? DJ_FADE : xfade, Math.max(0, (secs || 0) * 0.4));
 const blendSecs = () => canFade ? blendFor(dur()) : 0;
 // Even out loudness: songs mastered louder than -14 LUFS are turned down to match (not on iPhone/iPad)
 let evenOut = true;
@@ -1237,18 +1262,27 @@ const vv = (d = audio) => vol * level(d);
 let plan = null, beatTimer = 0;
 function beatPlan() {
   const a = now(), b = queue[at + 1];
-  if (!canFade || !xfade || !a || !b) return null;
-  if (plan && plan.a === a.id && plan.b === b.id && plan.xf === xfade) return plan.ok ? plan : null;
-  plan = { a: a.id, b: b.id, xf: xfade, ok: false };
+  // On the decks (Auto) the DJ picks the length from the style; the Blend slider plays no part
+  const dj = mixer.on;
+  if (!canFade || (!xfade && !dj) || !a || !b) return null;
+  if (plan && plan.a === a.id && plan.b === b.id && plan.xf === xfade && plan.dj === dj) return plan.ok ? plan : null;
+  plan = { a: a.id, b: b.id, xf: xfade, dj, ok: false };
   const fa = a.f, fb = b.f;
   if (!fa?.bpm || !fb?.bpm || (fa.bpm_conf ?? 1) < 0.3 || (fb.bpm_conf ?? 1) < 0.3) return null;
   const barA = 240 / fa.bpm, barB = 240 / fb.bpm;
   // the style: a long EQ blend for dance music, shorter for the rest, a quick cut on the 1 when keys clash
   const style = mixStyle(a, b);
-  const want = blendFor(fa.ends || a.secs) * (style === "long" ? 1 : 0.6);
-  let bars = style === "cut" ? 1 : Math.max(1, Math.round(want / barA));
-  if (style === "long" && bars >= 8) bars = bars >= 16 ? 16 : 8;   // whole phrases
-  else if (style === "short" && bars >= 4) bars = Math.floor(bars / 4) * 4;
+  let bars;
+  if (dj) {
+    // long = 16 bars (8 if the song is too short for that), short = 4 bars, cut = on the 1
+    const room = Math.floor((fa.ends || a.secs || 0) * 0.4 / barA);
+    bars = style === "cut" ? 1 : style === "long" ? (room >= 16 ? 16 : room >= 8 ? 8 : Math.max(1, room)) : Math.max(1, Math.min(4, room));
+  } else {
+    const want = blendFor(fa.ends || a.secs) * (style === "long" ? 1 : 0.6);
+    bars = style === "cut" ? 1 : Math.max(1, Math.round(want / barA));
+    if (style === "long" && bars >= 8) bars = bars >= 16 ? 16 : 8;   // whole phrases
+    else if (style === "short" && bars >= 4) bars = Math.floor(bars / 4) * 4;
+  }
   const len = bars * barA;
   const end = fa.ends || a.secs, first = fa.bar ?? fa.beat ?? 0;
   let k = Math.floor((end - len - first) / barA);
@@ -1691,6 +1725,8 @@ function mixLoop() {
         : playing ? (d === audio ? "ON AIR" : "OUT") : "NEXT";
       box.querySelector(".t").textContent = t ? t.name : "–";
       box.querySelector(".a").textContent = t ? t.artist : "";
+      const art = box.querySelector(".art"), aw = t?.albumId ? cover(t.albumId, 120) : "";
+      if (art.dataset.src !== aw) { art.dataset.src = aw; art.innerHTML = aw ? coverImg(t.albumId, 120) : ""; }
       box.querySelector(".bpm").textContent = f?.bpm ? `${(f.bpm * (d.playbackRate || 1)).toFixed(1)} BPM` : t ? "not measured" : "";
       box.querySelector(".mk").textContent = f?.mkey || "";
       const len = d.src ? deckLen(d) : 0;
@@ -1754,7 +1790,7 @@ function mixLoop() {
 $("kmix").hidden = !canMix();
 $("kmix").addEventListener("click", () => openMixer(!mixer.on));
 $("mxback").addEventListener("click", () => openMixer(false));
-for (const [a, b] of [["mxprev", "kprev"], ["mxplay", "kplay"], ["mxnext", "knext"], ["mxpick", "kshuf"]]) $(a).addEventListener("click", () => $(b).click());
+for (const [a, b] of [["mxprev", "kprev"], ["mxplay", "kplay"], ["mxnext", "knext"]]) $(a).addEventListener("click", () => $(b).click());
 document.querySelectorAll("[data-mxmode]").forEach(b => b.addEventListener("click", () => b.dataset.mxmode === "manual" ? setManual() : toAuto()));
 $("mixer").addEventListener("input", e => {
   const inp = e.target;
@@ -2326,7 +2362,34 @@ async function pickForMe() {
     playList(list, 0);
   } catch (err) { lost(err); }
 }
-$("kshuf").addEventListener("click", pickForMe);
+// Pick for me opens a little menu of speeds (once the server has measured songs); picking one plays
+function pickMenu(btn) {
+  const m = $("pfm");
+  if (!m.hidden) return closePick();
+  if (!jf.ok) return pickForMe();
+  const cur = $("ptempo").value;
+  m.querySelectorAll("[data-tempo]").forEach(b => b.classList.toggle("on", b.dataset.tempo === cur));
+  m.hidden = false;
+  const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+  m.style.top = `${r.bottom + 6 + h < innerHeight ? r.bottom + 6 : Math.max(8, r.top - h - 6)}px`;
+  m._from = btn; btn.setAttribute("aria-expanded", "true");
+  (m.querySelector(".on") || m.querySelector("button")).focus();
+}
+function closePick() {
+  const m = $("pfm"); if (m.hidden) return;
+  m.hidden = true; m._from?.setAttribute("aria-expanded", "false");
+}
+for (const id of ["kshuf", "mxpick"]) { $(id).setAttribute("aria-haspopup", "menu"); $(id).addEventListener("click", e => { e.stopPropagation(); pickMenu($(id)); }); }
+$("pfm").addEventListener("click", e => {
+  const b = e.target.closest("[data-tempo]"); if (!b) return;
+  $("ptempo").value = b.dataset.tempo;
+  try { localStorage.setItem("deise-tempo", b.dataset.tempo); } catch {}
+  const from = $("pfm")._from; closePick(); from?.focus(); pickForMe();
+});
+document.addEventListener("click", e => { if (!e.target.closest("#pfm")) closePick(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("pfm").hidden) { const f = $("pfm")._from; closePick(); f?.focus(); } });
+addEventListener("resize", closePick);
 // Play with nothing queued: the record of the week if there is one, else "pick for me"
 async function startSomething() {
   const r = data?.music?.record;
