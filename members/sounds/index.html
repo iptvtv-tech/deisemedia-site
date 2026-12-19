@@ -436,6 +436,22 @@ body.djon .tojb{display:none}
 .cue .flat{background:#2c2c32;color:#ddd;border:1px solid #444;border-radius:6px;padding:5px 9px;font:700 11px system-ui;cursor:pointer}
 .mx-x{margin-top:10px;display:flex;align-items:center;gap:8px;font:900 12px system-ui;color:#ffd25e;padding:8px;background:#0b0b0d;border-radius:6px}
 .mx-x input{flex:1;accent-color:#d9d9d9;height:26px;margin:0}
+.tt-ctl{display:flex;gap:5px;margin-top:6px}
+.tt-ctl button{flex:1;min-height:30px;border-radius:5px;border:1px solid #000;background:linear-gradient(#4a4a50,#2e2e33);color:#eee;font:800 10px system-ui;letter-spacing:.08em;cursor:pointer;box-shadow:0 2px 0 #000;touch-action:none;user-select:none;-webkit-user-select:none}
+.tt-ctl button:active{transform:translateY(1px);box-shadow:none}
+.tt-ctl [data-cue]{color:#ffb84d}
+.tt-ctl [data-dsync]{color:#7fd3ff}
+.mixer:not(.manual) .tt-ctl [data-bend]{opacity:.55}
+.mixer.manual #mxprev,.mixer.manual #mxplay,.mixer.manual #mxnext{display:none}
+.mx-br{margin-top:12px;background:#0d0d10;border:1px solid #2a2a30;border-radius:10px;padding:10px}
+.mx-brh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.mx-brh input{flex:1;min-width:180px;min-height:36px;border-radius:8px;border:1px solid #444;background:#1a1a1e;color:#eee;padding:0 10px;font:inherit}
+.mx-brh input:focus{border-color:#ffd25e;outline:0}
+.mx-brl{max-height:320px;grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}
+.mx-brl .sec{grid-column:1/-1;font:800 10px system-ui;letter-spacing:.14em;color:#888;background:none;padding:4px 4px 0}
+.mx-brl .empty{grid-column:1/-1;color:#999;font-size:13px;background:none}
+.mx-brl button[data-ld]{min-width:30px}
+.mx-brl li.on{outline:2px solid #3fe07a88}
 .pick{position:relative;margin-top:6px}
 .pick input{width:100%;box-sizing:border-box;min-height:36px;border-radius:8px;border:1px solid #444;background:#1a1a1e;color:#eee;padding:0 10px;font:inherit}
 .pick input:focus{border-color:#ffd25e;outline:0}
@@ -585,15 +601,14 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
           <div class="nums"><span class="bpm"></span><span class="mk"></span><span class="left"></span></div>
           <div class="mx-beats"><i></i><i></i><i></i><i></i></div>
           <div class="dseek"><span class="c">0:00</span><div class="strip"><canvas aria-hidden="true"></canvas><i class="done"></i><i class="head"></i><input type="range" min="0" max="1000" value="0" data-sk="0" aria-label="Position in deck A's track"></div><span class="e">0:00</span></div>
-          <div class="upn" hidden>Then on this deck: <b></b></div></div>
-        <div class="pick" data-pk="0"><input type="search" placeholder="Choose a track for deck A…" autocomplete="off" aria-label="Choose a track for deck A" aria-expanded="false"><ol class="nxr-list pick-list" hidden></ol></div>
+          <div class="upn" hidden>Then on this deck: <b></b></div>
+          <div class="tt-ctl"><button type="button" data-cue="0">CUE</button><button type="button" data-dsync="0" title="Match the other deck's tempo and beat">SYNC</button><button type="button" data-bend="0" data-dir="-1" title="Hold to slow this deck a touch">◀ BEND</button><button type="button" data-bend="0" data-dir="1" title="Hold to push this deck on a touch">BEND ▶</button></div></div>
       </div>
       <div class="desk">
         <p class="desk-name">DÉISE MIX</p>
         <div class="chs"><div class="ch"><span class="nm">A</span><label class="kn">TREBLE<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="hi" aria-label="Deck A treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="mid" aria-label="Deck A mid"><output>0</output></label><label class="kn">BASS<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="lo" aria-label="Deck A bass"><output>0</output></label></div><div class="vu" id="vu0" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="vu" id="vu1" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="ch"><span class="nm">B</span><label class="kn">TREBLE<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="hi" aria-label="Deck B treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="mid" aria-label="Deck B mid"><output>0</output></label><label class="kn">BASS<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="lo" aria-label="Deck B bass"><output>0</output></label></div></div>
         <div class="faders"><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="0" data-k="fader" aria-label="Deck A volume">A</label><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="1" data-k="fader" aria-label="Deck B volume">B</label></div>
-        <div class="cue"><button class="go" type="button" id="mxsyncb" title="Sets the other deck to the same BPM as the deck on air">SYNC</button>
-          <div class="row"><label><input type="checkbox" id="mxsync" checked> Start on the beat</label><button class="flat" type="button" id="mxflat">Flat EQ</button></div></div>
+        <div class="cue"><div class="row"><label><input type="checkbox" id="mxsync" checked> Start on the beat</label><button class="flat" type="button" id="mxflat">Flat EQ</button></div></div>
         <div class="mx-x"><span>A</span><input type="range" id="mxx" min="0" max="1000" step="1" value="0" aria-label="Crossfader"><span>B</span></div>
       </div>
       <div class="tt" id="mxd1">
@@ -623,9 +638,14 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
           <div class="nums"><span class="bpm"></span><span class="mk"></span><span class="left"></span></div>
           <div class="mx-beats"><i></i><i></i><i></i><i></i></div>
           <div class="dseek"><span class="c">0:00</span><div class="strip"><canvas aria-hidden="true"></canvas><i class="done"></i><i class="head"></i><input type="range" min="0" max="1000" value="0" data-sk="1" aria-label="Position in deck B's track"></div><span class="e">0:00</span></div>
-          <div class="upn" hidden>Then on this deck: <b></b></div></div>
-        <div class="pick" data-pk="1"><input type="search" placeholder="Choose a track for deck B…" autocomplete="off" aria-label="Choose a track for deck B" aria-expanded="false"><ol class="nxr-list pick-list" hidden></ol></div>
+          <div class="upn" hidden>Then on this deck: <b></b></div>
+          <div class="tt-ctl"><button type="button" data-cue="1">CUE</button><button type="button" data-dsync="1" title="Match the other deck's tempo and beat">SYNC</button><button type="button" data-bend="1" data-dir="-1" title="Hold to slow this deck a touch">◀ BEND</button><button type="button" data-bend="1" data-dir="1" title="Hold to push this deck on a touch">BEND ▶</button></div></div>
       </div>
+    </div>
+    <div class="mx-br" id="mxbr">
+      <div class="mx-brh"><div class="seg" role="group" aria-label="Track list"><button type="button" data-br="list" aria-pressed="true">PLAYLIST</button><button type="button" data-br="match" aria-pressed="false">GOOD MATCHES</button><button type="button" data-br="find" aria-pressed="false">SEARCH</button></div>
+        <input type="search" id="mxq" placeholder="Search songs to load…" autocomplete="off" maxlength="80" aria-label="Search songs to load onto a deck"></div>
+      <ol class="nxr-list mx-brl" id="mxbrl"></ol>
     </div>
     <p class="mx-note" id="mxnote">Auto: the jukebox mixes on the beat and swaps the basses. Touch any control to take over a mix.</p>
   </div>
@@ -1183,7 +1203,7 @@ const blendSecs = () => canFade ? blendFor(dur()) : 0;
 // Even out loudness: songs mastered louder than -14 LUFS are turned down to match (not on iPhone/iPad)
 let evenOut = true;
 try { evenOut = localStorage.getItem("deise-even") !== "off"; } catch {}
-const trackOn = d => queue.find(t => t.id === d.dataset.tid);
+const trackOn = d => d._t || queue.find(t => t.id === d.dataset.tid);
 const level = (d = audio) => { const L = trackOn(d)?.f?.lufs; return evenOut && L != null && L > -14 ? Math.max(0.5, Math.pow(10, (-14 - L) / 20)) : 1; };
 const vv = (d = audio) => vol * level(d);
 
@@ -1236,12 +1256,12 @@ const dur = (d = audio) => (isFinite(d.duration) && d.duration > 0) ? d.duration
 // A song Jellyfin converts as it plays (FLAC, or anything over 320 kbps) comes as one long stream
 // with no length, and phones can't jump about in it: to move, the page asks Jellyfin for a new
 // stream that starts at that point, and remembers where it started (`off`).
-const deckLen = d => (isFinite(d.duration) && d.duration > 0) ? d.duration : (queue.find(x => x.id === d.dataset.tid)?.secs || 0);
+const deckLen = d => (isFinite(d.duration) && d.duration > 0) ? d.duration : (trackOn(d)?.secs || 0);
 const live = (d = audio) => !(isFinite(d.duration) && d.duration > 0);
 const pos = (d = audio) => (+d.dataset.off || 0) + (d.currentTime || 0);
 function loadDeck(d, t, start = 0) {
   if (realMeters || hooked.has(d)) d.crossOrigin = "anonymous"; else d.removeAttribute("crossorigin");
-  d.dataset.tid = t.id;
+  d.dataset.tid = t.id; d._t = t;
   d.dataset.off = String(start);
   d.defaultPlaybackRate = 1; d.playbackRate = 1; delete d.dataset.hand;
   d.src = streamUrl(t, d, start);
@@ -1257,7 +1277,7 @@ function seekTo(secs) {
 }
 // Move one deck's record (the DJ decks): the other deck is left alone
 function seekDeck(d, secs) {
-  const t = queue.find(x => x.id === d.dataset.tid); if (!t) return;
+  const t = trackOn(d); if (!t) return;
   secs = Math.max(0, Math.min(secs, (deckLen(d) || secs + 1) - 0.5));
   if (d === audio) noBeat();
   if (!live(d) && d.seekable?.length) { d.currentTime = secs; return; }
@@ -1276,7 +1296,7 @@ function resume() {
   if (live() && audio.paused && pos() > 1 && (Date.now() - (audio._pausedAt || 0)) > 3000) return seekTo(pos());
   audio.play().catch(() => {});
 }
-function clearDeck(d) { d.pause(); d.removeAttribute("src"); delete d.dataset.tid; try { d.load(); } catch {} }
+function clearDeck(d) { clearTimeout(d._pending); d._pending = 0; d.pause(); d.removeAttribute("src"); delete d.dataset.tid; d._t = null; d._end = false; try { d.load(); } catch {} }
 // Load the next song on the spare deck shortly before it's needed
 function preloadNext() {
   const n = queue[at + 1], d = other();
@@ -1352,6 +1372,8 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
 }
 async function goTo(i, how = "jump") {
   if (!jf.ok || i < 0 || i >= queue.length) return;
+  // Manual DJ: "play this" puts the record on a free deck; you start it yourself
+  if (handMix()) { if (at >= queue.length) at = queue.length - 1; return mLoad(freeDeck(), queue[i]); }
   noBeat();
   const p = i !== at + 1 ? null : how === "beat" ? beatPlan() : how === "manual" ? manualPlan : null;
   manualPlan = null;
@@ -1536,6 +1558,7 @@ const canMix = () => realMeters && canFade;
 function watchEnd(from) {
   from.addEventListener("ended", () => {
     if (fading?.from !== from) return;
+    if (handMix()) { fading = null; from._end = true; mixer.setX(mixer.x); return; }  // Manual: it stays on its deck, ended
     fading = null; clearDeck(from); mixer.reset(from); mixer.setX(mixer.x); rampRate(audio);
   }, { once: true });
 }
@@ -1553,6 +1576,12 @@ function openMixer(open) {
     for (const d of decks) if (!hooked.has(d) && (d.crossOrigin || !d.src)) { try { if (!d.src) d.crossOrigin = "anonymous"; mixer.channel(d); hooked.add(d); } catch {} }
     if (actx.state === "suspended") actx.resume().catch(() => {});
   }
+  if (!open && mixer.on) {
+    // closing the decks: the louder record carries on in the jukebox, the other one stops
+    decks.forEach(d => { clearTimeout(d._pending); d._pending = 0; });
+    if (handMix()) { const o = other(); if (!o.paused || o._end) clearDeck(o); }
+    if (audio.dataset.hand) { delete audio.dataset.hand; rampRate(audio); }
+  }
   if (!open && fading) endFade();
   mixer.on = open && decks.every(d => hooked.has(d));
   if (mixer.on) { mixer.toward(audio); if (mixMode === "off") mixMode = "auto"; }
@@ -1568,9 +1597,10 @@ function openMixer(open) {
 }
 function drawMixMode() {
   for (const b of document.querySelectorAll("[data-mxmode]")) b.setAttribute("aria-pressed", String(b.dataset.mxmode === mixMode));
+  $("mixer").classList.toggle("manual", mixMode === "manual");
   $("mxnote").textContent = mixMode === "manual"
-    ? "Manual: choose a track under a deck, press its START/STOP (with Start on the beat ticked it comes in on the next 1, in time), then move the crossfader over."
-    : "Auto: the jukebox mixes on the beat and swaps the basses. Touch any control to take over a mix.";
+    ? "Manual: load a record with A or B in the list below, press START on that deck (with Start on the beat ticked it comes in on the other deck's next 1), SYNC to match tempos, then bring it in with the faders and crossfader."
+    : "Auto DJ: plays down the playlist and mixes each record in on the beat. The next one waits on the free deck. Touch START, CUE, SYNC, a fader or the crossfader to take over.";
 }
 // Manual: start the next song on the old one's next "1" (at its tempo with Sync on)
 function cueIn() {
@@ -1606,13 +1636,15 @@ function mixLoop() {
   const tick = ts => {
     const dt = Math.min(0.1, Math.max(0, ((ts || performance.now()) - mixT) / 1000)); mixT = ts || performance.now();
     decks.forEach((d, s) => {
-      const box = $("mxd" + s), loaded = queue.find(x => x.id === d.dataset.tid);
-      // a free deck with nothing on it shows the song that's up next, as the jukebox does
-      const ghost = !loaded && d !== audio && !d.dataset.tid ? queue[at + 1] || null : null, t = loaded || ghost, f = t?.f;
+      const box = $("mxd" + s), loaded = d.dataset.tid ? trackOn(d) : null;
+      // Auto: a free deck with nothing on it shows the song that's up next, as the jukebox does
+      const ghost = !handMix() && !loaded && d !== audio && !d.dataset.tid ? queue[at + 1] || null : null, t = loaded || ghost, f = t?.f;
       const playing = !!d.src && !d.paused;
       box.classList.toggle("ghost", !!ghost);
       box.classList.toggle("live", playing && d === audio);
-      box.querySelector(".st").textContent = !t ? "EMPTY" : playing ? (d === audio ? "ON AIR" : "OUT") : "NEXT";
+      box.querySelector(".st").textContent = !t ? "EMPTY" : handMix()
+        ? (playing ? (d === audio ? "ON AIR" : "PLAYING") : d._pending ? "WAITING" : d._end ? "END" : "CUED")
+        : playing ? (d === audio ? "ON AIR" : "OUT") : "NEXT";
       box.querySelector(".t").textContent = t ? t.name : "–";
       box.querySelector(".a").textContent = t ? t.artist : "";
       box.querySelector(".bpm").textContent = f?.bpm ? `${(f.bpm * (d.playbackRate || 1)).toFixed(1)} BPM` : t ? "not measured" : "";
@@ -1643,7 +1675,7 @@ function mixLoop() {
       const pi = box.querySelector("[data-p]"), pc = ((d.playbackRate || 1) - 1) * 100;
       if (document.activeElement !== pi && Math.abs(+pi.value - pc) > 0.05) pi.value = pc.toFixed(1);
       pi.nextElementSibling.textContent = `${pc >= 0 ? "+" : ""}${pc.toFixed(1)}%`;
-      box.querySelector("[data-ss]").classList.toggle("on", playing);
+      box.querySelector("[data-ss]").classList.toggle("on", playing || !!d._pending);
       // knobs and fader
       const k = mixer.knobs(s);
       for (const inp of document.querySelectorAll(`#mixer input[data-k][data-s="${s}"]`)) {
@@ -1661,10 +1693,10 @@ function mixLoop() {
       peak[s] = n >= peak[s] ? n : Math.max(n, peak[s] - dt * 12);
       $("vu" + s).querySelectorAll("i").forEach((l, j) => l.classList.toggle("on", j < Math.round(peak[s])));
     });
-    drawPick(0); drawPick(1);
-    decks.forEach((d, s) => { const u = $("mxd" + s).querySelector(".upn"), t = d === audio && now() ? queue[at + 2] : null;
+    if (handMix()) follow();
+    drawBrowser();
+    decks.forEach((d, s) => { const u = $("mxd" + s).querySelector(".upn"), t = !handMix() && d === audio && now() ? queue[at + 2] : null;
       u.hidden = !t; if (t && u.lastChild.textContent !== t.name) u.querySelector("b").textContent = t.name; });
-    { const fa = queue.find(x => x.id === audio.dataset.tid)?.f, fb = queue.find(x => x.id === other().dataset.tid)?.f; $("mxsyncb").disabled = !(fa?.bpm && fb?.bpm); }
     if (document.activeElement !== $("mxx")) $("mxx").value = Math.round(mixer.x * 1000);
     const on = !audio.paused && !!now();
     if ($("mxplay").textContent !== (on ? "⏸" : "▶")) { $("mxplay").textContent = on ? "⏸" : "▶"; $("mxplay").setAttribute("aria-label", on ? "Pause" : "Play"); }
@@ -1676,16 +1708,12 @@ $("kmix").hidden = !canMix();
 $("kmix").addEventListener("click", () => openMixer(!mixer.on));
 $("mxback").addEventListener("click", () => openMixer(false));
 for (const [a, b] of [["mxprev", "kprev"], ["mxplay", "kplay"], ["mxnext", "knext"], ["mxpick", "kshuf"]]) $(a).addEventListener("click", () => $(b).click());
-document.querySelectorAll("[data-mxmode]").forEach(b => b.addEventListener("click", () => {
-  mixMode = b.dataset.mxmode; grab(); noBeat();
-  try { localStorage.setItem("deise-mixer", mixMode); } catch {}
-  drawMixMode();
-}));
+document.querySelectorAll("[data-mxmode]").forEach(b => b.addEventListener("click", () => b.dataset.mxmode === "manual" ? setManual() : toAuto()));
 $("mixer").addEventListener("input", e => {
   const inp = e.target;
-  if (inp.id === "mxx") { grab(); mixer.setX(inp.value / 1000); return; }
+  if (inp.id === "mxx") { setManual(); mixer.setX(inp.value / 1000); return; }
   if (!inp.dataset.k) return;
-  grab();
+  if (inp.dataset.k === "fader") setManual(); else grab();
   const v = inp.dataset.k === "fader" ? inp.value / 100 : +inp.value;
   mixer.knob(+inp.dataset.s, inp.dataset.k, v);
 });
@@ -1714,124 +1742,98 @@ document.querySelectorAll("#mixer .kn").forEach(kn => {
 });
 // pitch: nudge a deck's speed by up to 8% (the key stays put)
 document.querySelectorAll("#mixer [data-p]").forEach(pi => pi.addEventListener("input", () => {
-  const d = decks[+pi.dataset.p]; grab();
-  d.dataset.hand = "1"; d.preservesPitch = true; d.playbackRate = 1 + pi.value / 100;
+  const d = decks[+pi.dataset.p]; setManual();
+  d.dataset.hand = "1"; d.preservesPitch = true; d.playbackRate = d._base = 1 + pi.value / 100;
 }));
 document.querySelectorAll("#mixer [data-p]").forEach(pi => pi.addEventListener("dblclick", () => { pi.value = 0; pi.dispatchEvent(new Event("input")); }));
-// SYNC: the deck that isn't on air takes the BPM of the one that is (half or double time counts), within 8%
-function syncDecks() {
-  const on = audio, d = other(), s = decks.indexOf(d);
-  const fd = queue.find(x => x.id === d.dataset.tid)?.f, fo = queue.find(x => x.id === on.dataset.tid)?.f;
-  if (!fd?.bpm || !fo?.bpm) { $("mxnote").textContent = "Both decks need a measured song to sync."; return; }
-  const target = fo.bpm * (on.playbackRate || 1);
-  for (const m of [1, 2, 0.5]) {
-    const r = target * m / fd.bpm;
-    if (Math.abs(r - 1) <= 0.08) { grab(); d.dataset.hand = "1"; d.preservesPitch = true; d.playbackRate = r; $("mxnote").textContent = `Deck ${"AB"[s]} now runs at ${target.toFixed(1)} BPM.`; return; }
-  }
-  $("mxnote").textContent = "Those two tempos are too far apart to sync (more than 8%).";
-}
-$("mxsyncb").addEventListener("click", syncDecks);
-// a track picker under each deck: the free deck's pick plays next; the deck on air gets the one after
-// (the two decks take turns, so the song after next always lands on the deck playing now)
+// ── the track list under the decks, like a DJ program's browser ──
+// PLAYLIST = the jukebox queue (what Auto DJ plays next), GOOD MATCHES = songs that mix well after the
+// record on air (close in tempo and key, same sort of music), SEARCH = songs from the library.
+// Every row has A and B (load onto that deck) and + (add to the playlist).
 const fitsNow = t => {
   const a = now()?.f, b = t?.f;
   if (!a?.bpm || !b?.bpm) return false;
   return tempoGap(a.bpm * (audio.playbackRate || 1), b.bpm) <= 0.115 && (!a.mkey || !b.mkey || keyFits(a.mkey, b.mkey) > 0);
 };
-const slotFor = s => decks[s] === audio && now() ? at + 2 : at + 1;
-const pickState = [{ found: null, key: "" }, { found: null, key: "" }];
-const pickRow = (t, i) => `<li><span class="w"><b>${esc(t.name)}</b><small>${esc(t.artist)}</small></span>
-  <span class="fx${fitsNow(t) ? " ok" : ""}">${t.f?.bpm ? `${t.f.bpm.toFixed(0)} ${esc(t.f.mkey || "")}` : ""}</span>
-  <button type="button" data-pick="${i}">LOAD</button></li>`;
-// before you type: what's coming up in the queue, then songs that would mix well after the song this
-// deck will follow (close in tempo and key, same sort of music), found from the library
 const matchCache = new Map();
-function seedFor(s) { return decks[s] === audio && now() ? queue[at + 1] || now() : now(); }
-function matchesFor(s) {
-  const seed = seedFor(s); if (!seed) return [];
+function matchesFor(seed) {
+  if (!seed) return [];
   const m = matchCache.get(seed.id);
   if (m) return m.list;
   const entry = { list: [] }; matchCache.set(seed.id, entry);
   if (matchCache.size > 30) matchCache.delete(matchCache.keys().next().value);
-  engine.mixFrom(seed, 24, new Set(queue.map(t => t.id))).then(list => {
+  engine.mixFrom(seed, 30, new Set(queue.map(t => t.id))).then(list => {
     // measured songs that fit the seed's tempo first
     const fb = seed.f, fit = t => fb?.bpm && t.f?.bpm ? Math.max(0, 1 - tempoGap(fb.bpm, t.f.bpm) / 0.09) + (keyFits(fb.mkey, t.f.mkey) > 0 ? 0.5 : 0) : -1;
-    entry.list = list.map((t, i) => [t, fit(t) * 3 - i * 0.05]).sort((x, y) => y[1] - x[1]).map(x => x[0]).slice(0, 12);
-    pickState.forEach((_, k) => drawPick(k, false, true));
+    entry.list = list.map((t, i) => [t, fit(t) * 3 - i * 0.05]).sort((x, y) => y[1] - x[1]).map(x => x[0]).slice(0, 20);
+    drawBrowser(true);
   }).catch(() => matchCache.delete(seed.id));
   return entry.list;
 }
-function pickList(s) {
-  const st = pickState[s];
-  if (st.found) return st.found;
-  const up = queue.slice(Math.max(0, at + 1), at + 7), ids = new Set(up.map(t => t.id));
-  st.upN = up.length;
-  return [...up, ...matchesFor(s).filter(t => !ids.has(t.id))];
+let brTab = "list", brFound = null, brKey = "", brCtl = null, brTimer = 0;
+const onDecks = () => decks.map(d => d.dataset.tid).filter(Boolean);
+function brList() {
+  if (brTab === "find") return brFound || [];
+  if (brTab === "match") return matchesFor(now() || decks.map(trackOn).find(Boolean));
+  return queue.slice(Math.max(0, at + 1), at + 41);
 }
-function drawPick(s, force, fresh) {
-  const box = document.querySelector(`.pick[data-pk="${s}"]`), ol = box.querySelector("ol"), st = pickState[s];
-  if (ol.hidden && !force && !fresh) return;
-  const list = pickList(s);
-  const key = (st.found ? "f" : "q") + at + "|" + list.map(t => t.id + (t.f?.bpm || "")).join(",");
-  if (key === st.key && !force) return; st.key = key;
-  if (st.found) {
-    ol.innerHTML = list.length ? list.map(pickRow).join("") : `<li class="empty">Nothing found.</li>`;
-    return;
-  }
-  const seed = seedFor(s), up = list.slice(0, st.upN), more = list.slice(st.upN);
-  ol.innerHTML = `<li class="sec">COMING UP IN THE QUEUE · or type to search</li>`
-    + (up.length ? up.map(pickRow).join("") : `<li class="empty">The queue's empty.</li>`)
-    + (seed ? `<li class="sec">GOOD MATCHES FOR ${esc(seed.name.toUpperCase())}</li>`
-      + (more.length ? more.map((t, i) => pickRow(t, st.upN + i)).join("") : `<li class="empty">Finding songs that mix well…</li>`) : "");
+const brRow = (t, i) => `<li${onDecks().includes(t.id) ? ` class="on"` : ""}><span class="w"><b>${esc(t.name)}</b><small>${esc([t.artist, mins(t.secs)].filter(Boolean).join(" · "))}</small></span>
+  <span class="fx${fitsNow(t) ? " ok" : ""}">${t.f?.bpm ? `${t.f.bpm.toFixed(0)} ${esc(t.f.mkey || "")}` : ""}</span>
+  <button type="button" data-ld="0" data-i="${i}" aria-label="Load ${esc(t.name)} on deck A">A</button><button type="button" data-ld="1" data-i="${i}" aria-label="Load ${esc(t.name)} on deck B">B</button>${brTab === "list"
+    ? `<button type="button" data-rm="${i}" aria-label="Take ${esc(t.name)} off the playlist" title="Take off the playlist">✕</button>`
+    : `<button type="button" data-pl="${i}" aria-label="Add ${esc(t.name)} to the playlist" title="Add to the playlist">+</button>`}</li>`;
+function drawBrowser(force) {
+  const ol = $("mxbrl"); if (!ol || !mixer.on) return;
+  const list = brList();
+  const key = brTab + at + "|" + onDecks().join() + "|" + (now()?.id || "") + "|" + list.map(t => t.id + (t.f?.bpm || "")).join(",");
+  if (key === brKey && !force) return; brKey = key;
+  for (const b of document.querySelectorAll("[data-br]")) b.setAttribute("aria-pressed", String(b.dataset.br === brTab));
+  const head = brTab === "list" ? `COMING UP IN THE PLAYLIST${handMix() ? " · load them onto a deck when you're ready" : " · Auto DJ plays these in order"}`
+    : brTab === "match" ? (now() ? `GOOD MATCHES FOR ${esc(now().name.toUpperCase())}` : "GOOD MATCHES") : "SEARCH RESULTS";
+  const empty = brTab === "list" ? "The playlist's empty. Add songs with + from Search or Good matches, or press Pick for me."
+    : brTab === "match" ? (now() ? "Finding songs that mix well…" : "Play a record first.")
+    : brFound === null ? "Type at least 3 letters to search." : "Nothing found.";
+  ol.innerHTML = `<li class="sec">${head}</li>` + (list.length ? list.map(brRow).join("") : `<li class="empty">${empty}</li>`);
 }
-function openPick(s, open) {
-  const box = document.querySelector(`.pick[data-pk="${s}"]`), ol = box.querySelector("ol");
-  ol.hidden = !open; box.querySelector("input").setAttribute("aria-expanded", String(open));
-  if (open) drawPick(s, true);
-}
+document.querySelectorAll("[data-br]").forEach(b => b.addEventListener("click", () => { brTab = b.dataset.br; drawBrowser(true); if (brTab === "find") $("mxq").focus(); }));
+$("mxq").addEventListener("input", () => {
+  clearTimeout(brTimer); brCtl?.abort();
+  const term = $("mxq").value.trim();
+  brTab = "find";
+  if (term.length < 3) { brFound = null; return drawBrowser(true); }
+  brTimer = setTimeout(async () => {
+    const ctl = brCtl = new AbortController();
+    try {
+      const r = await jf.api(songsQuery({ SearchTerm: term, Limit: 40, EnableTotalRecordCount: "false" }), { signal: ctl.signal });
+      if ($("mxq").value.trim() !== term) return;
+      brFound = (r?.Items || []).map(track); drawBrowser(true);
+      await withFacts(brFound); drawBrowser(true);
+    } catch {}
+  }, 450);
+});
+$("mxbrl").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const t = brList()[+(b.dataset.i ?? b.dataset.pl ?? b.dataset.rm)]; if (!t) return;
+  if (b.dataset.ld) return deckLoad(+b.dataset.ld, t);
+  if (b.dataset.pl) { addToQueue([t]); $("mxnote").textContent = `${t.name} is on the playlist.`; return drawBrowser(true); }
+  if (b.dataset.rm) { const j = queue.indexOf(t); if (j > at) { queue.splice(j, 1); if (!handMix() && other().dataset.tid === t.id && other().paused) clearDeck(other()); drawStrips(); drawQueue(); preloadNext(); } drawBrowser(true); }
+});
+// A or B: in Manual the record goes on that deck; in Auto it goes next in the playlist, on that deck
+function deckLoad(s, t) { return handMix() ? mLoad(s, t) : loadOn(s, t); }
+const slotFor = s => decks[s] === audio && now() ? at + 2 : at + 1;
 async function loadOn(s, t) {
-  if (!queue.length || at < 0 || !now()) { openPick(s, false); return playList([t], 0); }
+  if (!queue.length || at < 0 || !now()) return playList([t], 0);
   const slot = Math.min(slotFor(s), queue.length);
   const j = queue.findIndex((x, k) => k > at && x.id === t.id);
   if (j > at) queue.splice(j, 1);
   queue.splice(Math.min(slot, queue.length), 0, t);
-  drawStrips(); drawQueue();
-  const box = document.querySelector(`.pick[data-pk="${s}"]`);
-  box.querySelector("input").value = ""; pickState[s].found = null; openPick(s, false);
+  drawStrips(); drawQueue(); drawBrowser(true);
   await withFacts([t]);
   if (decks[s] === audio) { $("mxnote").textContent = `${t.name} goes on deck ${"AB"[s]} after this song.`; return; }
-  // the free deck swaps to the new record (a deck you've faded out counts as free)
-  const d = decks[s], shut = (s === 0 ? mixer.x > 0.98 : mixer.x < 0.02) || mixer.knobs(s).fader < 0.02;
-  if (fading?.manual && fading.from === d && !d.paused && shut) endFade();
-  if (!fading && !blending && d.dataset.tid !== t.id) { noBeat(); preloadNext(); drawMixMode(); }
+  const d = decks[s];
+  if (!fading && !blending && d.dataset.tid !== t.id) { noBeat(); if (d.paused) clearDeck(d); preloadNext(); drawMixMode(); }
   else if (d.dataset.tid !== t.id) $("mxnote").textContent = `${t.name} goes on deck ${"AB"[s]} as soon as that record is faded out.`;
 }
-document.querySelectorAll("#mixer .pick").forEach(box => {
-  const s = +box.dataset.pk, inp = box.querySelector("input"), ol = box.querySelector("ol");
-  let ft = 0, pctl = null;
-  inp.addEventListener("focus", () => openPick(s, true));
-  inp.addEventListener("input", () => {
-    clearTimeout(ft); openPick(s, true);
-    const term = inp.value.trim();
-    if (term.length < 3) { pickState[s].found = null; pctl?.abort(); return drawPick(s, true); }
-    ft = setTimeout(async () => {
-      pctl?.abort(); const ctl = pctl = new AbortController();
-      try {
-        const r = await jf.api(songsQuery({ SearchTerm: term, Limit: 30, EnableTotalRecordCount: "false" }), { signal: ctl.signal });
-        if (inp.value.trim() !== term) return;
-        pickState[s].found = r.Items.map(track); drawPick(s, true);
-        await withFacts(pickState[s].found); drawPick(s, true);
-      } catch {}
-    }, 500);
-  });
-  inp.addEventListener("keydown", e => { if (e.key === "Escape") { openPick(s, false); inp.blur(); } });
-  ol.addEventListener("pointerdown", e => e.preventDefault()); // keep the box open while choosing
-  ol.addEventListener("click", e => {
-    const b = e.target.closest("[data-pick]"); if (!b) return;
-    const t = pickList(s)[+b.dataset.pick]; if (t) loadOn(s, t);
-  });
-  inp.addEventListener("blur", () => setTimeout(() => { if (!box.contains(document.activeElement)) openPick(s, false); }, 150));
-});
 // the track picture: the scan's loudness sketch (bright = loud, warm = bass-heavy), a tick on every bar's 1
 // (brighter every 8 bars), green where the beat starts and red where the outro starts
 const waves = new Map();
@@ -1887,30 +1889,171 @@ document.querySelectorAll("#mixer [data-sk]").forEach(sk => sk.addEventListener(
   if (len) seekDeck(d, sk.value / 1000 * len);
   sk.blur();
 }));
-// START/STOP works on its own deck, like real decks: both can play at once
-function deckStartStop(s) {
-  const d = decks[s], o = decks[1 - s], name = "AB"[s];
-  const playing = !!d.src && !d.paused;
-  if (d === audio) {
-    if (playing && fading?.from === o && !o.paused) {
-      // stopping the newer record while the old one still plays: the old one is on air again
-      clearInterval(fading.timer); fading = null; noBeat();
-      if (reported) report("stop");
-      audio = o; at = Math.max(0, at - 1); reported = now()?.id || null;
-      d.pause();
-      mixer.setX(mixer.x);
-      swapRecord(now(), true); drawStrips(); drawBar(); drawQueue(); markNow(); jukeMeta(); playingUi();
-      return;
-    }
-    return $("kplay").click();
-  }
-  if (playing) { endFade(); preloadNext(); return; }   // the old record, faded out: stop it
-  if (at + 1 >= queue.length) { $("mxnote").textContent = `Choose a track for deck ${name} first (the box under it).`; return; }
-  if (!now() || audio.paused) return goTo(at + 1, "jump");
-  if (mixMode !== "manual") { mixMode = "manual"; try { localStorage.setItem("deise-mixer", mixMode); } catch {} drawMixMode(); }
-  if ($("mxsync").checked) cueIn(); else { noBeat(); goTo(at + 1, "manual"); }
+// ── Manual: two independent decks, like real ones ──
+// Each deck holds its own record. START/STOP, CUE, SYNC and BEND work on that deck only; nothing
+// happens by itself. The bottom bar, lock screen and Jellyfin's "now playing" follow the louder deck.
+const AB = s => "AB"[s];
+const mxNote = txt => { $("mxnote").textContent = txt; };
+const weightOf = s => { const k = mixer.knobs(s); return k.fader * (s === 0 ? Math.cos(mixer.x * Math.PI / 2) : Math.sin(mixer.x * Math.PI / 2)); };
+const isOut = s => !!decks[s].src && !decks[s].paused && weightOf(s) > 0.05;
+// the deck to put a record on: one that isn't playing, the quieter one if both are free
+function freeDeck() {
+  const idle = [0, 1].filter(s => decks[s].paused || !decks[s].src);
+  if (idle.length === 1) return idle[0];
+  const pool = idle.length ? idle : [0, 1];
+  return pool.sort((a, b) => weightOf(a) - weightOf(b))[0];
 }
-document.querySelectorAll("#mixer [data-ss]").forEach(b => b.addEventListener("click", () => deckStartStop(+b.dataset.ss)));
+function setManual() {
+  if (mixMode === "manual") return;
+  grab(); noBeat();
+  mixMode = "manual";
+  // the record waiting on the free deck stays there, cued at its first beat
+  decks.forEach(d => { if (d.dataset.tid && d.paused) { d._cue = firstOne(trackOn(d)); d.volume = vv(d); } d._base = d.playbackRate || 1; });
+  try { localStorage.setItem("deise-mixer", mixMode); } catch {}
+  drawMixMode(); brKey = "";
+  // the next record in the playlist waits on the empty deck, as Auto had shown it
+  const o = other();
+  if (!o.dataset.tid && queue[at + 1] && now()) mLoad(decks.indexOf(o), queue[at + 1]);
+}
+function toAuto() {
+  if (mixMode === "auto") return;
+  decks.forEach(d => { clearTimeout(d._pending); d._pending = 0; });
+  mixMode = "auto";
+  try { localStorage.setItem("deise-mixer", mixMode); } catch {}
+  const o = other();
+  if (!audio.paused && !o.paused) {
+    // both playing: glide the crossfader to the record on air, then lift the other
+    const x0 = mixer.x, x1 = decks.indexOf(audio) === 0 ? 0 : 1, t0 = performance.now();
+    const id = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / 1500);
+      mixer.setX(x0 + (x1 - x0) * k);
+      if (k >= 1) { clearInterval(id); if (mixMode === "auto" && o !== audio) { clearDeck(o); mixer.reset(o); preloadNext(); } }
+    }, 50);
+  } else if (!audio.paused) {
+    if (o.dataset.tid && o.dataset.tid !== queue[at + 1]?.id) clearDeck(o);
+    mixer.toward(audio);
+    preloadNext();
+  } else if (!o.paused) {
+    audio = o; mixer.toward(audio); clearDeck(other()); preloadNext();
+  } else {
+    // nothing playing: Auto DJ starts the next record in the playlist
+    decks.forEach(d => clearDeck(d)); mixer.toward(audio);
+    if (queue[at + 1]) goTo(at + 1); else if (queue.length) goTo(Math.max(0, at));
+  }
+  if (audio.dataset.hand) { delete audio.dataset.hand; rampRate(audio); }
+  drawMixMode(); brKey = "";
+}
+// put a record on a deck, cued at its first "1" (asks first if that deck is playing out loud)
+const armed = [0, 0];
+async function mLoad(s, t) {
+  const d = decks[s];
+  if (!t) return;
+  if (isOut(s) && Date.now() - armed[s] > 4000) { armed[s] = Date.now(); return mxNote(`Deck ${AB(s)} is playing out loud. Press ${AB(s)} again within 4 seconds to swap its record.`); }
+  armed[s] = 0;
+  if (fading?.from === d || fading?.to === d) { clearInterval(fading.timer); fading = null; }
+  clearTimeout(d._pending); d._pending = 0;
+  await withFacts([t]);
+  const cue = firstOne(t);
+  d.pause(); loadDeck(d, t);
+  d._cue = cue; d._end = false; d._base = 1; d.dataset.hand = "1"; d.preservesPitch = true;
+  d.volume = vv(d); d.load();
+  if (cue > 0.05) d.addEventListener("loadedmetadata", () => {
+    if (d._t !== t) return;
+    if (!live(d)) d.currentTime = cue; else { loadDeck(d, t, cue); d.dataset.hand = "1"; d.load(); }
+  }, { once: true });
+  d._waveKey = "";
+  mxNote(`${t.name} is on deck ${AB(s)}. Press START on deck ${AB(s)} when you're ready.`);
+  drawBrowser(true);
+}
+// START/STOP: that deck only. With "Start on the beat" ticked it comes in on the other deck's next "1".
+function mStart(s) {
+  const d = decks[s], o = decks[1 - s];
+  if (d._pending) { clearTimeout(d._pending); d._pending = 0; return mxNote(`Deck ${AB(s)} won't start.`); }
+  if (!d.dataset.tid) return mxNote(`Load a record on deck ${AB(s)} first: press ${AB(s)} beside a song in the list below.`);
+  if (!d.paused) { d.pause(); return; }
+  if (actx?.state === "suspended") actx.resume().catch(() => {});
+  if (d._end) { d._end = false; seekDeck(d, d._cue || 0); }
+  // a converted stream that sat paused may have been closed by the server: pick it up from the same place
+  else if (live(d) && pos(d) > 1 && Date.now() - (d._pausedAt || 0) > 3000) seekDeck(d, pos(d));
+  const fd = trackOn(d)?.f, fo = trackOn(o)?.f;
+  if ($("mxsync").checked && !o.paused && fd?.bpm && fo?.bpm) {
+    const barO = 240 / fo.bpm, first = fo.bar ?? fo.beat ?? 0;
+    const when = first + Math.ceil((pos(o) + 0.3 - first) / barO) * barO;
+    d._pending = setTimeout(() => { d._pending = 0; d.play().catch(() => {}); }, Math.max(0, (when - pos(o)) * 1000 / (o.playbackRate || 1) - 10));
+    return mxNote(`Deck ${AB(s)} comes in on deck ${AB(1 - s)}'s next 1…`);
+  }
+  d.play().catch(() => {});
+}
+// CUE: back to the record's first "1", stopped, ready to go
+function mCue(s) {
+  const d = decks[s];
+  if (!d.dataset.tid) return;
+  clearTimeout(d._pending); d._pending = 0;
+  d.pause(); d._end = false;
+  seekDeck(d, d._cue || 0);
+}
+// SYNC: this deck takes the other deck's tempo (half or double time counts, within 8%) and, if both
+// are playing, slips into step with its beat over a second
+function mSync(s) {
+  const d = decks[s], o = decks[1 - s], fd = trackOn(d)?.f, fo = trackOn(o)?.f;
+  if (!fd?.bpm || !fo?.bpm) return mxNote("Both decks need a measured record to sync.");
+  const target = fo.bpm * (o.playbackRate || 1);
+  let m = 0, r = 1;
+  for (const k of [1, 2, 0.5]) { const x = target * k / fd.bpm; if (Math.abs(x - 1) <= 0.08) { m = k; r = x; break; } }
+  if (!m) return mxNote("Those two tempos are too far apart to sync (more than 8%).");
+  d.dataset.hand = "1"; d.preservesPitch = true; d._base = r; d.playbackRate = r;
+  if (!d.paused && !o.paused) {
+    const bd = 60 / fd.bpm, bo = 60 / fo.bpm, fdF = fd.bar ?? fd.beat ?? 0, foF = fo.bar ?? fo.beat ?? 0;
+    const ph = (x, f, b) => (((x - f) / b) % 1 + 1) % 1;
+    let diff = (ph(pos(o), foF, bo) * m) % 1 - ph(pos(d), fdF, bd);
+    if (diff > 0.5) diff -= 1; if (diff < -0.5) diff += 1;
+    // diff beats behind (+) or ahead (−): run a little faster or slower for one second
+    d.playbackRate = Math.max(0.85, Math.min(1.15, r + diff * bd));
+    clearTimeout(d._slip); d._slip = setTimeout(() => { if (d._base === r) d.playbackRate = r; }, 1000);
+  }
+  mxNote(`Deck ${AB(s)} now runs at ${target.toFixed(1)} BPM${!d.paused && !o.paused ? ", in step" : ""}.`);
+}
+// BEND: hold to slow down or push on by 4%, like touching the platter, to line up the beats by ear
+function bend(s, dir, on) {
+  const d = decks[s];
+  if (!d.dataset.tid) return;
+  if (on) { setManual(); if (d._base == null) d._base = d.playbackRate || 1; d.dataset.hand = "1"; d.preservesPitch = true; d.playbackRate = d._base * (1 + dir * 0.04); }
+  else if (d._base != null) d.playbackRate = d._base;
+}
+// whichever deck is louder is "the song" for the rest of the page
+function follow() {
+  const playing = [0, 1].filter(s => decks[s].src && !decks[s].paused);
+  if (!playing.length) return;
+  const loud = playing.sort((a, b) => weightOf(b) - weightOf(a))[0], d = decks[loud], t = trackOn(d);
+  if (!t) return;
+  if (d === audio && now()?.id === t.id) return;
+  if (d !== audio && !audio.paused && audio.src && weightOf(loud) < weightOf(decks.indexOf(audio)) + 0.1) return;
+  if (reported) report("stop");
+  audio = d;
+  if (now()?.id !== t.id) {
+    const j = queue.findIndex((x, k) => k > at && x.id === t.id);
+    if (j > at) queue.splice(j, 1);
+    queue.splice(at + 1, 0, t); at++;
+  }
+  reported = t.id; report("start");
+  swapRecord(t, true); drawStrips(); drawBar(); drawQueue(); markNow(); jukeMeta(); playingUi(); drawNowArtist(t);
+  history.add(t.id); brKey = "";
+}
+decks.forEach((d, s) => {
+  d.addEventListener("pause", () => { d._pausedAt = Date.now(); });
+  // a record that plays to the end just stops, as on real decks
+  d.addEventListener("ended", () => { if (handMix()) { d._end = true; mxNote(`Deck ${AB(s)}'s record has ended.`); } });
+});
+document.querySelectorAll("#mixer [data-ss]").forEach(b => b.addEventListener("click", () => { setManual(); mStart(+b.dataset.ss); }));
+document.querySelectorAll("#mixer [data-cue]").forEach(b => b.addEventListener("click", () => { setManual(); mCue(+b.dataset.cue); }));
+document.querySelectorAll("#mixer [data-dsync]").forEach(b => b.addEventListener("click", () => { setManual(); mSync(+b.dataset.dsync); }));
+document.querySelectorAll("#mixer [data-bend]").forEach(b => {
+  const s = +b.dataset.bend, dir = +b.dataset.dir;
+  b.addEventListener("pointerdown", e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); bend(s, dir, true); });
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(ev, () => bend(s, dir, false));
+  b.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); bend(s, dir, true); } });
+  b.addEventListener("keyup", () => bend(s, dir, false));
+});
 $("mxflat").addEventListener("click", () => decks.forEach((d, s) => ["lo", "mid", "hi"].forEach(k => mixer.knob(s, k, 0))));
 if (mixMode !== "off" && canMix()) addEventListener("pointerdown", () => { if (!mixer.on) openMixer(true); }, { once: true });
 
@@ -1988,6 +2131,7 @@ function playingUi() {
 onDeck("playing", () => { playingUi(); report("start"); if (now()) history.add(now().id); });
 onDeck("pause", () => { if (audio._seeking) return; audio._pausedAt = Date.now(); noBeat(); endFade(); playingUi(); });
 onDeck("ended", async () => {
+  if (handMix()) return;
   if (at + 1 >= queue.length && keepOn()) await keepGoing(true);
   if (at + 1 < queue.length) goTo(at + 1, "blend"); else { report("stop"); reported = null; playingUi(); }
 });
@@ -1999,6 +2143,7 @@ onDeck("error", () => {
   if (!now()) return;
   // The server wouldn't let the page read the sound: play it plainly, with the meters on their own
   if (audio.crossOrigin && !hooked.has(audio)) { realMeters = false; audio.removeAttribute("crossorigin"); audio.dataset.off = "0"; audio.src = streamUrl(now()); audio.play().catch(() => {}); return; }
+  if (handMix()) { $("mxnote").textContent = "That record wouldn't play. Try loading it again."; return; }
   if (++fails < 3 && at + 1 < queue.length) return setTimeout(() => goTo(at + 1), 800);
   fails = 0; $("sNow").textContent = "Couldn't play that"; $("sNowA").textContent = "Try again, or reconnect the player";
 });
@@ -2008,7 +2153,7 @@ onDeck("timeupdate", () => {
   const len = dur(), at0 = pos(), left = len - at0;
   // (a plan that runs past the real end, e.g. a different copy of the song, isn't used)
   const p0 = beatPlan(), p = p0 && p0.at + p0.len <= len + 0.3 ? p0 : null, f = now()?.f;
-  if (len && (handMix() || left < (p ? len - p.at : blendSecs()) + 25)) preloadNext();
+  if (len && !handMix() && left < (p ? len - p.at : blendSecs()) + 25) preloadNext();
   const free = len && !fading && !blending && at0 > 1 && at + 1 < queue.length && !audio.paused && !handMix();
   if (p && at0 < p.at + 0.3) {
     // just before the "1" where the blend starts: start it on the dot
