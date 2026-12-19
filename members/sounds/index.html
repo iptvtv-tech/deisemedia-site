@@ -359,6 +359,108 @@ body.hasbar{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 .tojb{position:fixed;left:max(3vw,12px);bottom:calc(var(--barh,16px) + env(safe-area-inset-bottom));z-index:19;min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--gold);background:#2a0a0e;color:var(--gold2);font:inherit;font-weight:700;box-shadow:0 8px 20px #000a;cursor:pointer}
 body.hasbar .tojb{--barh:104px}
 @media(max-width:760px){body.hasbar .tojb{--barh:142px}}
+/* the DJ mixer (computers) */
+.mixer{max-width:1180px;margin:18px auto 0;padding:14px 16px 16px;border-radius:16px;background:linear-gradient(#202024,#0f0f12);border:1px solid #000;box-shadow:inset 0 1px 0 #ffffff14,0 10px 30px #0008;color:#e9e4d8}
+.mixer[hidden]{display:none}
+.lounge.dj .stage{display:none}
+.lounge.dj .mixer{margin-top:0}
+body.djon .tojb{display:none}
+.key.dj{background:linear-gradient(#2c2c32,#141417);color:#ffd25e;box-shadow:0 4px 0 #000,inset 0 -2px 0 #0006;letter-spacing:.12em}
+.mx-tr{display:flex;gap:6px}
+.mx-tr button{min-width:44px;min-height:40px;border-radius:8px;border:1px solid #444;background:#2c2c32;color:#eee;font-size:16px;font-weight:800;cursor:pointer}
+.mx-tr button.red{background:#8e1621;border-color:#b02a35}
+.mx-tr button.w{font-size:13px;padding:0 12px}
+.mx-back{margin:12px 0 0;text-align:center}
+.mx-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.mx-top h2{margin:0;font-size:18px;letter-spacing:.12em;color:#ffd25e}
+.mx-top .seg{display:flex;border:1px solid #555;border-radius:8px;overflow:hidden}
+.mx-top .seg button{background:#2c2c32;color:#ccc;border:0;padding:8px 14px;font-weight:700;cursor:pointer}
+.mx-top .seg button[aria-pressed=true]{background:#ffd25e;color:#2a0a0e}
+.mx-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,290px) minmax(0,1fr);gap:10px;align-items:start}
+/* turntables */
+.tt{min-width:0}
+.tt-body{position:relative;aspect-ratio:4/3}
+.tt-body svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tt .plinth{fill:url(#ttPlinth);stroke:#000;stroke-width:2}
+.tt.live .plinth{stroke:#ffd25e88}
+.tt .rec{transform-box:view-box}
+.tt .arm{transition:transform .9s ease}
+.tt-pitch{position:absolute;right:3.5%;top:30%;height:62%;width:9%;display:flex;flex-direction:column;align-items:center;gap:2px;font:700 9px system-ui;letter-spacing:.08em;color:#999}
+.tt-pitch input{writing-mode:vertical-lr;direction:rtl;flex:1;width:100%;min-height:0;margin:0;accent-color:#d9d9d9;cursor:ns-resize}
+.tt-pitch output{font:700 10px ui-monospace,monospace;color:#7fe0a0;white-space:nowrap}
+.tt-ss{position:absolute;left:3.5%;bottom:5%;width:15%;aspect-ratio:1.5;border-radius:5px;border:1px solid #000;background:linear-gradient(#5a5a60,#38383d);color:#eee;font:800 clamp(7px,1vw,10px)/1.1 system-ui;letter-spacing:.06em;cursor:pointer;box-shadow:0 2px 0 #000}
+.tt-ss:active{transform:translateY(1px);box-shadow:none}
+.tt-ss.on{color:#ffd25e;box-shadow:0 2px 0 #000,0 0 10px #ffd25e66}
+.tt-lcd{margin-top:6px;background:#0a1410;border:1px solid #23362c;border-radius:8px;padding:7px 10px;font:600 13px system-ui;min-height:76px}
+.tt-lcd .hd{display:flex;justify-content:space-between;font:800 11px system-ui;letter-spacing:.14em;color:#8a8;margin-bottom:2px}
+.tt-lcd .hd b{color:#ffd25e}
+.tt-lcd .t{font-weight:800;color:#e9f5ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tt-lcd .a{color:#9fb5a5;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tt-lcd .nums{display:flex;gap:12px;margin:4px 0 0;font:700 13px ui-monospace,monospace;color:#7fe0a0}
+.tt-lcd .nums span:empty{display:none}
+.mx-beats{display:flex;gap:5px;margin:5px 0 0}
+.mx-beats i{flex:1;height:6px;border-radius:3px;background:#1f2a24}
+.mx-beats i.on{background:#ffd25e;box-shadow:0 0 8px #ffd25e}
+.mx-beats i.on:first-child{background:#ff5a5a;box-shadow:0 0 8px #ff5a5a}
+/* the mixer in the middle */
+.desk{background:linear-gradient(#26262b,#151518);border:2px solid #000;border-radius:8px;padding:10px 10px 12px;box-shadow:inset 0 1px 0 #ffffff12,0 6px 18px #0009}
+.desk-name{text-align:center;font:900 13px system-ui;letter-spacing:.3em;color:#ffd25e;margin:0 0 8px}
+.chs{display:grid;grid-template-columns:1fr 14px 14px 1fr;gap:6px;align-items:stretch}
+.ch{display:flex;flex-direction:column;align-items:center;gap:6px}
+.ch .nm{font:800 11px system-ui;letter-spacing:.14em;color:#999}
+.kn{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;font:700 9px system-ui;letter-spacing:.1em;color:#aaa;cursor:ns-resize;touch-action:none;user-select:none}
+.kn .dial{--a:0deg;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#6a6a70,#2a2a2e 70%);border:2px solid #0b0b0d;box-shadow:0 2px 3px #000a,0 0 0 3px #1c1c20;position:relative;transform:rotate(var(--a))}
+.kn .dial::after{content:"";position:absolute;left:50%;top:3px;width:3px;height:12px;margin-left:-1.5px;border-radius:2px;background:#fff}
+.kn.kill .dial::after{background:#ff5a5a}
+.kn:focus-within .dial{box-shadow:0 0 0 3px #ffd25e}
+.kn output{font:600 10px ui-monospace,monospace;color:#ddd;min-height:12px}
+.kn.kill output{color:#ff5a5a}
+.sr{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;margin:0;padding:0;border:0}
+.vu{display:flex;flex-direction:column-reverse;gap:3px;padding:3px;background:#0b0b0d;border-radius:4px;align-self:stretch;justify-content:flex-start}
+.vu i{flex:1;min-height:6px;border-radius:2px;background:#13261a}
+.vu i:nth-child(n+8){background:#2b2710}
+.vu i:nth-child(n+10){background:#2a1214}
+.vu i.on{background:#3fe07a;box-shadow:0 0 6px #3fe07a}
+.vu i:nth-child(n+8).on{background:#ffd25e;box-shadow:0 0 6px #ffd25e}
+.vu i:nth-child(n+10).on{background:#ff4b4b;box-shadow:0 0 6px #ff4b4b}
+.faders{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid #333}
+.mx-fader{display:flex;flex-direction:column;align-items:center;gap:2px;font:700 10px system-ui;letter-spacing:.1em;color:#aaa}
+.mx-fader input{writing-mode:vertical-lr;direction:rtl;height:100px;width:28px;accent-color:#d9d9d9;margin:0}
+.cue{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:8px}
+.cue .go{width:64px;height:64px;border-radius:50%;border:3px solid #3a2e05;background:radial-gradient(circle at 40% 35%,#ffe58a,#e0a800 70%);color:#2a1a00;font:900 10px/1.1 system-ui;cursor:pointer;box-shadow:0 0 0 4px #1c1c20,0 3px 0 #000}
+.cue .go:disabled{filter:grayscale(1) brightness(.55);cursor:default}
+.cue .go:not(:disabled):hover{box-shadow:0 0 0 4px #1c1c20,0 0 16px #ffd25e}
+.cue .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+.cue label{font-size:12px;color:#ccc;display:flex;gap:5px;align-items:center}
+.cue label input{width:16px;height:16px;min-height:0;margin:0;accent-color:#ffd25e}
+.cue .flat{background:#2c2c32;color:#ddd;border:1px solid #444;border-radius:6px;padding:5px 9px;font:700 11px system-ui;cursor:pointer}
+.mx-x{margin-top:10px;display:flex;align-items:center;gap:8px;font:900 12px system-ui;color:#ffd25e;padding:8px;background:#0b0b0d;border-radius:6px}
+.mx-x input{flex:1;accent-color:#d9d9d9;height:26px;margin:0}
+.pick{position:relative;margin-top:6px}
+.pick input{width:100%;box-sizing:border-box;min-height:36px;border-radius:8px;border:1px solid #444;background:#1a1a1e;color:#eee;padding:0 10px;font:inherit}
+.pick input:focus{border-color:#ffd25e;outline:0}
+.pick-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:#111114;border:1px solid #444;border-radius:10px;padding:6px;box-shadow:0 12px 30px #000c;grid-template-columns:1fr!important;max-height:300px}
+.pick-list[hidden]{display:none}
+.pick-list .sec{font:800 10px system-ui;letter-spacing:.14em;color:#888;background:none;padding:4px 4px 0}
+.upn{margin-top:4px;font-size:11px;color:#9fb5a5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.upn b{color:#e9f5ea}
+.nxr-hd{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.nxr-hd h3{margin:0;font:900 13px system-ui;letter-spacing:.16em;color:#ffd25e}
+.nxr-hd h3 small{font:600 11px system-ui;letter-spacing:0;color:#999;margin-left:6px}
+.nxr-hd input{flex:0 1 300px;min-height:36px;border-radius:8px;border:1px solid #444;background:#1a1a1e;color:#eee;padding:0 10px;font:inherit}
+.nxr-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px;max-height:230px;overflow:auto}
+.nxr-list li{display:flex;align-items:center;gap:8px;background:#18181c;border-radius:8px;padding:6px 8px;min-width:0}
+.nxr-list li.nx{outline:2px solid #ffd25e88}
+.nxr-list .w{flex:1;min-width:0}
+.nxr-list b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nxr-list small{display:block;font-size:11px;color:#aaa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nxr-list .fx{font:700 11px ui-monospace,monospace;color:#7fe0a0;white-space:nowrap}
+.nxr-list .fx.ok::before{content:"✓ ";color:#ffd25e}
+.nxr-list button{flex:none;border-radius:6px;border:1px solid #555;background:#2c2c32;color:#ffd25e;font:800 11px system-ui;padding:6px 8px;cursor:pointer;letter-spacing:.06em}
+.nxr-list li.nx button{background:#ffd25e;color:#2a0a0e}
+.nxr-list .empty{color:#888;font-size:13px;background:none}
+.mx-note{font-size:13px;color:#aaa;margin:10px 0 0;min-height:1.2em;text-align:center}
+@media (max-width:900px){.mx-grid{grid-template-columns:1fr 1fr}.desk{grid-column:1/-1;grid-row:2;max-width:360px;width:100%;justify-self:center}}
 </style>
 </head>
 <body>
@@ -392,6 +494,7 @@ body.hasbar .tojb{--barh:104px}
             <button class="key red" type="button" id="kplay" aria-label="Play">▶</button>
             <button class="key" type="button" id="knext" aria-label="Next track">⏭</button>
             <button class="key wide" type="button" id="kshuf">Pick for me</button>
+            <button class="key wide dj" type="button" id="kmix" hidden aria-pressed="false" aria-label="DJ decks and mixer">DJ</button>
           </div>
           <div class="keys rk">
             <button class="key" type="button" id="rprev" aria-label="Previous station">⏮</button>
@@ -436,6 +539,86 @@ body.hasbar .tojb{--barh:104px}
         </div>
       </div>
     </div>
+  <div class="mixer" id="mixer" hidden aria-label="DJ decks and mixer">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+      <linearGradient id="ttPlinth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2e33"/><stop offset="1" stop-color="#161619"/></linearGradient>
+      <radialGradient id="ttVinyl"><stop offset=".3" stop-color="#1b1b1d"/><stop offset=".6" stop-color="#0c0c0d"/><stop offset=".98" stop-color="#151517"/><stop offset="1" stop-color="#333"/></radialGradient>
+      <pattern id="ttDots" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#9b9ba3"/><circle cx="4.5" cy="4.5" r="2" fill="#5d5d64"/></pattern>
+      <clipPath id="ttLbl"><circle cx="160" cy="150" r="40"/></clipPath>
+    </defs></svg>
+    <div class="mx-top"><h2>DÉISE DJ</h2>
+      <div class="mx-tr"><button type="button" id="mxprev" aria-label="Previous track">⏮</button><button type="button" id="mxplay" class="red" aria-label="Play">▶</button><button type="button" id="mxnext" aria-label="Next track">⏭</button><button type="button" id="mxpick" class="w">Pick for me</button><button type="button" id="mxback" class="w">✕ Close decks</button></div>
+      <div class="seg" role="group" aria-label="Who mixes"><button type="button" data-mxmode="auto" aria-pressed="true">Auto</button><button type="button" data-mxmode="manual" aria-pressed="false">Manual</button></div></div>
+    <div class="mx-grid">
+      <div class="tt" id="mxd0">
+        <div class="tt-body">
+          <svg viewBox="0 0 400 300" aria-hidden="true">
+            <rect class="plinth" x="2" y="2" width="396" height="296" rx="10"/>
+            <circle cx="22" cy="22" r="11" fill="#c9c9cf"/><circle cx="22" cy="22" r="5" fill="#8d8d94"/>
+            <circle cx="160" cy="150" r="128" fill="url(#ttDots)"/>
+            <circle cx="160" cy="150" r="121" fill="#222226"/>
+            <g class="rec"><circle cx="160" cy="150" r="117" fill="url(#ttVinyl)"/>
+              <circle cx="160" cy="150" r="112" fill="none" stroke="#ffffff10"/><circle cx="160" cy="150" r="96" fill="none" stroke="#ffffff0c"/><circle cx="160" cy="150" r="80" fill="none" stroke="#ffffff10"/><circle cx="160" cy="150" r="64" fill="none" stroke="#ffffff0c"/>
+              <path d="M160 33 A117 117 0 0 1 252 77" stroke="#ffffff22" stroke-width="10" fill="none"/>
+              <circle cx="160" cy="150" r="40" fill="#8e1621"/><text x="160" y="160" text-anchor="middle" font-size="30" font-weight="900" fill="#ffd25e" font-family="system-ui">A</text>
+              <image class="lblimg" x="120" y="110" width="80" height="80" clip-path="url(#ttLbl)" preserveAspectRatio="xMidYMid slice"/>
+              <circle cx="160" cy="150" r="4" fill="#d9d9d9"/></g>
+            <circle cx="330" cy="55" r="26" fill="#2c2c31" stroke="#0b0b0d" stroke-width="2"/>
+            <g class="arm" style="transform-origin:330px 55px;transform:rotate(-14deg)">
+              <path d="M330 55 L318 150 L254 210" stroke="#d6d6dc" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="240" y="203" width="22" height="13" rx="2" fill="#1a1a1d" stroke="#d6d6dc" stroke-width="1.5" transform="rotate(-42 251 210)"/>
+              <circle cx="330" cy="55" r="12" fill="#bfbfc6"/><rect x="322" y="18" width="16" height="22" rx="3" fill="#9a9aa1"/></g>
+          </svg>
+          <div class="tt-pitch"><span>PITCH</span><input type="range" min="-8" max="8" step="0.1" value="0" data-p="0" aria-label="Deck A pitch"><output>0.0%</output></div>
+          <button type="button" class="tt-ss" data-ss="0" aria-label="Deck A start or stop">START<br>STOP</button>
+        </div>
+        <div class="tt-lcd"><div class="hd"><span>DECK <b>A</b></span><span class="st"></span></div>
+          <div class="t">–</div><div class="a"></div>
+          <div class="nums"><span class="bpm"></span><span class="mk"></span><span class="left"></span></div>
+          <div class="mx-beats"><i></i><i></i><i></i><i></i></div>
+          <div class="upn" hidden>Then on this deck: <b></b></div></div>
+        <div class="pick" data-pk="0"><input type="search" placeholder="Choose a track for deck A…" autocomplete="off" aria-label="Choose a track for deck A" aria-expanded="false"><ol class="nxr-list pick-list" hidden></ol></div>
+      </div>
+      <div class="desk">
+        <p class="desk-name">DÉISE MIX</p>
+        <div class="chs"><div class="ch"><span class="nm">A</span><label class="kn">TREBLE<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="hi" aria-label="Deck A treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="mid" aria-label="Deck A mid"><output>0</output></label><label class="kn">BASS<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="lo" aria-label="Deck A bass"><output>0</output></label></div><div class="vu" id="vu0" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="vu" id="vu1" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="ch"><span class="nm">B</span><label class="kn">TREBLE<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="hi" aria-label="Deck B treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="mid" aria-label="Deck B mid"><output>0</output></label><label class="kn">BASS<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="lo" aria-label="Deck B bass"><output>0</output></label></div></div>
+        <div class="faders"><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="0" data-k="fader" aria-label="Deck A volume">A</label><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="1" data-k="fader" aria-label="Deck B volume">B</label></div>
+        <div class="cue"><button class="go" type="button" id="mxsyncb" title="Sets the other deck to the same BPM as the deck on air">SYNC</button>
+          <div class="row"><label><input type="checkbox" id="mxsync" checked> Start on the beat</label><button class="flat" type="button" id="mxflat">Flat EQ</button></div></div>
+        <div class="mx-x"><span>A</span><input type="range" id="mxx" min="0" max="1000" step="1" value="0" aria-label="Crossfader"><span>B</span></div>
+      </div>
+      <div class="tt" id="mxd1">
+        <div class="tt-body">
+          <svg viewBox="0 0 400 300" aria-hidden="true">
+            <rect class="plinth" x="2" y="2" width="396" height="296" rx="10"/>
+            <circle cx="22" cy="22" r="11" fill="#c9c9cf"/><circle cx="22" cy="22" r="5" fill="#8d8d94"/>
+            <circle cx="160" cy="150" r="128" fill="url(#ttDots)"/>
+            <circle cx="160" cy="150" r="121" fill="#222226"/>
+            <g class="rec"><circle cx="160" cy="150" r="117" fill="url(#ttVinyl)"/>
+              <circle cx="160" cy="150" r="112" fill="none" stroke="#ffffff10"/><circle cx="160" cy="150" r="96" fill="none" stroke="#ffffff0c"/><circle cx="160" cy="150" r="80" fill="none" stroke="#ffffff10"/><circle cx="160" cy="150" r="64" fill="none" stroke="#ffffff0c"/>
+              <path d="M160 33 A117 117 0 0 1 252 77" stroke="#ffffff22" stroke-width="10" fill="none"/>
+              <circle cx="160" cy="150" r="40" fill="#8e1621"/><text x="160" y="160" text-anchor="middle" font-size="30" font-weight="900" fill="#ffd25e" font-family="system-ui">B</text>
+              <image class="lblimg" x="120" y="110" width="80" height="80" clip-path="url(#ttLbl)" preserveAspectRatio="xMidYMid slice"/>
+              <circle cx="160" cy="150" r="4" fill="#d9d9d9"/></g>
+            <circle cx="330" cy="55" r="26" fill="#2c2c31" stroke="#0b0b0d" stroke-width="2"/>
+            <g class="arm" style="transform-origin:330px 55px;transform:rotate(-14deg)">
+              <path d="M330 55 L318 150 L254 210" stroke="#d6d6dc" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="240" y="203" width="22" height="13" rx="2" fill="#1a1a1d" stroke="#d6d6dc" stroke-width="1.5" transform="rotate(-42 251 210)"/>
+              <circle cx="330" cy="55" r="12" fill="#bfbfc6"/><rect x="322" y="18" width="16" height="22" rx="3" fill="#9a9aa1"/></g>
+          </svg>
+          <div class="tt-pitch"><span>PITCH</span><input type="range" min="-8" max="8" step="0.1" value="0" data-p="1" aria-label="Deck B pitch"><output>0.0%</output></div>
+          <button type="button" class="tt-ss" data-ss="1" aria-label="Deck B start or stop">START<br>STOP</button>
+        </div>
+        <div class="tt-lcd"><div class="hd"><span>DECK <b>B</b></span><span class="st"></span></div>
+          <div class="t">–</div><div class="a"></div>
+          <div class="nums"><span class="bpm"></span><span class="mk"></span><span class="left"></span></div>
+          <div class="mx-beats"><i></i><i></i><i></i><i></i></div>
+          <div class="upn" hidden>Then on this deck: <b></b></div></div>
+        <div class="pick" data-pk="1"><input type="search" placeholder="Choose a track for deck B…" autocomplete="off" aria-label="Choose a track for deck B" aria-expanded="false"><ol class="nxr-list pick-list" hidden></ol></div>
+      </div>
+    </div>
+    <p class="mx-note" id="mxnote">Auto: the jukebox mixes on the beat and swaps the basses. Touch any control to take over a mix.</p>
+  </div>
   </section>
 
   <section class="band" id="browse" aria-label="Browse the music">
@@ -503,7 +686,7 @@ body.hasbar .tojb{--barh:104px}
 <div class="queue" id="queue" hidden><h3>Queue <button class="x" type="button" id="qclose" aria-label="Close the queue">✕</button></h3>
   <div class="qtools">
     <label><input type="checkbox" id="keepon" checked> Keep it going: add songs like these when the queue runs out</label>
-    <div class="blend"><label for="xfade">Blend songs</label><input id="xfade" type="range" min="0" max="12" step="1" value="5"><output id="xfadev" for="xfade">5 s</output>
+    <div class="blend"><label for="xfade">Blend songs</label><input id="xfade" type="range" min="0" max="60" step="1" value="5"><output id="xfadev" for="xfade">5 s</output>
       <small id="xfaden">The next song fades in as this one fades out. 0 = straight after, no gap.</small></div>
     <div class="blend" id="bpmtools" hidden><label for="ptempo">Pick for me</label><select id="ptempo">
       <option value="">Any speed</option><option value="chill">Chilled (under 95 BPM)</option><option value="groove">Groove (95–118 BPM)</option>
@@ -522,7 +705,8 @@ body.hasbar .tojb{--barh:104px}
 import { startRoom, state, jf, $, esc, say, call, reload, fmtDate } from "/members/members.js";
 import { startRadio } from "/members/sounds/radio.js";
 import { startParty } from "/members/sounds/party.js";
-import { makeEngine, track, choose, songKey, history, TEMPOS } from "/members/sounds/engine.js";
+import { makeMixer } from "/members/sounds/mixer.js";
+import { makeEngine, track, choose, songKey, history, TEMPOS, tempoGap, keyFits } from "/members/sounds/engine.js";
 
 // The Jellyfin "Music" library (used until the function sends its own id)
 const MUSIC_LIBRARY = "7e64e319657a9516ec78490da03edccb";
@@ -925,11 +1109,13 @@ function report(kind) {
 // ── gapless play and blending ──
 // Blend length in seconds (0 = back to back with no gap), kept per browser.
 let xfade = 5;
-try { const v = parseInt(localStorage.getItem("deise-xfade"), 10); if (v >= 0 && v <= 12) xfade = v; } catch {}
+try { const v = parseInt(localStorage.getItem("deise-xfade"), 10); if (v >= 0 && v <= 60) xfade = v; } catch {}
 // iPhones and iPads ignore audio.volume, so a fade can't be heard there: they play straight after instead
 const appleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const canFade = !appleTouch && (() => { const a = new Audio(); try { a.volume = 0.5; } catch {} return a.volume === 0.5; })();
-const blendSecs = () => canFade ? xfade : 0;
+// (never more than 40% of the song, so a short song isn't all blend)
+const blendFor = secs => Math.min(xfade, Math.max(0, (secs || 0) * 0.4));
+const blendSecs = () => canFade ? blendFor(dur()) : 0;
 // Even out loudness: songs mastered louder than -14 LUFS are turned down to match (not on iPhone/iPad)
 let evenOut = true;
 try { evenOut = localStorage.getItem("deise-even") !== "off"; } catch {}
@@ -951,26 +1137,31 @@ function beatPlan() {
   const fa = a.f, fb = b.f;
   if (!fa?.bpm || !fb?.bpm || (fa.bpm_conf ?? 1) < 0.3 || (fb.bpm_conf ?? 1) < 0.3) return null;
   const barA = 240 / fa.bpm, barB = 240 / fb.bpm;
-  const bars = Math.max(1, Math.round(xfade / barA)), len = bars * barA;
+  const bars = Math.max(1, Math.round(blendFor(fa.ends || a.secs) / barA)), len = bars * barA;
   const end = fa.ends || a.secs, first = fa.bar ?? fa.beat ?? 0;
   const k = Math.floor((end - len - first) / barA);
   if (k < 2) return null;
   // the new song's first "1" after any silence at its start
-  const fbar = fb.bar ?? fb.beat ?? 0, lead = fb.lead_in || 0;
-  const startB = Math.max(0, fbar - Math.floor(Math.max(0, fbar - lead) / barB) * barB);
+  const startB = firstOne(b);
   let rate = 1;
   for (const m of [1, 2, 0.5]) { const r = fa.bpm * m / fb.bpm; if (Math.abs(r - 1) <= 0.06) { rate = r; break; } }
   Object.assign(plan, { ok: true, at: first + k * barA, len, bars, startB, rate });
   return plan;
 }
 function noBeat() { clearTimeout(beatTimer); beatTimer = 0; }
+// a song's first "1" after any silence at its start (0 when it hasn't been measured)
+function firstOne(t) {
+  const f = t?.f; if (!f?.bpm) return 0;
+  const barB = 240 / f.bpm, fbar = f.bar ?? f.beat ?? 0, lead = f.lead_in || 0;
+  return Math.max(0, fbar - Math.floor(Math.max(0, fbar - lead) / barB) * barB);
+}
 // After a blend at the old song's tempo, ease the new song back to its own speed over 8 seconds
 function rampRate(d) {
   const r0 = d.playbackRate;
   if (Math.abs(r0 - 1) < 0.002) return;
   const t0 = performance.now();
   const id = setInterval(() => {
-    if (audio !== d) return clearInterval(id);
+    if (audio !== d || d.dataset.hand) return clearInterval(id);
     const k = Math.min(1, (performance.now() - t0) / 8000);
     d.playbackRate = r0 + (1 - r0) * k;
     if (k >= 1) clearInterval(id);
@@ -987,7 +1178,7 @@ function loadDeck(d, t, start = 0) {
   if (realMeters || hooked.has(d)) d.crossOrigin = "anonymous"; else d.removeAttribute("crossorigin");
   d.dataset.tid = t.id;
   d.dataset.off = String(start);
-  d.defaultPlaybackRate = 1; d.playbackRate = 1;
+  d.defaultPlaybackRate = 1; d.playbackRate = 1; delete d.dataset.hand;
   d.src = streamUrl(t, d, start);
 }
 function seekTo(secs) {
@@ -1012,7 +1203,7 @@ function preloadNext() {
   const n = queue[at + 1], d = other();
   if (!n || fading || blending || d.dataset.tid === n.id) return;
   // where the new song should start: its first "1" for a beat blend; after its silence on phones
-  const p = beatPlan(), start = p ? p.startB : (!canFade && n.f?.lead_in > 0.3 ? n.f.lead_in : 0);
+  const p = beatPlan(), start = p ? p.startB : handMix() ? firstOne(n) : (!canFade && n.f?.lead_in > 0.3 ? n.f.lead_in : 0);
   d.volume = 0; loadDeck(d, n); d.load();
   if (start > 0.05) d.addEventListener("loadedmetadata", () => {
     if (d.dataset.tid !== n.id || d === audio) return;
@@ -1023,19 +1214,23 @@ function preloadNext() {
 function endFade() {
   if (!fading) return;
   if (fading.from === audio) { clearInterval(fading.timer); fading = null; return; }
-  clearInterval(fading.timer); clearDeck(fading.from); fading = null;
+  const gone = fading.from;
+  clearInterval(fading.timer); clearDeck(gone); fading = null;
   audio.volume = vv();
+  if (mixOn()) { mixer.reset(gone); mixer.setX(mixer.x); }
 }
 // Start the next song on the spare deck and blend into it over `secs` seconds
-function blendTo(i, secs, p = null, fromStart = false) {
+function blendTo(i, secs, p = null, fromStart = false, manual = false) {
   const d = other(), t = queue[i];
   // (a beat blend needs the new song loaded and in place; if it isn't yet, it's an ordinary blend)
   if (d.dataset.tid !== t.id) { loadDeck(d, t); p = null; }
   else if (p && !live(d) && d.readyState < 1) p = null;
   else if (p && !live(d) && d.readyState >= 1 && Math.abs(d.currentTime - p.startB) > 0.05) d.currentTime = p.startB;
   else if (fromStart && !live(d) && d.currentTime > 0.05) d.currentTime = 0;
-  if (p) { secs = p.len; d.preservesPitch = true; d.playbackRate = p.rate; }
-  d.volume = secs > 0 ? 0 : vv(d);
+  if (p) { secs = manual ? 0 : p.len; p.k = audio.playbackRate || 1; d.preservesPitch = true; d.playbackRate = p.rate * p.k; }
+  if (manual) secs = 0;
+  // with the mixer on, the crossfader does the blend (the decks stay at full volume)
+  d.volume = secs > 0 && !mixOn() ? 0 : vv(d);
   const from = audio;
   endFade();
   audio = d; // the new deck is now the one that's playing (its events count from here)
@@ -1043,26 +1238,35 @@ function blendTo(i, secs, p = null, fromStart = false) {
   return d.play().then(() => {
     blending = false;
     if (audio !== d) return true;
-    if (secs > 0) {
+    if (manual) {
+      // a mix by hand: the old song keeps playing until it ends (or the next mix), you move the crossfader
+      fading = { from, timer: null, manual: true };
+      watchEnd(from);
+    } else if (secs > 0) {
       const t0 = performance.now();
+      // the basses swap halfway, on a bar
+      const swap = p && p.bars > 1 ? Math.round(p.bars / 2) / p.bars : 0.5;
       fading = { from, timer: setInterval(() => {
         const k = Math.min(1, (performance.now() - t0) / (secs * 1000));
-        // equal-power curve: the overall loudness stays level through the blend
-        from.volume = vv(from) * Math.cos(k * Math.PI / 2);
-        audio.volume = vv(audio) * Math.sin(k * Math.PI / 2);
+        if (mixOn()) mixer.step(from, audio, k, swap);
+        else {
+          // equal-power curve: the overall loudness stays level through the blend
+          from.volume = vv(from) * Math.cos(k * Math.PI / 2);
+          audio.volume = vv(audio) * Math.sin(k * Math.PI / 2);
+        }
         if (k >= 1) endFade();
       }, 50) };
     } else clearDeck(from);
     if (p) {
       // keep the two songs' beats together: measure, and nudge the new one's speed for a moment
       [300, 1300, 2300].forEach(ms => setTimeout(() => {
-        if (audio !== d || from.paused || !from.src) return;
+        if (audio !== d || from.paused || !from.src || d.dataset.hand) return;
         const e = pos(d) - (p.startB + p.rate * (pos(from) - p.at));
         if (Math.abs(e) < 0.015 || Math.abs(e) > 1) return;
-        d.playbackRate = Math.min(1.1, Math.max(0.9, p.rate * (1 - e / 0.6)));
-        setTimeout(() => { if (audio === d) d.playbackRate = p.rate; }, 600);
+        d.playbackRate = Math.min(1.1 * p.k, Math.max(0.9 * p.k, p.rate * p.k * (1 - e / 0.6)));
+        setTimeout(() => { if (audio === d && !d.dataset.hand) d.playbackRate = p.rate * p.k; }, 600);
       }, ms));
-      setTimeout(() => rampRate(d), Math.max(secs * 1000, 3200));
+      if (!manual) setTimeout(() => rampRate(d), Math.max(secs * 1000, 3200));
     }
     return true;
   }, () => { blending = false; if (audio === d) audio = from; return false; });
@@ -1070,7 +1274,8 @@ function blendTo(i, secs, p = null, fromStart = false) {
 async function goTo(i, how = "jump") {
   if (!jf.ok || i < 0 || i >= queue.length) return;
   noBeat();
-  const p = how === "beat" && i === at + 1 ? beatPlan() : null;
+  const p = i !== at + 1 ? null : how === "beat" ? beatPlan() : how === "manual" ? manualPlan : null;
+  manualPlan = null;
   if (reported) report("stop");
   const before = now();
   at = i;
@@ -1080,7 +1285,7 @@ async function goTo(i, how = "jump") {
   // The next song from the spare deck: blended at the end of a song, straight in when skipping
   const ready = other().dataset.tid === t.id;
   let done = false;
-  if (how !== "jump" || (ready && audio.src)) done = await blendTo(i, how === "jump" ? 0 : blendSecs(), p, how === "jump");
+  if (how !== "jump" || (ready && audio.src)) done = await blendTo(i, how === "jump" ? 0 : blendSecs(), p, how === "jump", how === "manual");
   if (at !== i) return; // someone pressed something else meanwhile
   if (!done) {
     endFade();
@@ -1089,6 +1294,7 @@ async function goTo(i, how = "jump") {
     audio.volume = vv();
     audio.play().catch(() => {});
   }
+  if (mixOn() && how === "jump") mixer.toward(audio);
   withFacts(queue.slice(i, i + 2)).then(() => { if (now() === t && !fading) audio.volume = vv(); });
   reported = t.id;
   drawStrips(); drawBar(); drawQueue(); markNow();
@@ -1238,8 +1444,302 @@ function ensureCtx() {
 }
 function hookAnalyser() {
   if (!realMeters || hooked.has(audio) || !audio.crossOrigin || !ensureCtx()) { jbHooked = hooked.has(audio); return; }
-  try { actx.createMediaElementSource(audio).connect(analyser); hooked.add(audio); jbHooked = true; } catch { realMeters = false; }
+  try { mixer.channel(audio); hooked.add(audio); jbHooked = true; } catch { realMeters = false; }
 }
+// ── the DJ mixer (computers: the decks already play through the page's sound graph) ──
+const mixer = makeMixer({ ctx: () => actx, out: () => analyser, decks });
+let mixMode = "off", manualPlan = null;
+try { mixMode = ["auto", "manual"].includes(localStorage.getItem("deise-mixer")) ? localStorage.getItem("deise-mixer") : "off"; } catch {}
+const mixOn = () => mixer.on;
+const handMix = () => mixer.on && mixMode === "manual";
+const canMix = () => realMeters && canFade;
+// the old song of a hand mix plays on until it ends
+function watchEnd(from) {
+  from.addEventListener("ended", () => {
+    if (fading?.from !== from) return;
+    fading = null; clearDeck(from); mixer.reset(from); mixer.setX(mixer.x); rampRate(audio);
+  }, { once: true });
+}
+// touching a control during an Auto mix hands that mix over: the old song plays on, you finish it
+function grab() {
+  if (!fading?.timer) return;
+  clearInterval(fading.timer); fading.timer = null; fading.manual = true;
+  mixer.setX(mixer.x);
+  watchEnd(fading.from);
+  $("mxnote").textContent = "You've got this mix: move the crossfader over when you're ready.";
+}
+function openMixer(open) {
+  if (open && !canMix()) return;
+  if (open && ensureCtx()) {
+    for (const d of decks) if (!hooked.has(d) && (d.crossOrigin || !d.src)) { try { if (!d.src) d.crossOrigin = "anonymous"; mixer.channel(d); hooked.add(d); } catch {} }
+    if (actx.state === "suspended") actx.resume().catch(() => {});
+  }
+  if (!open && fading) endFade();
+  mixer.on = open && decks.every(d => hooked.has(d));
+  if (mixer.on) { mixer.toward(audio); if (mixMode === "off") mixMode = "auto"; }
+  $("mixer").hidden = !mixer.on;
+  $("mixer").closest(".lounge").classList.toggle("dj", mixer.on);
+  document.body.classList.toggle("djon", mixer.on);
+  $("kmix").setAttribute("aria-pressed", String(mixer.on));
+  if (mixer.on && mode === "radio") setMode("records");
+  if (open) $("mixer").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+  try { localStorage.setItem("deise-mixer", mixer.on ? mixMode : "off"); } catch {}
+  drawMixMode();
+  if (mixer.on) mixLoop();
+}
+function drawMixMode() {
+  for (const b of document.querySelectorAll("[data-mxmode]")) b.setAttribute("aria-pressed", String(b.dataset.mxmode === mixMode));
+  $("mxnote").textContent = mixMode === "manual"
+    ? "Manual: choose a track under a deck, press its START/STOP (with Start on the beat ticked it comes in on the next 1, in time), then move the crossfader over."
+    : "Auto: the jukebox mixes on the beat and swaps the basses. Touch any control to take over a mix.";
+}
+// Manual: start the next song on the old one's next "1" (at its tempo with Sync on)
+function cueIn() {
+  if (!handMix() || blending || at + 1 >= queue.length || audio.paused) return;
+  if (fading) endFade();
+  const a = now(), n = queue[at + 1], fa = a?.f, fb = n?.f, d = other();
+  if (d.dataset.tid !== n.id) preloadNext();
+  let p = null;
+  if (fa?.bpm && fb?.bpm) {
+    const barA = 240 / fa.bpm, first = fa.bar ?? fa.beat ?? 0;
+    const when = first + Math.ceil((pos() + 0.4 - first) / barA) * barA;
+    let rate = 1;
+    if ($("mxsync").checked) for (const m of [1, 2, 0.5]) { const r = fa.bpm * m / fb.bpm; if (Math.abs(r - 1) <= 0.08) { rate = r; break; } }
+    p = { at: when, startB: firstOne(n), rate, len: 0, bars: 1 };
+  }
+  noBeat();
+  if (!p) { drawMixMode(); return goTo(at + 1, "manual"); }
+  manualPlan = p;
+  const i = at + 1;
+  beatTimer = setTimeout(() => { beatTimer = 0; drawMixMode(); if (at + 1 === i && !audio.paused) goTo(i, "manual"); },
+    Math.max(0, (p.at - pos()) * 1000 / (audio.playbackRate || 1) - 10));
+  $("mxnote").textContent = "Coming in on the next 1…";
+}
+// what each deck shows: song, BPM (at its current speed), key, the beat it's on, time left;
+// the record turns at 33⅓ times its pitch, the tonearm travels in as the song plays, meters show each channel
+let mixRaf = 0, mixT = 0;
+const spin = [0, 0], peak = [0, 0];
+const knobAngle = v => v <= 0 ? v / -mixer.KILL * 135 : v / 6 * 135;
+function mixLoop() {
+  cancelAnimationFrame(mixRaf);
+  if (!mixer.on) return;
+  mixT = performance.now();
+  const tick = ts => {
+    const dt = Math.min(0.1, Math.max(0, ((ts || performance.now()) - mixT) / 1000)); mixT = ts || performance.now();
+    decks.forEach((d, s) => {
+      const box = $("mxd" + s), t = queue.find(x => x.id === d.dataset.tid), f = t?.f;
+      const playing = !!d.src && !d.paused;
+      box.classList.toggle("live", playing && d === audio);
+      box.querySelector(".st").textContent = !t ? "EMPTY" : playing ? (d === audio ? "ON AIR" : "OUT") : "NEXT";
+      box.querySelector(".t").textContent = t ? t.name : "–";
+      box.querySelector(".a").textContent = t ? t.artist : "";
+      box.querySelector(".bpm").textContent = f?.bpm ? `${(f.bpm * (d.playbackRate || 1)).toFixed(1)} BPM` : t ? "not measured" : "";
+      box.querySelector(".mk").textContent = f?.mkey || "";
+      const len = playing || d.src ? dur(d) : 0;
+      box.querySelector(".left").textContent = len ? `-${mins(len - pos(d))}` : "";
+      const lamps = box.querySelectorAll(".mx-beats i");
+      let beat = -1;
+      if (playing && f?.bpm) { const n = Math.floor((pos(d) - (f.bar ?? f.beat ?? 0)) / (60 / f.bpm)); beat = ((n % 4) + 4) % 4; }
+      lamps.forEach((l, j) => l.classList.toggle("on", j === beat));
+      // the platter, the tonearm, the label
+      if (playing && !calm) spin[s] = (spin[s] + dt * 200 * (d.playbackRate || 1)) % 360;
+      box.querySelector(".rec").setAttribute("transform", `rotate(${spin[s].toFixed(1)} 160 150)`);
+      const arm = box.querySelector(".arm"), k0 = len ? Math.min(1, pos(d) / len) : 0;
+      const ang = playing ? (k0 * 20).toFixed(1) : -14;
+      if (arm.dataset.a !== String(ang)) { arm.dataset.a = ang; arm.style.transform = `rotate(${ang}deg)`; arm.style.transitionDuration = playing && Math.abs(ang - (+arm.dataset.was || 0)) < 2 ? "0s" : ".9s"; arm.dataset.was = ang; }
+      const img = box.querySelector(".lblimg"), want = t?.albumId ? cover(t.albumId, 160) : "";
+      if (img.dataset.src !== want) { img.dataset.src = want; want ? img.setAttribute("href", want) : img.removeAttribute("href"); img.style.display = want ? "" : "none"; }
+      // pitch slider shows how fast this deck is running
+      const pi = box.querySelector("[data-p]"), pc = ((d.playbackRate || 1) - 1) * 100;
+      if (document.activeElement !== pi && Math.abs(+pi.value - pc) > 0.05) pi.value = pc.toFixed(1);
+      pi.nextElementSibling.textContent = `${pc >= 0 ? "+" : ""}${pc.toFixed(1)}%`;
+      box.querySelector("[data-ss]").classList.toggle("on", playing);
+      // knobs and fader
+      const k = mixer.knobs(s);
+      for (const inp of document.querySelectorAll(`#mixer input[data-k][data-s="${s}"]`)) {
+        const v = inp.dataset.k === "fader" ? Math.round(k.fader * 100) : k[inp.dataset.k];
+        if (document.activeElement !== inp && +inp.value !== v) inp.value = v;
+        const kn = inp.closest(".kn"); if (!kn) continue;
+        const shown = +inp.value;
+        kn.querySelector(".dial").style.setProperty("--a", `${knobAngle(shown).toFixed(0)}deg`);
+        kn.classList.toggle("kill", shown <= mixer.KILL);
+        kn.querySelector("output").textContent = shown <= mixer.KILL ? "KILL" : (shown > 0 ? "+" : "") + shown;
+      }
+      // level meter: 10 lights, -36 dB to 0 dB, falls back slowly like a real one
+      const lv = playing ? mixer.level(s) : 0, dbv = lv > 0 ? 20 * Math.log10(lv) : -99;
+      const n = Math.max(0, Math.min(10, Math.round((dbv + 36) / 3.6)));
+      peak[s] = n >= peak[s] ? n : Math.max(n, peak[s] - dt * 12);
+      $("vu" + s).querySelectorAll("i").forEach((l, j) => l.classList.toggle("on", j < Math.round(peak[s])));
+    });
+    drawPick(0); drawPick(1);
+    decks.forEach((d, s) => { const u = $("mxd" + s).querySelector(".upn"), t = d === audio && now() ? queue[at + 2] : null;
+      u.hidden = !t; if (t && u.lastChild.textContent !== t.name) u.querySelector("b").textContent = t.name; });
+    { const fa = queue.find(x => x.id === audio.dataset.tid)?.f, fb = queue.find(x => x.id === other().dataset.tid)?.f; $("mxsyncb").disabled = !(fa?.bpm && fb?.bpm); }
+    if (document.activeElement !== $("mxx")) $("mxx").value = Math.round(mixer.x * 1000);
+    const on = !audio.paused && !!now();
+    if ($("mxplay").textContent !== (on ? "⏸" : "▶")) { $("mxplay").textContent = on ? "⏸" : "▶"; $("mxplay").setAttribute("aria-label", on ? "Pause" : "Play"); }
+    mixRaf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+$("kmix").hidden = !canMix();
+$("kmix").addEventListener("click", () => openMixer(!mixer.on));
+$("mxback").addEventListener("click", () => openMixer(false));
+for (const [a, b] of [["mxprev", "kprev"], ["mxplay", "kplay"], ["mxnext", "knext"], ["mxpick", "kshuf"]]) $(a).addEventListener("click", () => $(b).click());
+document.querySelectorAll("[data-mxmode]").forEach(b => b.addEventListener("click", () => {
+  mixMode = b.dataset.mxmode; grab(); noBeat();
+  try { localStorage.setItem("deise-mixer", mixMode); } catch {}
+  drawMixMode();
+}));
+$("mixer").addEventListener("input", e => {
+  const inp = e.target;
+  if (inp.id === "mxx") { grab(); mixer.setX(inp.value / 1000); return; }
+  if (!inp.dataset.k) return;
+  grab();
+  const v = inp.dataset.k === "fader" ? inp.value / 100 : +inp.value;
+  mixer.knob(+inp.dataset.s, inp.dataset.k, v);
+});
+// double-click a knob to set it back to the middle
+$("mixer").addEventListener("dblclick", e => { const inp = e.target.closest(".kn")?.querySelector("input"); if (inp) { inp.value = 0; mixer.knob(+inp.dataset.s, inp.dataset.k, 0); } });
+// knobs turn like real ones: drag up or down (or use the mouse wheel, or the arrow keys once clicked)
+function turnKnob(inp, v) {
+  v = Math.max(mixer.KILL, Math.min(6, Math.round(v)));
+  if (+inp.value === v) return;
+  inp.value = v; inp.dispatchEvent(new Event("input", { bubbles: true }));
+}
+document.querySelectorAll("#mixer .kn").forEach(kn => {
+  const inp = kn.querySelector("input");
+  let y0 = 0, a0 = 0;
+  kn.addEventListener("pointerdown", e => {
+    e.preventDefault(); inp.focus({ preventScroll: true });
+    y0 = e.clientY; a0 = knobAngle(+inp.value); kn.setPointerCapture(e.pointerId);
+  });
+  kn.addEventListener("pointermove", e => {
+    if (!kn.hasPointerCapture(e.pointerId)) return;
+    const a = Math.max(-135, Math.min(135, a0 + (y0 - e.clientY) * 1.6));
+    turnKnob(inp, a <= 0 ? a / 135 * -mixer.KILL : a / 135 * 6);
+  });
+  kn.addEventListener("wheel", e => { e.preventDefault(); turnKnob(inp, +inp.value + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
+  kn.addEventListener("click", e => e.preventDefault());
+});
+// pitch: nudge a deck's speed by up to 8% (the key stays put)
+document.querySelectorAll("#mixer [data-p]").forEach(pi => pi.addEventListener("input", () => {
+  const d = decks[+pi.dataset.p]; grab();
+  d.dataset.hand = "1"; d.preservesPitch = true; d.playbackRate = 1 + pi.value / 100;
+}));
+document.querySelectorAll("#mixer [data-p]").forEach(pi => pi.addEventListener("dblclick", () => { pi.value = 0; pi.dispatchEvent(new Event("input")); }));
+// SYNC: the deck that isn't on air takes the BPM of the one that is (half or double time counts), within 8%
+function syncDecks() {
+  const on = audio, d = other(), s = decks.indexOf(d);
+  const fd = queue.find(x => x.id === d.dataset.tid)?.f, fo = queue.find(x => x.id === on.dataset.tid)?.f;
+  if (!fd?.bpm || !fo?.bpm) { $("mxnote").textContent = "Both decks need a measured song to sync."; return; }
+  const target = fo.bpm * (on.playbackRate || 1);
+  for (const m of [1, 2, 0.5]) {
+    const r = target * m / fd.bpm;
+    if (Math.abs(r - 1) <= 0.08) { grab(); d.dataset.hand = "1"; d.preservesPitch = true; d.playbackRate = r; $("mxnote").textContent = `Deck ${"AB"[s]} now runs at ${target.toFixed(1)} BPM.`; return; }
+  }
+  $("mxnote").textContent = "Those two tempos are too far apart to sync (more than 8%).";
+}
+$("mxsyncb").addEventListener("click", syncDecks);
+// a track picker under each deck: the free deck's pick plays next; the deck on air gets the one after
+// (the two decks take turns, so the song after next always lands on the deck playing now)
+const fitsNow = t => {
+  const a = now()?.f, b = t?.f;
+  if (!a?.bpm || !b?.bpm) return false;
+  return tempoGap(a.bpm * (audio.playbackRate || 1), b.bpm) <= 0.115 && (!a.mkey || !b.mkey || keyFits(a.mkey, b.mkey) > 0);
+};
+const slotFor = s => decks[s] === audio && now() ? at + 2 : at + 1;
+const pickState = [{ found: null, key: "" }, { found: null, key: "" }];
+const pickRow = (t, i) => `<li><span class="w"><b>${esc(t.name)}</b><small>${esc(t.artist)}</small></span>
+  <span class="fx${fitsNow(t) ? " ok" : ""}">${t.f?.bpm ? `${t.f.bpm.toFixed(0)} ${esc(t.f.mkey || "")}` : ""}</span>
+  <button type="button" data-pick="${i}">LOAD</button></li>`;
+function pickList(s) {
+  const st = pickState[s];
+  return st.found ?? queue.slice(Math.max(0, at + 1), at + 16);
+}
+function drawPick(s, force) {
+  const box = document.querySelector(`.pick[data-pk="${s}"]`), ol = box.querySelector("ol"), st = pickState[s];
+  if (ol.hidden && !force) return;
+  const list = pickList(s);
+  const key = (st.found ? "f" : "q") + at + "|" + list.map(t => t.id + (t.f?.bpm || "")).join(",");
+  if (key === st.key && !force) return; st.key = key;
+  ol.innerHTML = (st.found ? "" : `<li class="sec">COMING UP IN THE QUEUE · or type to search</li>`)
+    + (list.length ? list.map(pickRow).join("") : `<li class="empty">${st.found ? "Nothing found." : "The queue's empty: type a song or artist."}</li>`);
+}
+function openPick(s, open) {
+  const box = document.querySelector(`.pick[data-pk="${s}"]`), ol = box.querySelector("ol");
+  ol.hidden = !open; box.querySelector("input").setAttribute("aria-expanded", String(open));
+  if (open) drawPick(s, true);
+}
+async function loadOn(s, t) {
+  if (!queue.length || at < 0 || !now()) { openPick(s, false); return playList([t], 0); }
+  const slot = Math.min(slotFor(s), queue.length);
+  const j = queue.findIndex((x, k) => k > at && x.id === t.id);
+  if (j > at) queue.splice(j, 1);
+  queue.splice(Math.min(slot, queue.length), 0, t);
+  drawStrips(); drawQueue();
+  const box = document.querySelector(`.pick[data-pk="${s}"]`);
+  box.querySelector("input").value = ""; pickState[s].found = null; openPick(s, false);
+  await withFacts([t]);
+  if (decks[s] === audio) { $("mxnote").textContent = `${t.name} goes on deck ${"AB"[s]} after this song.`; return; }
+  // the free deck swaps to the new record (a deck you've faded out counts as free)
+  const d = decks[s], shut = (s === 0 ? mixer.x > 0.98 : mixer.x < 0.02) || mixer.knobs(s).fader < 0.02;
+  if (fading?.manual && fading.from === d && !d.paused && shut) endFade();
+  if (!fading && !blending && d.dataset.tid !== t.id) { noBeat(); preloadNext(); drawMixMode(); }
+  else if (d.dataset.tid !== t.id) $("mxnote").textContent = `${t.name} goes on deck ${"AB"[s]} as soon as that record is faded out.`;
+}
+document.querySelectorAll("#mixer .pick").forEach(box => {
+  const s = +box.dataset.pk, inp = box.querySelector("input"), ol = box.querySelector("ol");
+  let ft = 0;
+  inp.addEventListener("focus", () => openPick(s, true));
+  inp.addEventListener("input", () => {
+    clearTimeout(ft); openPick(s, true);
+    const term = inp.value.trim();
+    if (term.length < 2) { pickState[s].found = null; return drawPick(s, true); }
+    ft = setTimeout(async () => {
+      try {
+        const r = await jf.api(songsQuery({ SearchTerm: term, Limit: 30 }));
+        if (inp.value.trim() !== term) return;
+        pickState[s].found = r.Items.map(track); drawPick(s, true);
+        await withFacts(pickState[s].found); drawPick(s, true);
+      } catch {}
+    }, 300);
+  });
+  inp.addEventListener("keydown", e => { if (e.key === "Escape") { openPick(s, false); inp.blur(); } });
+  ol.addEventListener("pointerdown", e => e.preventDefault()); // keep the box open while choosing
+  ol.addEventListener("click", e => {
+    const b = e.target.closest("[data-pick]"); if (!b) return;
+    const t = pickList(s)[+b.dataset.pick]; if (t) loadOn(s, t);
+  });
+  inp.addEventListener("blur", () => setTimeout(() => { if (!box.contains(document.activeElement)) openPick(s, false); }, 150));
+});
+// START/STOP works on its own deck, like real decks: both can play at once
+function deckStartStop(s) {
+  const d = decks[s], o = decks[1 - s], name = "AB"[s];
+  const playing = !!d.src && !d.paused;
+  if (d === audio) {
+    if (playing && fading?.from === o && !o.paused) {
+      // stopping the newer record while the old one still plays: the old one is on air again
+      clearInterval(fading.timer); fading = null; noBeat();
+      if (reported) report("stop");
+      audio = o; at = Math.max(0, at - 1); reported = now()?.id || null;
+      d.pause();
+      mixer.setX(mixer.x);
+      swapRecord(now(), true); drawStrips(); drawBar(); drawQueue(); markNow(); jukeMeta(); playingUi();
+      return;
+    }
+    return $("kplay").click();
+  }
+  if (playing) { endFade(); preloadNext(); return; }   // the old record, faded out: stop it
+  if (at + 1 >= queue.length) { $("mxnote").textContent = `Choose a track for deck ${name} first (the box under it).`; return; }
+  if (!now() || audio.paused) return goTo(at + 1, "jump");
+  if (mixMode !== "manual") { mixMode = "manual"; try { localStorage.setItem("deise-mixer", mixMode); } catch {} drawMixMode(); }
+  if ($("mxsync").checked) cueIn(); else { noBeat(); goTo(at + 1, "manual"); }
+}
+document.querySelectorAll("#mixer [data-ss]").forEach(b => b.addEventListener("click", () => deckStartStop(+b.dataset.ss)));
+$("mxflat").addEventListener("click", () => decks.forEach((d, s) => ["lo", "mid", "hi"].forEach(k => mixer.knob(s, k, 0))));
+if (mixMode !== "off" && canMix()) addEventListener("pointerdown", () => { if (!mixer.on) openMixer(true); }, { once: true });
+
 function hookRadio(el) {
   if (!ensureCtx()) return;
   try { actx.createMediaElementSource(el).connect(analyser); } catch {}
@@ -1334,8 +1834,8 @@ onDeck("timeupdate", () => {
   const len = dur(), at0 = pos(), left = len - at0;
   // (a plan that runs past the real end, e.g. a different copy of the song, isn't used)
   const p0 = beatPlan(), p = p0 && p0.at + p0.len <= len + 0.3 ? p0 : null, f = now()?.f;
-  if (len && left < (p ? len - p.at : blendSecs()) + 25) preloadNext();
-  const free = len && !fading && !blending && at0 > 1 && at + 1 < queue.length && !audio.paused;
+  if (len && (handMix() || left < (p ? len - p.at : blendSecs()) + 25)) preloadNext();
+  const free = len && !fading && !blending && at0 > 1 && at + 1 < queue.length && !audio.paused && !handMix();
   if (p && at0 < p.at + 0.3) {
     // just before the "1" where the blend starts: start it on the dot
     if (free && !beatTimer && at0 >= p.at - 1.5) {
@@ -1390,6 +1890,7 @@ function syncBand() {
 }
 function setMode(m) {
   mode = m;
+  if (m === "radio" && mixer.on) openMixer(false);
   $("jb").classList.toggle("radio", m === "radio");
   for (const b of $("mode").querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === m));
   $("jside").hidden = m === "radio";
