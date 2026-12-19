@@ -503,7 +503,7 @@ body.hasbar .tojb{--barh:104px}
 <div class="queue" id="queue" hidden><h3>Queue <button class="x" type="button" id="qclose" aria-label="Close the queue">✕</button></h3>
   <div class="qtools">
     <label><input type="checkbox" id="keepon" checked> Keep it going: add songs like these when the queue runs out</label>
-    <div class="blend"><label for="xfade">Blend songs</label><input id="xfade" type="range" min="0" max="12" step="1" value="5"><output id="xfadev" for="xfade">5 s</output>
+    <div class="blend"><label for="xfade">Blend songs</label><input id="xfade" type="range" min="0" max="60" step="1" value="5"><output id="xfadev" for="xfade">5 s</output>
       <small id="xfaden">The next song fades in as this one fades out. 0 = straight after, no gap.</small></div>
     <div class="blend" id="bpmtools" hidden><label for="ptempo">Pick for me</label><select id="ptempo">
       <option value="">Any speed</option><option value="chill">Chilled (under 95 BPM)</option><option value="groove">Groove (95–118 BPM)</option>
@@ -925,11 +925,13 @@ function report(kind) {
 // ── gapless play and blending ──
 // Blend length in seconds (0 = back to back with no gap), kept per browser.
 let xfade = 5;
-try { const v = parseInt(localStorage.getItem("deise-xfade"), 10); if (v >= 0 && v <= 12) xfade = v; } catch {}
+try { const v = parseInt(localStorage.getItem("deise-xfade"), 10); if (v >= 0 && v <= 60) xfade = v; } catch {}
 // iPhones and iPads ignore audio.volume, so a fade can't be heard there: they play straight after instead
 const appleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const canFade = !appleTouch && (() => { const a = new Audio(); try { a.volume = 0.5; } catch {} return a.volume === 0.5; })();
-const blendSecs = () => canFade ? xfade : 0;
+// (never more than 40% of the song, so a short song isn't all blend)
+const blendFor = secs => Math.min(xfade, Math.max(0, (secs || 0) * 0.4));
+const blendSecs = () => canFade ? blendFor(dur()) : 0;
 // Even out loudness: songs mastered louder than -14 LUFS are turned down to match (not on iPhone/iPad)
 let evenOut = true;
 try { evenOut = localStorage.getItem("deise-even") !== "off"; } catch {}
@@ -951,7 +953,7 @@ function beatPlan() {
   const fa = a.f, fb = b.f;
   if (!fa?.bpm || !fb?.bpm || (fa.bpm_conf ?? 1) < 0.3 || (fb.bpm_conf ?? 1) < 0.3) return null;
   const barA = 240 / fa.bpm, barB = 240 / fb.bpm;
-  const bars = Math.max(1, Math.round(xfade / barA)), len = bars * barA;
+  const bars = Math.max(1, Math.round(blendFor(fa.ends || a.secs) / barA)), len = bars * barA;
   const end = fa.ends || a.secs, first = fa.bar ?? fa.beat ?? 0;
   const k = Math.floor((end - len - first) / barA);
   if (k < 2) return null;
