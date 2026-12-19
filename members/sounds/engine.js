@@ -63,7 +63,15 @@ export function flow(a, b) {
   return s;
 }
 // "Pick for me" speeds
-export const TEMPOS = { chill: [0, 95], groove: [95, 118], upbeat: [118, 135], fast: [135, 999] };
+// (a set picked at one of these speeds starts at the low end and builds slowly to the high end)
+export const TEMPOS = { chill: [80, 95], groove: [95, 118], upbeat: [118, 135], fast: [135, 150] };
+// how near a song's tempo must be to the set's tempo: 4% first, then 8% (half/double time counts)
+const NEAR = Math.log2(1.04), WIDE = Math.log2(1.08);
+// A set's tempo: where it is now, how much it climbs after each song, and where it stops
+export function newSet(bpm, range) {
+  if (range) return { target: range[0], step: (range[1] - range[0]) / 24, max: range[1], own: true };
+  return { target: bpm || 0, step: 0.7, max: bpm ? bpm * 1.15 : 0 };
+}
 
 // How well a candidate fits the seeds (higher is better)
 export function score(c, seeds, recent) {
@@ -94,15 +102,22 @@ export function score(c, seeds, recent) {
 }
 
 // Pick n songs from the ranked candidates: no repeats, one artist never twice in a row,
-// and at most 3 songs by any one artist in a mix of 20
-export function choose(cands, seeds, n, { exclude = new Set(), rand = Math.random } = {}) {
+// and at most 3 songs by any one artist in a mix of 20.
+// With a set tempo (`tempo`), the rules come in this order:
+//   1. the song must be within 4% of the set's tempo (then 8%, then the nearest there is)
+//   2. then it should sound right: same sort of music, artist, decade (the score)
+//   3. then the best key match with the song before
+// and after each song the set's tempo climbs a little (step), up to its top (max).
+// measuredOnly: only songs the server has measured (the DJ decks beat-mix every change).
+export function choose(cands, seeds, n, { exclude = new Set(), rand = Math.random, tempo = null, measuredOnly = false } = {}) {
   const hist = history.get();
   const recent = new Map(hist.map((id, i) => [id, i / hist.length]));
   const usedKeys = new Set([...seeds].map(songKey));
   const seen = new Set();
-  const ranked = [];
+  let ranked = [];
   for (const c of cands) {
     if (!c?.id || seen.has(c.id) || exclude.has(c.id)) continue;
+    if (measuredOnly && !c.f?.bpm) continue;
     seen.add(c.id);
     ranked.push({ c, s: score(c, seeds, recent) + rand() * 0.9 });
   }
@@ -110,27 +125,41 @@ export function choose(cands, seeds, n, { exclude = new Set(), rand = Math.rando
   const out = [], perArtist = new Map();
   let last = seeds.length ? artistKey(seeds[seeds.length - 1]) : "";
   const cap = Math.max(2, Math.ceil(n * 3 / 20));
-  // each time, take the best-ranked song that fits; loosen the artist rules only when nothing fits
-  const fits = [
+  const artistRules = [
     c => artistKey(c) !== last && (perArtist.get(artistKey(c)) || 0) < cap,
     c => artistKey(c) !== last,
     () => true,
   ];
+  // (a song at its own tempo comes before one at half or double time: 150 BPM isn't "chilled")
+  const direct = c => tempo?.target && c.f?.bpm ? Math.abs(Math.log2(tempo.target / c.f.bpm)) : 9;
+  // a chosen speed (Chilled … Fast) means the song's own tempo; a mix also takes half/double time
+  const gap = c => tempo?.own ? direct(c) : tempo?.target && c.f?.bpm ? tempoGap(tempo.target, c.f.bpm) : 9;
+  const tempoTiers = () => !tempo ? [() => true]
+    : !tempo.target ? [c => !!c.f?.bpm, c => !c.f?.bpm]
+    : [c => direct(c) <= NEAR, c => gap(c) <= NEAR, c => direct(c) <= WIDE, c => gap(c) <= WIDE, c => !c.f?.bpm, c => !!c.f?.bpm];
   let prev = seeds.length ? seeds[seeds.length - 1] : null;
   while (out.length < n) {
     let pick = null;
-    for (const rule of fits) {
-      // of the best dozen that fit, take the one that follows the last song best (tempo, key, energy)
+    // tempo first, then the artist rules; loosen a rule only when nothing fits
+    tiers: for (const tier of tempoTiers()) for (const rule of artistRules) {
       const ok = [];
-      for (const r of ranked) { if (!usedKeys.has(songKey(r.c)) && rule(r.c)) { ok.push(r); if (ok.length >= 12) break; } }
+      for (const r of ranked) { if (!usedKeys.has(songKey(r.c)) && tier(r.c) && rule(r.c)) { ok.push(r); if (ok.length >= 40) break; } }
       if (!ok.length) continue;
-      pick = ok.reduce((best, r) => (r.s + flow(prev, r.c)) > (best.s + flow(prev, best.c)) ? r : best);
-      break;
+      const val = r => tempo
+        ? r.s + keyFits(prev?.f?.mkey, r.c.f?.mkey) * 0.8 + (tempo.target && r.c.f?.bpm ? (1 - gap(r.c) / WIDE) * 3 : 0)
+        : r.s + flow(prev, r.c);
+      pick = ok.reduce((best, r) => val(r) > val(best) ? r : best);
+      break tiers;
     }
     if (!pick) break;
     const { c } = pick, ak = artistKey(c);
     out.push(c); usedKeys.add(songKey(c)); last = ak; prev = c;
     perArtist.set(ak, (perArtist.get(ak) || 0) + 1);
+    if (tempo) {
+      // a set with no tempo yet takes it from its first measured song
+      if (!tempo.target && c.f?.bpm) { tempo.target = c.f.bpm; tempo.max = tempo.max || c.f.bpm * 1.15; }
+      else if (tempo.target) tempo.target = Math.min(tempo.max, tempo.target + tempo.step);
+    }
   }
   return out;
 }
@@ -184,8 +213,10 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts }) {
     return list;
   }
 
-  async function candidates(seeds) {
+  async function candidates(seeds, withTempo = false) {
     const jobs = [];
+    // with a set tempo, a bigger random pick from the whole library, so enough songs fit the tempo
+    if (withTempo) jobs.push(items({ SortBy: "Random", Limit: 300 }));
     for (const s of seeds.slice(-2)) jobs.push(api(`/Items/${encodeURIComponent(s.id)}/InstantMix?${q({ userId: uid(), Limit: 80, Fields: FIELDS, EnableUserData: "true" })}`).then(r => r.Items.map(track)));
     const ids = [...new Set(seeds.flatMap(s => s.artistIds))].slice(0, 3);
     if (ids.length) jobs.push(items({ ArtistIds: ids.join(","), SortBy: "Random", Limit: 40 }));
@@ -198,37 +229,55 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts }) {
     return all;
   }
 
+  // The set that's playing: its tempo, carried on when the queue is topped up ("keep going")
+  let set = null;
+  const seedBpm = seeds => [...seeds].reverse().find(t => t?.f?.bpm)?.f.bpm || 0;
   return {
     track, items, fillFacts,
     get measured() { return anyFacts; },
-    // A mix that starts from one song (or a few): the seed first, then n more like it
-    async mixFrom(seeds, n = 30, exclude = new Set()) {
+    get set() { return set; },
+    endSet() { set = null; },
+    // A mix that starts from one song (or a few): the seed first, then n more like it.
+    // fresh: start a new set from the seeds' tempo; otherwise carry on the set that's playing.
+    // tempo: false for a plain "more like this" list with no set at all.
+    async mixFrom(seeds, n = 30, exclude = new Set(), { fresh = false, tempo = true, measuredOnly = false } = {}) {
       seeds = [].concat(seeds).filter(Boolean);
       const ex = new Set([...exclude, ...seeds.map(s => s.id)]);
-      return choose(await candidates(seeds), seeds, n, { exclude: ex });
+      const all = await candidates(seeds, tempo);
+      if (!tempo) return choose(all, seeds, n, { exclude: ex });
+      if (fresh || !set) set = newSet(seedBpm(seeds));
+      return choose(all, seeds, n, { exclude: ex, tempo: set, measuredOnly });
     },
     // Songs from one decade, mixed so no artist comes twice in a row
     async decade(start, n = 40) {
+      set = null;
       const got = await items({ Years: decadeYears(start), SortBy: "Random", Limit: 150 });
       return choose(got, [], n);
     },
-    // A whole artist, best-known songs first, as a mix
-    async artistMix(artistId, n = 30) {
+    // A whole artist, best-known songs first, as a mix that builds slowly from their tempo
+    async artistMix(artistId, n = 30, { measuredOnly = false } = {}) {
       const own = (await items({ ArtistIds: artistId, SortBy: "Random", Limit: 60 })).filter(t => t.artistIds.length ? t.artistIds.includes(artistId) : true);
       if (!own.length) return [];
-      const top = [...own].sort((a, b) => b.plays - a.plays || (b.fav - a.fav));
-      const seeds = top.slice(0, 2);
-      const more = choose(await candidates(seeds), seeds, n - seeds.length, { exclude: new Set(seeds.map(s => s.id)) });
+      await fillFacts(own);
+      // start on one of their best-known songs, measured if there is one
+      const top = [...own].sort((a, b) => (measuredOnly ? !!b.f?.bpm - !!a.f?.bpm : 0) || b.plays - a.plays || (b.fav - a.fav));
+      const seeds = top.slice(0, 1);
+      set = newSet(seedBpm(seeds));
+      const more = choose(await candidates([...seeds, ...top.slice(1, 2)], true), seeds, n - seeds.length, { exclude: new Set(seeds.map(s => s.id)), tempo: set, measuredOnly });
       return [...seeds, ...more];
     },
-    // "Pick for me": random songs from the whole library, without the duplicate copies,
-    // in an order that flows. With a speed chosen, only measured songs at that tempo.
-    async anything(n = 50, tempo = "") {
+    // "Pick for me": random songs from the whole library, without the duplicate copies.
+    // With a speed chosen, the set starts at the low end of that speed and builds to the top;
+    // "any speed" builds slowly from wherever the first song is.
+    async anything(n = 50, tempo = "", { measuredOnly = false } = {}) {
       const range = TEMPOS[tempo];
-      const got = await fillFacts(await items({ SortBy: "Random", Limit: range ? 400 : 150 }));
-      if (!range) return choose(got, [], n);
-      const fit = got.filter(t => t.f?.bpm >= range[0] && t.f.bpm < range[1]);
-      return fit.length >= 5 ? choose(fit, [], n) : null;
+      const got = await fillFacts(await items({ SortBy: "Random", Limit: range ? 400 : 200 }));
+      if (range) {
+        const inRange = got.filter(t => t.f?.bpm >= range[0] * 0.96 && t.f.bpm <= range[1] * 1.04);
+        if (inRange.length < 5) return null;
+        set = newSet(0, range);
+      } else set = newSet(0);
+      return choose(got, [], n, { tempo: set, measuredOnly });
     },
   };
 }
