@@ -533,6 +533,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
 .nxr-list .empty{color:#888;font-size:13px;background:none}
 .mx-note{font-size:13px;color:#aaa;margin:10px 0 0;min-height:1.2em;text-align:center}
 .mx-styles{margin:10px 0 0;text-align:center}
+.mx-top .mx-styles{flex-basis:100%;order:9;margin:0;padding:10px;border:1px solid #444;border-radius:10px;background:#1a1a1e}
 .mx-styles p{font-size:13px;color:#aaa;margin:0 0 6px}
 .mx-styles .chip{margin:3px;padding:5px 11px;border-radius:999px;border:1px solid #555;background:#222;color:#eee;font:inherit;font-size:13px;cursor:pointer}
 .mx-styles .chip[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
@@ -624,6 +625,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
     </defs></svg>
     <div class="mx-top"><h2>DÉISE DJ</h2>
       <div class="mx-tr"><button type="button" id="mxprev" aria-label="Previous track">⏮</button><button type="button" id="mxplay" class="red" aria-label="Play">▶</button><button type="button" id="mxnext" aria-label="Next track">⏭</button><button type="button" id="mxpick" class="w">Pick for me</button><button type="button" id="mxsty" class="w" aria-expanded="false" aria-controls="mxstyles">Styles</button><button type="button" id="mxback" class="w">✕ Close decks</button></div>
+      <div class="mx-styles" id="mxstyles" hidden><p>The Auto DJ plays these styles. Tap one to leave it out.</p><div id="mxstylel"></div></div>
       <div class="seg" role="group" aria-label="Who mixes"><button type="button" data-mxmode="auto" aria-pressed="true">Auto</button><button type="button" data-mxmode="manual" aria-pressed="false">Manual</button></div></div>
     <div class="mx-grid">
       <div class="tt" id="mxd0">
@@ -701,7 +703,6 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
         <input type="search" id="mxq" placeholder="Search songs to load…" autocomplete="off" maxlength="80" aria-label="Search songs to load onto a deck"></div>
       <ol class="nxr-list mx-brl" id="mxbrl"></ol>
     </div>
-    <div class="mx-styles" id="mxstyles" hidden><p>The Auto DJ plays these styles. Tap one to leave it out.</p><div id="mxstylel"></div></div>
     <p class="mx-note" id="mxnote">Auto: the jukebox mixes on the beat and swaps the basses. Touch any control to take over a mix.</p>
   </div>
   </section>
@@ -1868,7 +1869,7 @@ let topping = null;
 function keepGoing(wait = false) {
   if (!topping) {
     const seeds = queue.slice(Math.max(0, at - 2), at + 1);
-    topping = engine.mixFrom(seeds, 12, new Set(queue.map(t => t.id)), { measuredOnly: mixer.on })
+    topping = engine.mixFrom(seeds, 12, new Set([...queue.map(t => t.id), ...queue.map(songKey)]), { measuredOnly: mixer.on })
       .then(more => { if (more.length) { queue.push(...more); drawStrips(); drawQueue(); } })
       .catch(() => {}).finally(() => { topping = null; });
   }
@@ -2046,7 +2047,8 @@ function drawStyleChips() {
 $("mxsty").addEventListener("click", () => {
   const box = $("mxstyles"), show = box.hidden;
   box.hidden = !show; $("mxsty").setAttribute("aria-expanded", String(show));
-  if (show) { loadStyles(); drawStyleChips(); }
+  // (the list opens right under the buttons, where it can be seen)
+  if (show) { drawStyleChips(); loadStyles(); box.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
 });
 $("mxstylel").addEventListener("click", e => {
   const b = e.target.closest("[data-djst]"); if (!b) return;
