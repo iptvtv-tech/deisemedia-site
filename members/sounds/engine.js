@@ -110,14 +110,30 @@ export function score(c, seeds, recent) {
 //   3. then the best key match with the song before
 // and after each song the set's tempo climbs a little (step), up to its top (max).
 // measuredOnly: only songs the server has measured (the DJ decks beat-mix every change).
+// genre tags too wide to say what a song sounds like on their own
+const BROAD = /^(electronic|electronica|electronic\/dance|dance|edm|rock|pop|alternative|alternative rock|indie|other|soundtrack|unknown|various|world|easy listening|music|instrumental)$/i;
+const ENERGY_NEAR = 22;
 export function choose(cands, seeds, n, { exclude = new Set(), rand = Math.random, tempo = null, measuredOnly = false } = {}) {
   // "Sounds like the seeds": same artist, or at least one genre in common. With seeds this is a
   // gate that comes before tempo: when nothing that sounds right fits the tempo, the tempo gives
   // way (nearest there is), never the sound. Only if nothing at all sounds right does it open up.
+  // Broad tags (Electronic, Rock, Pop…) say too little on their own: Death in Vegas and The Shamen
+  // share "Electronic" with Daft Punk. So a specific tag (French House, Big Beat, Techno…) or the same
+  // artist comes first, and the song's energy must be near the seeds' (energy is a 0-100 library rank).
+  // Each step widens only when nothing at all fits the one before.
   const seedArtists = new Set(seeds.map(artistKey).filter(Boolean));
-  const seedGenres = new Set(seeds.flatMap(t => t.genres.map(g => g.toLowerCase())));
-  const soundsRight = c => seedArtists.has(artistKey(c)) || c.genres.some(g => seedGenres.has(g.toLowerCase()));
-  const gates = seeds.length && (seedGenres.size || seedArtists.size) ? [soundsRight, () => true] : [() => true];
+  const gl = g => String(g).toLowerCase();
+  const seedGenres = new Set(seeds.flatMap(t => (t.genres || []).map(gl)));
+  const seedSpecific = new Set([...seedGenres].filter(g => !BROAD.test(g)));
+  const en = seeds.map(t => t.f?.energy).filter(e => e != null);
+  const seedEnergy = en.length ? en.reduce((x, y) => x + y, 0) / en.length : null;
+  const sameArtist = c => seedArtists.has(artistKey(c));
+  const specific = c => sameArtist(c) || (c.genres || []).some(g => seedSpecific.has(gl(g)));
+  const anyGenre = c => sameArtist(c) || (c.genres || []).some(g => seedGenres.has(gl(g)));
+  const nearEnergy = c => seedEnergy == null || c.f?.energy == null || Math.abs(c.f.energy - seedEnergy) <= ENERGY_NEAR;
+  const gates = seeds.length && (seedGenres.size || seedArtists.size)
+    ? [c => specific(c) && nearEnergy(c), specific, c => anyGenre(c) && nearEnergy(c), anyGenre, () => true]
+    : [() => true];
   const hist = history.get();
   const recent = new Map(hist.map((id, i) => [id, i / hist.length]));
   const usedKeys = new Set([...seeds].map(songKey));
