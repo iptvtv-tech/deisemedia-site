@@ -1431,7 +1431,7 @@ function beatPlan() {
   // dance records: the DJ picks where to leave the old one and where to drop in on the new one
   let free = null;
   if (w && danceRec(a) && danceRec(b)) {
-    free = freePoints(a, b, { len, bars, style, barA, barB, first, end, rate, startB, from: pos() + 4 });
+    free = freePoints(a, b, { len, bars, style, barA, barB, first, end, rate, startB, from: pos() + 4 + (fading?.until ? Math.max(0, (fading.until - performance.now()) / 1000) * (audio.playbackRate || 1) : 0) });
     if (free) { k = free.k; startB = free.startB; }
   }
   Object.assign(plan, { ok: true, at: first + k * barA, barA, end, len, bars, startB, rate, style, free, sweep: style === "long" && (fa.energy ?? 0.5) >= (fb.energy ?? 0.5) - 0.1 });
@@ -1594,7 +1594,7 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
       sinceDrop = lastMove === "drop" ? 0 : sinceDrop + 1;
       const swap = p && p.bars > 1 ? Math.max(1, Math.round(p.bars * half)) / p.bars : half;
       const mix = { style, swap, sweep: p?.sweep ?? style === "long" };
-      fading = { from, timer: setInterval(() => {
+      fading = { from, until: performance.now() + secs * 1000, timer: setInterval(() => {
         const k = Math.min(1, (performance.now() - t0) / (secs * 1000));
         if (mixOn()) mixer.step(from, audio, k, mix);
         else {
@@ -2444,7 +2444,7 @@ onDeck("timeupdate", () => {
   if (mixer.on && !handMix() && at + 1 < queue.length) {
     waveFor(now()); waveFor(queue[at + 1]);
     if ((now()?.f === undefined || queue[at + 1]?.f === undefined) && Date.now() - factsTry > 10e3) { factsTry = Date.now(); withFacts([now(), queue[at + 1]]); }
-    const why = { fade: "a plain fade (not measured yet)", eq3: "a three-band blend", bass: "a bass swap", filter: "a filter fade (the keys clash)", drop: "a filter drop (more energy next)", mid: "a mid swap", long: "a long club blend", short: "a blend", clash: "a short blend (the keys clash)", cut: "a cut on the 1" };
+    const why = { fade: "a plain fade", eq3: "a three-band blend", bass: "a bass swap", filter: "a filter fade (the keys clash)", drop: "a filter drop (more energy next)", mid: "a mid swap", long: "a long club blend", short: "a blend", clash: "a short blend (the keys clash)", cut: "a cut on the 1" };
     const txt = p ? `Next mix: ${why[p.style] || "a blend"}, ${p.bars} bar${p.bars === 1 ? "" : "s"} (${Math.round(p.len)} s), from ${mins(p.at)}${p.free?.inLate > 4 ? `, new song in at ${mins(p.startB)}` : ""}.`
       : `Next mix: a ${Math.round(blendSecs())} s fade (${fadeWhy(now(), queue[at + 1])}).`;
     const shown = fading && !fading.manual && lastMove ? `Mixing now: ${why[lastMove] || "a blend"}${lastMove === "fade" && lastWhy ? ` (${lastWhy})` : ""}.` : txt;
@@ -2454,8 +2454,13 @@ onDeck("timeupdate", () => {
   // a start point that slipped by (the plan changed, the tab was busy) moves on to the next bar that
   // still fits, so the mix never falls back to the plain fade at the very end
   if (p && free && !beatTimer && at0 >= p.at + 0.3 && p.barA) {
-    const n = Math.ceil((at0 + 2 - p.at) / p.barA), at1 = p.at + n * p.barA;
-    if (at1 + p.len <= (p.end || len) + 0.3) { lastWhy = `start moved ${n} bar${n === 1 ? "" : "s"} on`; p.at = at1; }
+    const n = Math.ceil((at0 + 2 - p.at) / p.barA), at1 = p.at + n * p.barA, end = p.end || len;
+    if (at1 + p.len <= end + 0.3) { lastWhy = `start moved ${n} bar${n === 1 ? "" : "s"} on`; p.at = at1; }
+    else {
+      // not enough song left for the whole move: a shorter one in whole phrases (16, 8 or 4 bars)
+      const fit = [16, 8, 4].find(b => b < p.bars && at1 + b * p.barA <= end + 0.3);
+      if (fit) { lastWhy = `shortened to ${fit} bars`; p.at = at1; p.bars = fit; p.len = fit * p.barA; }
+    }
   }
   if (p && at0 < p.at + 0.3) {
     // just before the "1" where the blend starts: start it on the dot
