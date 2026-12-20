@@ -261,8 +261,11 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
   // Jellyfin on the seedbox takes about 60 ms per song it returns, so a big random pick can take
   // 10-20 s. quickSeed asks for a handful (about half a second) so the first song can play while
   // the full pick is gathered behind it.
-  const quickSeed = async (extra, onSeed) => {
-    const few = await items({ SortBy: "Random", Limit: 6, ...extra }).catch(() => []);
+  // want(t): only a song that passes (e.g. measured, in the chosen speed): then a few more are asked
+  // for and their measurements fetched, still far quicker than the full pick
+  const quickSeed = async (extra, onSeed, want = null) => {
+    let few = await items({ SortBy: "Random", Limit: want ? 24 : 6, ...extra }).catch(() => []);
+    if (want) { await fillFacts(few).catch(() => {}); few = few.filter(want); }
     if (few.length) onSeed([few[0]]);
     return few.slice(0, 1);
   };
@@ -417,11 +420,13 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
     async anything(n = 50, tempo = "", { measuredOnly = false, onSeed = null } = {}) {
       const range = TEMPOS[tempo];
       const pool = items({ SortBy: "Random", Limit: range ? 400 : 200 });
-      // any speed on the jukebox: a first song plays straight away, the rest follows it
-      const seeds = onSeed && !range && !measuredOnly ? await quickSeed({}, onSeed) : [];
+      // a first song plays straight away (one in the chosen speed, or measured for the decks),
+      // the rest follows it
+      const fits = t => range ? t.f?.bpm >= range[0] * 0.96 && t.f.bpm <= range[1] * 1.04 : !!t.f?.bpm;
+      const seeds = onSeed ? await quickSeed({}, onSeed, range || measuredOnly ? fits : null) : [];
       const got = await fillFacts(await pool);
       if (seeds.length) {
-        set = newSet(0);
+        set = range ? newSet(0, range) : newSet(0);
         const ex = new Set(seeds.map(s => s.id));
         return [...seeds, ...(dj() ? djSet(got, seeds, n - 1, set, ex, measuredOnly) : choose(got, seeds, n - 1, { exclude: ex, tempo: set, measuredOnly }))];
       }

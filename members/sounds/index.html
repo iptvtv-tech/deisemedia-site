@@ -1113,7 +1113,10 @@ const VIEWS = {
       + `<div id="arAlb">${idxAlbums?.length ? `<h3 style="margin-top:22px">Albums</h3>${grid(idxAlbums, albumCard)}` : ""}</div><div id="arSim"></div>`;
   },
   async search(v) {
-    const term = v.term, idx = await loadAlbumIndex().catch(() => null);
+    // the album list from this browser if it's here; otherwise ask Jellyfin now (the whole list can
+    // take a minute on a busy seedbox) and let the list load behind the scenes for the next search
+    const term = v.term;
+    const idx = albumIndex || await Promise.race([loadAlbumIndex().catch(() => null), new Promise(r => setTimeout(() => r(null), 60))]);
     let top;
     if (idx) {
       const words = fold(term).split(" ").filter(Boolean), has = hay => words.length > 0 && words.every(w => hay.includes(" " + w));
