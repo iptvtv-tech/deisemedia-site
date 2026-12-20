@@ -1353,7 +1353,8 @@ function freePoints(a, b, o) {
   if (ia < 0 || ib < 0) return null;
   const outAt = (ia + 1) * A.dt, inAt = ib * B.dt;
   // the old record: the bass hand-over lands where its own bass stops
-  const kMin = Math.ceil((end - len - MAX_TRIM - first) / barA), kMax = Math.floor((end - len - first) / barA);
+  const kMin = Math.max(Math.ceil((end - len - MAX_TRIM - first) / barA), Math.ceil(((o.from || 0) - first) / barA)),
+    kMax = Math.floor((end - len - first) / barA);
   if (kMax < 2) return null;
   let k = Math.round((outAt - share * len - first) / barA);
   const kp = Math.round(k / 8) * 8;
@@ -1370,7 +1371,10 @@ function freePoints(a, b, o) {
 // believed when the track picture shows the rest is quiet too; with no picture, the full length.
 function endOf(t) {
   const f = t?.f, secs = t?.secs || f?.len || 0, ends = f?.ends;
-  if (!ends || !secs || secs - ends <= 20) return ends || secs;
+  // (never past the song's own length: the scan's end can be a fraction later than the file's,
+  // and a plan that runs past the real end is thrown away at the last moment, leaving a plain fade)
+  if (!ends || !secs) return ends || secs;
+  if (secs - ends <= 20) return Math.min(ends, secs - 0.3);
   const wv = waveFor(t);
   if (!wv || !f.len) return secs;
   const n = wv.length >> 1, dt = f.len / n;
@@ -1378,6 +1382,7 @@ function endOf(t) {
   for (let i = n - 1; i >= 0; i--) if (B36.indexOf(wv[2 * i]) / 35 >= 0.3) { last = i; break; }
   return last < 0 ? ends : Math.min(secs, Math.max(ends, (last + 1) * dt));
 }
+const MIN_CONF = 0.1;
 function beatPlan() {
   const a = now(), b = queue[at + 1];
   // On the decks (Auto) the DJ picks the length from the style; the Blend slider plays no part
@@ -1392,7 +1397,9 @@ function beatPlan() {
     && (plan.w === w || (plan.ok && other().dataset.tid === b.id))) return plan.ok ? plan : null;
   plan = { a: a.id, b: b.id, xf: xfade, dj, w, fl, ok: false };
   const fa = a.f, fb = b.f;
-  if (!fa?.bpm || !fb?.bpm || (fa.bpm_conf ?? 1) < 0.3 || (fb.bpm_conf ?? 1) < 0.3) return null;
+  // (the scan's confidence is cautious: Daft Punk's Brainwasher reads 0.16 at a right 120 BPM, so only
+  // a reading below 0.1 is too unsure to match beats on)
+  if (!fa?.bpm || !fb?.bpm || (fa.bpm_conf ?? 1) < MIN_CONF || (fb.bpm_conf ?? 1) < MIN_CONF) return null;
   const barA = 240 / fa.bpm, barB = 240 / fb.bpm;
   // the style: a long EQ blend for dance music, shorter for the rest, a quick cut on the 1 when keys clash
   const style = dj ? pickMove(a, b) : mixStyle(a, b);
@@ -1424,10 +1431,10 @@ function beatPlan() {
   // dance records: the DJ picks where to leave the old one and where to drop in on the new one
   let free = null;
   if (w && danceRec(a) && danceRec(b)) {
-    free = freePoints(a, b, { len, bars, style, barA, barB, first, end, rate, startB });
+    free = freePoints(a, b, { len, bars, style, barA, barB, first, end, rate, startB, from: pos() + 4 });
     if (free) { k = free.k; startB = free.startB; }
   }
-  Object.assign(plan, { ok: true, at: first + k * barA, len, bars, startB, rate, style, free, sweep: style === "long" && (fa.energy ?? 0.5) >= (fb.energy ?? 0.5) - 0.1 });
+  Object.assign(plan, { ok: true, at: first + k * barA, barA, end, len, bars, startB, rate, style, free, sweep: style === "long" && (fa.energy ?? 0.5) >= (fb.energy ?? 0.5) - 0.1 });
   return plan;
 }
 // why the next mix is a plain fade, in words (so it's easy to tell a slow moment from a song the scan missed)
@@ -1435,7 +1442,7 @@ function fadeWhy(a, b) {
   const miss = [a, b].find(t => t && t.f === undefined), none = [a, b].find(t => t && t.f === null);
   if (miss) return "measurements still loading";
   if (none) return `${none.name} hasn't been measured yet`;
-  const low = [a, b].find(t => t?.f?.bpm && (t.f.bpm_conf ?? 1) < 0.3);
+  const low = [a, b].find(t => t?.f?.bpm && (t.f.bpm_conf ?? 1) < MIN_CONF);
   if (low) return `the beat in ${low.name} is too unclear to match`;
   return "the songs are too short to blend on the beat";
 }
@@ -2315,6 +2322,11 @@ document.querySelectorAll("#mixer [data-bend]").forEach(b => {
 // The buttons above use these, and a USB DJ controller (Web MIDI, planned) will map its jog wheels,
 // faders and knobs onto the same calls, so it behaves exactly like the screen.
 const djSurface = Object.freeze({
+  // what the Auto DJ is planning, for checking a mix (read only)
+  why: () => { const p = beatPlan(), a = now(), b = queue[at + 1]; return { now: a?.name, next: b?.name, pos: +pos().toFixed(1), len: +dur().toFixed(1),
+    plan: p && { at: +p.at.toFixed(1), len: +p.len.toFixed(1), bars: p.bars, style: p.style, startB: +p.startB.toFixed(1), free: p.free },
+    facts: [a, b].map(t => t?.f === undefined ? "loading" : t.f === null ? "none" : `${t.f.bpm} c${t.f.bpm_conf} ${t.f.mkey}`),
+    waves: [!!waveFor(a), !!waveFor(b)], spare: other().dataset.tid === b?.id, fading: !!fading, lastMove, lastWhy }; },
   start: s => { setManual(); mStart(s); },
   cue: s => { setManual(); mCue(s); },
   sync: s => { setManual(); mSync(s); },
@@ -2421,12 +2433,12 @@ onDeck("error", () => {
   if (++fails < 3 && at + 1 < queue.length) return setTimeout(() => goTo(at + 1), 800);
   fails = 0; $("sNow").textContent = "Couldn't play that"; $("sNowA").textContent = "Try again, or reconnect the player";
 });
-let seeking = false, factsTry = 0;
+let seeking = false, factsTry = 0, lastWhy = "";
 onDeck("timeupdate", () => {
   // near the end: load the next song, then start the blend so the music never stops
   const len = dur(), at0 = pos(), left = len - at0;
   // (a plan that runs past the real end, e.g. a different copy of the song, isn't used)
-  const p0 = beatPlan(), p = p0 && p0.at + p0.len <= len + 0.3 ? p0 : null, f = now()?.f;
+  const p0 = beatPlan(), p = p0 && p0.at + p0.len <= len + 1.5 ? p0 : null, f = now()?.f;
   if (len && !handMix() && left < (p ? len - p.at : blendSecs()) + 25) preloadNext();
   // on the decks, say what the Auto DJ is going to do next (and fetch both track pictures early)
   if (mixer.on && !handMix() && at + 1 < queue.length) {
@@ -2435,10 +2447,16 @@ onDeck("timeupdate", () => {
     const why = { fade: "a plain fade (not measured yet)", eq3: "a three-band blend", bass: "a bass swap", filter: "a filter fade (the keys clash)", drop: "a filter drop (more energy next)", mid: "a mid swap", long: "a long club blend", short: "a blend", clash: "a short blend (the keys clash)", cut: "a cut on the 1" };
     const txt = p ? `Next mix: ${why[p.style] || "a blend"}, ${p.bars} bar${p.bars === 1 ? "" : "s"} (${Math.round(p.len)} s), from ${mins(p.at)}${p.free?.inLate > 4 ? `, new song in at ${mins(p.startB)}` : ""}.`
       : `Next mix: a ${Math.round(blendSecs())} s fade (${fadeWhy(now(), queue[at + 1])}).`;
-    const shown = fading && !fading.manual && lastMove ? `Mixing now: ${why[lastMove] || "a blend"}.` : txt;
+    const shown = fading && !fading.manual && lastMove ? `Mixing now: ${why[lastMove] || "a blend"}${lastMove === "fade" && lastWhy ? ` (${lastWhy})` : ""}.` : txt;
     if ($("mxnote").textContent !== shown) $("mxnote").textContent = shown;
   }
   const free = len && !fading && !blending && at0 > 1 && at + 1 < queue.length && !audio.paused && !handMix();
+  // a start point that slipped by (the plan changed, the tab was busy) moves on to the next bar that
+  // still fits, so the mix never falls back to the plain fade at the very end
+  if (p && free && !beatTimer && at0 >= p.at + 0.3 && p.barA) {
+    const n = Math.ceil((at0 + 2 - p.at) / p.barA), at1 = p.at + n * p.barA;
+    if (at1 + p.len <= (p.end || len) + 0.3) { lastWhy = `start moved ${n} bar${n === 1 ? "" : "s"} on`; p.at = at1; }
+  }
   if (p && at0 < p.at + 0.3) {
     // just before the "1" where the blend starts: start it on the dot
     if (free && !beatTimer && at0 >= p.at - 1.5) {
@@ -2446,7 +2464,10 @@ onDeck("timeupdate", () => {
       beatTimer = setTimeout(() => { beatTimer = 0; if (at + 1 === i && !audio.paused && !fading) goTo(i, "beat"); },
         Math.max(0, (p.at - pos()) * 1000 / (audio.playbackRate || 1) - 10));
     }
-  } else if (free && blendSecs() > 0 && left <= blendSecs()) goTo(at + 1, "blend");
+  } else if (free && blendSecs() > 0 && left <= blendSecs()) {
+    lastWhy = p ? "missed the start point" : p0 ? "the plan ran past the end of this copy" : "no beat plan";
+    goTo(at + 1, "blend");
+  }
   // phones: skip the silence at the end of a song (the scan knows where the sound stops)
   else if (free && !canFade && f?.ends && len - f.ends > 1 && at0 >= f.ends) goTo(at + 1, "blend");
   if (len) $("arm").style.setProperty("--prog", Math.min(1, at0 / len).toFixed(3));
