@@ -865,7 +865,7 @@ function withFix(f, x) {
   else if (x.mkey) { f.mkey = x.mkey; f.key_conf = 1; f.keyHand = true; }
   if (x.energy) f.e10 = x.energy;
   for (const c of ["style", "style2", "cue_in", "cue_out"]) if (x[c] != null) f[c] = x[c];
-  if (x.steady != null) f.steady = x.steady;
+  if (x.steady != null) { f.steady = x.steady; f.steadyHand = true; }
   if (x.bpm || x.bar != null || x.mkey || x.style) f.hand = true;
   return f;
 }

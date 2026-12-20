@@ -37,6 +37,10 @@ check(DJ.guessStyle(["Electronic", "French House"]) === "french-house", "longest
 check(DJ.guessStyle(["Deep House"]) === "house", "deep house = house");
 check(DJ.guessStyle(["Electronic"]) === null && DJ.guessStyle(["Dance"]) === null && DJ.guessStyle(["Rock"]) === "rock", "Electronic/Dance alone give no style, Rock still rock");
 check(DJ.tempoGap(87, 174, true).gap === 0, "half time when both styles share a pulse");
+// a scan "drifts" is ignored for machine-made dance styles, kept for others, and a hand "drifts" always wins
+check(DJ.steadyFor({ genres: ["Deep House"], f: { steady: false } }), "house: the scan's drift is ignored");
+check(!DJ.steadyFor({ genres: ["Hard Rock"], f: { steady: false } }), "rock: the scan's drift counts");
+check(!DJ.steadyFor({ genres: ["Deep House"], f: { steady: false, steadyHand: true } }), "a hand 'drifts' wins");
 check(DJ.tempoGap(87, 174, false).gap > 0.15, "no half time otherwise");
 check(Math.abs(DJ.targetEnergy(0) - 3) < 1e-9 && Math.abs(DJ.targetEnergy(0.9) - 9) < 1e-9 && Math.abs(DJ.targetEnergy(0.65) - 6) < 1e-9, "energy curve");
 
@@ -84,17 +88,22 @@ for (let run = 0; run < 1000; run++) {
       // the transition tables
       if (p.type === "blend") {
         counts.blend++; counts.bars[p.bars]++;
-        check(DJ.steady(seq[i - 1].f) && DJ.steady(t.f), "blend with a drifting beat");
+        check(DJ.steadyFor(seq[i - 1]) && DJ.steadyFor(t), "blend with a drifting beat");
         check(p.gap <= 0.08, "blend over 8% apart");
         check(p.key.s > 0, "blend with clashing keys");
         if (p.gap > 0.04) check(p.bars <= 16, "4-8% gap must be 16 bars or less");
-        if (p.key.s < 0.85) check(p.bars <= 16, "key score under 0.85 must be 16 bars or less");
-        if (["lift", "diag", "unknown"].includes(p.key.kind) || p.m !== 1) check(p.bars === 8, "lift/diagonal/unknown/half-time must be 8 bars");
+        const floor = DJ.isFloor(seq[i - 1]) && DJ.isFloor(t);
+        if (p.key.s < 0.85 && p.key.kind !== "unknown") check(p.bars <= 16, "known key score under 0.85 must be 16 bars or less");
+        if (p.key.kind === "unknown" && p.m === 1 && p.gap <= 0.04 && p.lift < 2) check(p.bars === (floor ? 32 : 16), "a key not known yet: 32 bars for dance records, else 16");
+        if (p.lift >= 2) check(p.bars <= 16, "an energy lift: 16 bars or less");
+        if (p.m !== 1) check(p.bars === 8, "half-time must be 8 bars");
+        else if (["lift", "diag"].includes(p.key.kind)) check(p.bars === (floor ? 16 : 8), "key lift/diagonal: 16 bars for dance records, else 8");
+        if (floor && p.m === 1) check(p.bars >= 16, "two dance-floor records never under 16 bars");
         check(Math.abs(t.f.bpm * p.rate / (seq[i - 1].f.bpm * p.m) - 1) < 1e-9, "rate puts the new song on the old tempo");
       } else {
         counts[p.type === "nolap" ? "nolap" : p.type]++;
         if (p.type === "cut") check(p.jump && Math.abs(p.lift) >= 2, "a cut only for a big jump in energy");
-        check(p.key.s === 0 || p.gap > 0.08 || p.style === 0 || !DJ.steady(seq[i - 1].f) || !DJ.steady(t.f), "no-overlap transition without a reason");
+        check(p.key.s === 0 || p.gap > 0.08 || p.style === 0 || !DJ.steadyFor(seq[i - 1]) || !DJ.steadyFor(t), "no-overlap transition without a reason");
       }
     }
   }
