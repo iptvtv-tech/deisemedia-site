@@ -915,9 +915,16 @@ function withFix(f, x) {
 }
 // The Auto DJ's styles (the owner's list, or the starter list) and what to do with songs that have none
 let djUntagged = "guess", djStylesTry = 0;
+let djStylesJob = null;
 async function loadStyles() {
-  if (DJ.styles().length || Date.now() - djStylesTry < 60e3) return;
+  if (DJ.styles().length) return;
+  if (djStylesJob) return djStylesJob;
+  if (Date.now() - djStylesTry < 60e3) return;
   djStylesTry = Date.now();
+  djStylesJob = loadStyles1().finally(() => { djStylesJob = null; });
+  return djStylesJob;
+}
+async function loadStyles1() {
   try { const r = await call("music-styles"); DJ.setStyles(r.styles || [], { artists: r.artists || {}, albums: r.albums || {} }); djUntagged = r.untagged || "guess"; drawStyleChips(); } catch { /* an older function: the DJ keeps its old picks */ }
 }
 // styles the listener turned off (the decks' Styles button)
@@ -939,7 +946,7 @@ const engine = makeEngine({ api: p => jf.api(p), uid, lib: () => lib(), q, local
     return (r.facts ?? []).map(f => withFix(f, fx.get(f.k)));
   }
   catch (e) { if (/unknown action/i.test(e?.message || "")) factsOff = true; else factsWait = Date.now() + 20e3; return null; }
-}, dj: () => !(mixer.on && handMix()) && DJ.styles().length ? { off: djOff, untagged: djUntagged } : null });
+}, dj: () => DJ.styles().length ? { off: djOff, untagged: djUntagged } : null });
 // measurements for the songs about to play (never holds the music up for more than a second and a half)
 const withFacts = list => Promise.race([engine.fillFacts(list).catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
 const ALB_FIELDS = "ProductionYear,Genres";
@@ -2255,7 +2262,7 @@ $("mxstylel").addEventListener("click", e => {
   // songs waiting in the queue in a style now left out make way (not the next one if it's already loaded)
   const keepFrom = at + (other().dataset.tid === queue[at + 1]?.id ? 2 : 1);
   const before = queue.length;
-  queue = [...queue.slice(0, keepFrom), ...queue.slice(keepFrom).filter(t => { const st = DJ.stylesOf(t); return !st.length || !st.every(x => djOff.has(x)); })];
+  queue = [...queue.slice(0, keepFrom), ...queue.slice(keepFrom).filter(t => { const st = DJ.stylesOf(t); return st.length ? !st.every(x => djOff.has(x)) : !djOff.size; })];
   if (queue.length !== before) { drawQueue(); if (at >= queue.length - 2 && keepOn()) keepGoing(); }
 });
 function drawMixMode() {
@@ -3113,6 +3120,8 @@ async function pickForMe() {
   try {
     const speed = $("ptempo").value;
     working("Picking songs…");
+    // the Styles list counts here too, so the styles are loaded first (before, only the decks did)
+    await loadStyles();
     await mixAndPlay(async start => {
       let list = await engine.anything(50, speed, { measuredOnly: mixer.on, onSeed: start });
       if (!list) {
@@ -3241,6 +3250,7 @@ startRoom({
   draw(d) {
     data = d;
     // the night's song list: from this browser's copy, or downloaded once when there's a newer one
+    loadStyles();   // the Styles list counts for every pick, not only on the decks
     songList.load(d.music?.listVer ?? null, lib()).then(l => { if (l?.albums?.length) { albumIndex = l.albums; decadeCount = null; } });
     drawConnect(); drawRecord(); drawAsk(); drawAdmin();
     party.days = d.partyDays; party.admin = !!d.admin;

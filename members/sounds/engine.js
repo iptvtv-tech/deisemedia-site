@@ -325,6 +325,23 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
   let genreStyles = null;
   async function stylePool(seeds) {
     if (!DJ.styles().length) return [];
+    const want = new Set(seeds.flatMap(DJ.stylesOf));
+    for (const st of [...want]) for (const n of DJ.styleInfo(st)?.near || []) want.add(n);
+    return poolFor(want);
+  }
+  // Songs of these styles from the whole library: with the night's song list here, every song whose
+  // style (by hand, album, artist or genre) is one of them, n picked at random; else Jellyfin by genre
+  // names, artists and albums
+  async function poolFor(want, n = 0) {
+    if (!want.size) return [];
+    const here = local()?.items({});
+    if (here) {
+      const all = here.map(track).filter(t => DJ.stylesOf(t).some(st => want.has(st)));
+      if (!n || all.length <= n) return all;
+      const out = new Set();
+      while (out.size < n) out.add(all[Math.floor(Math.random() * all.length)]);
+      return [...out];
+    }
     if (!genreStyles) {
       genreStyles = new Map();
       try {
@@ -332,8 +349,6 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
         for (const g of r.Items ?? []) { const st = DJ.guessStyle([g.Name]); if (st && !/[|,]/.test(g.Name)) (genreStyles.get(st) || genreStyles.set(st, []).get(st)).push(g.Name); }
       } catch { /* no pool: the other candidates still come */ }
     }
-    const want = new Set(seeds.flatMap(DJ.stylesOf));
-    for (const st of [...want]) for (const n of DJ.styleInfo(st)?.near || []) want.add(n);
     const names = [...want].flatMap(st => genreStyles.get(st) || []).slice(0, 60);
     const jobs = names.length ? [items({ Genres: names.join("|"), SortBy: "Random", Limit: 300 })] : [];
     // artists and albums given these styles on Track Check (their genre tags may say something else)
@@ -371,10 +386,14 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
 
   // The Auto DJ's picks (decks and jukebox alike, owner 20 Dec). On the jukebox, songs the scan
   // hasn't measured yet still come, after the measured ones, picked the jukebox's own way.
+  // a song the listener's Styles list allows: any song while every style is on; once some are off, only
+  // songs in a style that's still on (songs with no known style stay out then: owner, 20 Dec)
+  const styleOn = t => { const off = dj()?.off; if (!off?.size) return true; const st = DJ.stylesOf(t); return st.length > 0 && !st.every(x => off.has(x)); };
+  const stylesWanted = () => { const off = dj()?.off; return off?.size ? new Set(DJ.styles().map(x => x.id).filter(id => !off.has(id))) : null; };
   function djSet(all, seeds, n, set, exclude, measuredOnly, tempo) {
     const out = djChoose(all, seeds, n, set, { exclude, ...dj() });
     if (measuredOnly || out.length >= n) return out;
-    const more = choose(all.filter(c => !c.f?.bpm), [...seeds, ...out], n - out.length, { exclude: new Set([...exclude, ...out.map(c => c.id)]) });
+    const more = choose(all.filter(c => !c.f?.bpm && styleOn(c)), [...seeds, ...out], n - out.length, { exclude: new Set([...exclude, ...out.map(c => c.id)]) });
     return [...out, ...more];
   }
 
@@ -430,11 +449,20 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
     // "any speed" builds slowly from wherever the first song is.
     async anything(n = 50, tempo = "", { measuredOnly = false, onSeed = null } = {}) {
       const range = TEMPOS[tempo];
-      const pool = items({ SortBy: "Random", Limit: range ? 400 : 200 });
-      // a first song plays straight away (one in the chosen speed, or measured for the decks),
-      // the rest follows it
-      const fits = t => range ? t.f?.bpm >= range[0] * 0.96 && t.f.bpm <= range[1] * 1.04 : !!t.f?.bpm;
-      const seeds = onSeed ? await quickSeed({}, onSeed, range || measuredOnly ? fits : null) : [];
+      // with styles left out on the Styles list: songs of the styles still on, from the whole library
+      // (before, 200 random songs: mostly rock and pop, so a house-only pick ran dry and let anything in)
+      const want = dj() ? stylesWanted() : null;
+      const pool = want ? poolFor(want, range ? 600 : 400) : items({ SortBy: "Random", Limit: range ? 400 : 200 });
+      // a first song plays straight away (one in the chosen speed, or measured for the decks, and in a
+      // style that's on), the rest follows it
+      const fits = t => (range ? t.f?.bpm >= range[0] * 0.96 && t.f.bpm <= range[1] * 1.04 : !!t.f?.bpm) && styleOn(t);
+      let seeds = [];
+      if (onSeed && want) {
+        const few = (await pool).slice(0, local() ? 80 : 24);
+        await fillFacts(few).catch(() => {});
+        const ok = few.filter(range || measuredOnly ? fits : styleOn);
+        if (ok.length) { seeds = [ok[0]]; onSeed(seeds); }
+      } else if (onSeed) seeds = await quickSeed({}, onSeed, range || measuredOnly ? fits : null);
       const got = await fillFacts(await pool);
       if (seeds.length) {
         set = range ? newSet(0, range) : newSet(0);
