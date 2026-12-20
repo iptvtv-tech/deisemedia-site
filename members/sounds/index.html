@@ -1220,11 +1220,20 @@ async function heart(id, btn) {
   } catch (err) { btn.setAttribute("aria-pressed", String(!on)); if (err.signedOut) lost(err); }
 }
 
-async function mixAndPlay(make, label) {
+// A mix plays its first song straight away (Jellyfin can take a while to gather the rest when the server
+// is busy); the rest joins the queue behind it when it's ready. first: the seed when it's known up
+// front; otherwise make(start) calls start([seed]) as soon as it has picked one.
+async function mixAndPlay(make, first = null) {
+  let started = null;
+  const start = seeds => { if (started || !seeds?.length) return; started = seeds[0]; playList([started], 0, true); };
+  if (first) start([first]);
   try {
-    const list = await make();
-    if (!list.length) return;
-    playList(list, 0, true);
+    const list = await make(start);
+    if (!list?.length) return;
+    if (!started) return playList(list, 0, true);
+    if (queue[0] !== started) return;   // something else was started meanwhile
+    const rest = list.filter(t => t && t.id !== started.id);
+    queue.push(...rest); drawStrips(); drawQueue(); withFacts(rest);
   } catch (err) { lost(err); }
 }
 
@@ -1256,15 +1265,15 @@ $("view").addEventListener("click", e => {
   if ((b = d("[data-tm]"))) return timeMachine(+b.dataset.tm);
   if ((b = d("[data-tab]"))) return go({ kind: b.dataset.tab }, false);
   if (d("#back")) return back();
-  if ((b = d("[data-mix]"))) { const [l, i] = listAt(b.dataset.mix); return mixAndPlay(async () => [l[i], ...await engine.mixFrom(l[i], 30, undefined, { fresh: true, measuredOnly: mixer.on })]); }
+  if ((b = d("[data-mix]"))) { const [l, i] = listAt(b.dataset.mix); return mixAndPlay(async () => [l[i], ...await engine.mixFrom(l[i], 30, undefined, { fresh: true, measuredOnly: mixer.on })], l[i]); }
   if ((b = d("[data-addq]"))) { const [l, i] = listAt(b.dataset.addq); addToQueue([l[i]]); b.textContent = "✓"; return; }
   if ((b = d("[data-l]"))) return playList(lists[b.dataset.l], +b.dataset.i);
   if ((b = d("[data-playl]"))) return playList(lists[b.dataset.playl], 0);
   if ((b = d("[data-shufl]"))) return playList(shuffled(lists[b.dataset.shufl]), 0);
   if ((b = d("[data-queuel]"))) return addToQueue(lists[b.dataset.queuel]);
-  if ((b = d("[data-mixl]"))) { const l = lists[b.dataset.mixl]; return mixAndPlay(async () => [...l.slice(0, 1), ...await engine.mixFrom(l.slice(0, 3), 30, new Set(l.map(x => x.id)), { fresh: true, measuredOnly: mixer.on })]); }
+  if ((b = d("[data-mixl]"))) { const l = lists[b.dataset.mixl]; return mixAndPlay(async () => [...l.slice(0, 1), ...await engine.mixFrom(l.slice(0, 3), 30, new Set(l.map(x => x.id)), { fresh: true, measuredOnly: mixer.on })], l[0]); }
   if ((b = d("[data-gmix]"))) return mixAndPlay(async () => choose((await jf.api(songsQuery({ GenreIds: b.dataset.gmix, SortBy: "Random", Limit: 150 }))).Items.map(track), [], 40));
-  if ((b = d("[data-amix]"))) return mixAndPlay(() => engine.artistMix(b.dataset.amix, 30, { measuredOnly: mixer.on }));
+  if ((b = d("[data-amix]"))) return mixAndPlay(start => engine.artistMix(b.dataset.amix, 30, { measuredOnly: mixer.on, onSeed: start }));
   if ((b = d("[data-ashuf]"))) return mixAndPlay(async () => choose(theirs((await jf.api(songsQuery({ ArtistIds: b.dataset.ashuf, SortBy: "Random", Limit: 300 }))).Items, b.dataset.ashuf).map(track), [], 300));
 });
 // Jellyfin's ArtistIds also brings songs where the artist is only the album artist (compilations,

@@ -366,7 +366,7 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
       return choose(got, [], n);
     },
     // A whole artist, best-known songs first, as a mix that builds slowly from their tempo
-    async artistMix(artistId, n = 30, { measuredOnly = false } = {}) {
+    async artistMix(artistId, n = 30, { measuredOnly = false, onSeed = null } = {}) {
       const own = (await items({ ArtistIds: artistId, SortBy: "Random", Limit: 60 })).filter(t => t.artistIds.length ? t.artistIds.includes(artistId) : true);
       if (!own.length) return [];
       await fillFacts(own);
@@ -374,6 +374,7 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
       const top = [...own].sort((a, b) => (measuredOnly ? !!b.f?.bpm - !!a.f?.bpm : 0) || b.plays - a.plays || (b.fav - a.fav));
       const seeds = top.slice(0, 1);
       set = newSet(seedBpm(seeds));
+      onSeed?.(seeds);   // the first song can start while the rest is gathered
       const cands = await candidates([...seeds, ...top.slice(1, 2)], true);
       const more = measuredOnly && dj()
         ? djChoose([...cands, ...own], seeds, n - seeds.length, set, { exclude: new Set(seeds.map(s => s.id)), ...dj() })
