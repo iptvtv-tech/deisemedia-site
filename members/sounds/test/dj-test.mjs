@@ -66,12 +66,15 @@ for (let run = 0; run < 1000; run++) {
     const t = seq[i];
     check(!keys.has(songKey(t)), `run ${run}: a song twice in one set`); keys.add(songKey(t));
     if (i > 0) {
-      // no artist twice in 30 minutes (~7 songs) unless the picker had to relax (tier 5+)
+      // no artist twice in 30 minutes (~7 songs) unless the picker had to relax it (tier 3 or 5+)
       // (same clock as the picker: each song lasts its length less 40 s of blend)
       const times = [0];
       for (let j = 1; j <= i; j++) times.push(times[j - 1] + Math.max(60, seq[j - 1].secs - 40));
       const back = seq.slice(0, i).filter((x, j) => times[i] - times[j] < 30 * 60).map(x => x.artist);
-      if (t.dj.tier < 5) check(!back.includes(t.artist), `run ${run}: artist again within 30 min`);
+      if (t.dj.tier < 5 && t.dj.tier !== 3) check(!back.includes(t.artist), `run ${run}: artist again within 30 min`);
+      // the style is kept until tier 4 (related styles) and only dropped at tier 5+
+      if (t.dj.tier < 4) check(DJ.styleRel(DJ.stylesOf(seq[i - 1]), DJ.stylesOf(t)) >= 0.7, `run ${run}: style left before tier 4`);
+      counts.tiers = counts.tiers || {}; counts.tiers[t.dj.tier] = (counts.tiers[t.dj.tier] || 0) + 1;
       if (off.size && t.dj.tier < 5) check(!DJ.stylesOf(t).every(s => off.has(s)), `run ${run}: a style turned off was played`);
       const p = DJ.plan(seq[i - 1], t, { jumpOk: true });
       // the transition tables
