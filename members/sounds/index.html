@@ -457,6 +457,8 @@ body.djon.hasbar{padding-bottom:0}
 .asg button,.xcv button{border:1px solid #000;border-radius:4px;background:#2a2a2f;color:#aaa;font:800 8px system-ui;letter-spacing:.06em;padding:4px 5px;cursor:pointer}
 .asg button[aria-pressed=true],.xcv button[aria-pressed=true]{background:#ffd25e;color:#2a0a0e}
 .mstr{display:flex;align-items:center;gap:6px;margin-top:8px;font:800 9px system-ui;letter-spacing:.12em;color:#999}
+.mstr .mvol{display:flex;align-items:center;gap:4px;margin-left:auto}
+.mstr .mvol input{width:84px;accent-color:#ffd25e}
 .mvu{flex:1;display:flex;gap:2px;height:9px;padding:2px;background:#0b0b0d;border-radius:3px}
 .mvu i{flex:1;border-radius:1px;background:#13261a}
 .mvu i:nth-child(n+9){background:#2b2710}
@@ -646,7 +648,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
         <p class="desk-name">DÉISE MIX</p>
         <div class="chs"><div class="ch"><span class="nm">A<i class="clip" id="clip0" title="Clipping: turn the gain down"></i></span><label class="kn sm">GAIN<span class="dial"></span><input class="sr" type="range" min="-12" max="12" step="1" value="0" data-s="0" data-k="gain" aria-label="Deck A gain"><output>0</output></label><label class="kn">TREBLE<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="hi" aria-label="Deck A treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="mid" aria-label="Deck A mid"><output>0</output></label><label class="kn">BASS<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="lo" aria-label="Deck A bass"><output>0</output></label><label class="kn sm">FILTER<span class="dial"></span><input class="sr" type="range" min="-100" max="100" step="2" value="0" data-s="0" data-k="filt" aria-label="Deck A filter"><output>0</output></label></div><div class="vu" id="vu0" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="vu" id="vu1" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="ch"><span class="nm">B<i class="clip" id="clip1" title="Clipping: turn the gain down"></i></span><label class="kn sm">GAIN<span class="dial"></span><input class="sr" type="range" min="-12" max="12" step="1" value="0" data-s="1" data-k="gain" aria-label="Deck B gain"><output>0</output></label><label class="kn">TREBLE<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="hi" aria-label="Deck B treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="mid" aria-label="Deck B mid"><output>0</output></label><label class="kn">BASS<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="lo" aria-label="Deck B bass"><output>0</output></label><label class="kn sm">FILTER<span class="dial"></span><input class="sr" type="range" min="-100" max="100" step="2" value="0" data-s="1" data-k="filt" aria-label="Deck B filter"><output>0</output></label></div></div>
         <div class="faders"><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="0" data-k="fader" aria-label="Deck A volume">A<span class="asg" role="group" aria-label="Deck A crossfader assign" data-asg="0"><button type="button" data-a="A">A</button><button type="button" data-a="THRU">THRU</button><button type="button" data-a="B">B</button></span></label><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="1" data-k="fader" aria-label="Deck B volume">B<span class="asg" role="group" aria-label="Deck B crossfader assign" data-asg="1"><button type="button" data-a="A">A</button><button type="button" data-a="THRU">THRU</button><button type="button" data-a="B">B</button></span></label></div>
-        <div class="mstr"><span>MASTER</span><span class="mvu" id="mvu" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b class="lim" id="mlim" title="The limiter is holding the peaks down">LIMIT</b></div>
+        <div class="mstr"><span>MASTER</span><span class="mvu" id="mvu" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b class="lim" id="mlim" title="The limiter is holding the peaks down">LIMIT</b><label class="mvol">VOL <input type="range" id="mxvol" min="0" max="100" step="1" value="90" aria-label="Volume (the same as the jukebox's)"></label></div>
         <div class="cue"><div class="row"><label><input type="checkbox" id="mxsync" checked> Start on the beat</label><button class="flat" type="button" id="mxflat">Flat EQ</button></div></div>
         <div class="xcv" role="group" aria-label="Crossfader curve"><span>CURVE</span><button type="button" data-cv="smooth" title="Equal power: for long blends">SMOOTH</button><button type="button" data-cv="linear">LINEAR</button><button type="button" data-cv="sharp" title="Cuts in at the very ends: for quick cuts">SHARP</button></div>
         <div class="mx-x"><span>A</span><input type="range" id="mxx" min="0" max="1000" step="1" value="0" aria-label="Crossfader"><span>B</span></div>
@@ -865,7 +867,7 @@ const engine = makeEngine({ api: p => jf.api(p), uid, lib: () => lib(), q, facts
     return (r.facts ?? []).map(f => withFix(f, fx.get(f.k)));
   }
   catch (e) { if (/unknown action/i.test(e?.message || "")) factsOff = true; else factsWait = Date.now() + 20e3; return null; }
-}, dj: () => mixer.on && !handMix() && DJ.styles().length ? { off: djOff, untagged: djUntagged } : null });
+}, dj: () => !(mixer.on && handMix()) && DJ.styles().length ? { off: djOff, untagged: djUntagged } : null });
 // measurements for the songs about to play (never holds the music up for more than a second and a half)
 const withFacts = list => Promise.race([engine.fillFacts(list).catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
 const ALB_FIELDS = "ProductionYear,Genres";
@@ -2738,11 +2740,16 @@ function setMode(m) {
 // one volume for records and radio, kept for next time
 let vol = 0.9;
 try { const v = parseFloat(localStorage.getItem("deise-volume")); if (v >= 0 && v <= 1) vol = v; } catch {}
-function setVol(v) { vol = v; if (!fading) audio.volume = vv(); radio.volume = v; }
-setVol(vol); $("vol").value = Math.round(vol * 100);
+// (the decks' VOL slider is the same volume, so the jukebox and the DJ always play at the same level)
+function setVol(v) {
+  vol = v; radio.volume = v;
+  if (!fading) { audio.volume = vv(); if (djOn()) decks.forEach(d => { if (d !== audio && !d.paused) d.volume = vv(d); }); }
+  for (const id of ["vol", "mxvol"]) { const el = $(id); if (el && +el.value !== Math.round(v * 100)) el.value = Math.round(v * 100); }
+}
+setVol(vol);
 // iPhones and iPads only let their own buttons set the volume, so the slider would do nothing there
 if (!canFade) { $("jvol").hidden = true; $("jvolhw").hidden = false; }
-$("vol").addEventListener("input", () => { setVol($("vol").value / 100); try { localStorage.setItem("deise-volume", String(vol)); } catch {} });
+for (const id of ["vol", "mxvol"]) $(id).addEventListener("input", () => { setVol($(id).value / 100); try { localStorage.setItem("deise-volume", String(vol)); } catch {} });
 $("mode").addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (b && b.dataset.mode !== mode) setMode(b.dataset.mode); });
 $("rbands").addEventListener("click", () => setTimeout(syncBand));
 syncBand();
