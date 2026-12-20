@@ -233,6 +233,8 @@ export function pick(prev, cands, ctx) {
     const short = (c.secs || c.f.len || 999) < MIN_SECS;
     const st = stylesOf(c);
     if (!st.length && ctx.untagged === "skip") continue;
+    // styles left out on the Styles list: a song with no known style can't show it's in one that's on
+    if (!st.length && off.size) continue;
     if (st.length && st.every(s => off.has(s))) continue;
     const p = parts(prev, c, ctx);
     pool.push({ c, p, score: total(p) + (ctx.rand ? ctx.rand() * 0.004 : 0), k: ctx.songKey(c), a: ctx.artistKey(c), tagged: st.length > 0, short });
