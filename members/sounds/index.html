@@ -1406,7 +1406,8 @@ function beatPlan() {
   } else {
     const want = blendFor(endOf(a)) * (style === "long" ? 1 : 0.6);
     bars = style === "cut" ? 1 : Math.max(1, Math.round(want / barA));
-    if (style === "long" && bars >= 8) bars = bars >= 16 ? 16 : 8;   // whole phrases
+    // whole phrases, to the nearest (a 27 s slider at 125 BPM is 14 bars: 16, not 8)
+    if (style === "long" && bars >= 6) bars = bars >= 12 ? 16 : 8;
     else if ((style === "short" || style === "clash") && bars >= 4) bars = Math.floor(bars / 4) * 4;
   }
   const len = bars * barA;
