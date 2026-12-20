@@ -198,6 +198,7 @@ export function seeded(seed) {
 //        lastJump (ms), rand, untagged: "guess" | "play" | "skip", songKey, artistKey, seedStyles }
 // Returns { c, p, score, tier, bridge } or null.
 const H = 3600e3;
+export const MIN_SECS = 120;
 export function pick(prev, cands, ctx) {
   const now = ctx.at ?? Date.now();
   const recentSong = (k, win) => ctx.played.some(x => x.k === k && now - x.at < win);
@@ -207,16 +208,20 @@ export function pick(prev, cands, ctx) {
   const pool = [];
   for (const c of cands) {
     if (!c?.f?.bpm || c.f.skip) continue;
+    // interludes and skits (under 2 minutes) only when nothing else is left (owner, 20 Dec)
+    const short = (c.secs || c.f.len || 999) < MIN_SECS;
     const st = stylesOf(c);
     if (!st.length && ctx.untagged === "skip") continue;
     if (st.length && st.every(s => off.has(s))) continue;
     const p = parts(prev, c, ctx);
-    pool.push({ c, p, score: total(p) + (ctx.rand ? ctx.rand() * 0.004 : 0), k: ctx.songKey(c), a: ctx.artistKey(c), tagged: st.length > 0 });
+    pool.push({ c, p, score: total(p) + (ctx.rand ? ctx.rand() * 0.004 : 0), k: ctx.songKey(c), a: ctx.artistKey(c), tagged: st.length > 0, short });
   }
   const big = x => x.p.gap > 0.15 || x.p.S === 0;
   // tiers: [song window, artist rule, least style match, energy rule, key rule, untagged allowed].
   // The style is kept longest (owner, 20 Dec): a looser key goes first, then energy, then the artist
   // rule; only then a related style (a bridge is found below), and last of all anything at all.
+  // Tiers 0-2 also keep the tempo within 8% (half/double time where the styles allow it), and songs
+  // under 2 minutes wait until tier 5.
   const tiers = [
     [3 * H, true, 0.7, true, true, false],
     [3 * H, true, 0.7, true, false, false],
@@ -229,7 +234,7 @@ export function pick(prev, cands, ctx) {
   for (let ti = 0; ti < tiers.length; ti++) {
     const [win, artistRule, styleMin, energyRule, keyRule, untaggedOk] = tiers[ti];
     const ok = pool.filter(x => !recentSong(x.k, win) && (!artistRule || !recentArtist(x.a, 30 * 60e3))
-      && x.p.S >= styleMin && x.p.H >= styleMin && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
+      && x.p.S >= styleMin && x.p.H >= styleMin && (ti >= 3 || x.p.gap <= 0.08) && (ti >= 5 || !x.short) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
       && (untaggedOk || x.tagged || ctx.untagged === "play") && (jumpOk || !big(x) || ti >= 5));
     if (!ok.length) continue;
     let best = ok.reduce((b, x) => x.score > b.score ? x : b);

@@ -66,14 +66,19 @@ export function djChoose(cands, seeds, n, set, { exclude = new Set(), off = new 
   const seedStyles = [...new Set(seeds.flatMap(DJ.stylesOf))];
   // the set's home style: the seeds' (or, with no seeds, the first song's); kept while the set goes on
   if (!set.home?.length && seedStyles.length) set.home = seedStyles;
-  const pool = cands.filter(c => c?.id && !exclude.has(c.id));
+  // (exclude holds ids and song keys: the same song on another album is the same song)
+  const pool = cands.filter(c => c?.id && !exclude.has(c.id) && !exclude.has(songKey(c)));
+  // a set started from a song starts at that song's energy and joins the planned curve over the first
+  // 30% (owner, 20 Dec: a Daft Punk mix opened on slow funk because the curve starts at 3)
+  if (set.e0 == null) set.e0 = seeds.length ? DJ.energyOf(seeds[seeds.length - 1]) : 0;
   let at = set.clock;
   // a new set: the first pick starts when the seed song ends
   const last = seeds[seeds.length - 1];
   if (at === set.startAt && last) at += Math.max(60, (last.secs || 240) - 40) * 1000;
   while (out.length < n) {
     const share = (at - set.startAt) / (set.minutes * 60e3);
-    const energy = DJ.targetEnergy(Math.max(0, share));
+    const curve = DJ.targetEnergy(Math.max(0, share));
+    const energy = curve + Math.max(0, set.e0 - curve) * Math.max(0, 1 - share / 0.3);
     const r = DJ.pick(prev, pool.filter(c => !used.has(songKey(c))), {
       at, energy, tempo: set.target || prev?.f?.bpm || 0, played, off, lastJump: set.lastJump, rand, untagged,
       songKey, artistKey, seedStyles: prev ? null : seedStyles, home: set.home,
@@ -200,7 +205,7 @@ export function choose(cands, seeds, n, { exclude = new Set(), rand = Math.rando
   const seen = new Set();
   let ranked = [];
   for (const c of cands) {
-    if (!c?.id || seen.has(c.id) || exclude.has(c.id)) continue;
+    if (!c?.id || seen.has(c.id) || exclude.has(c.id) || exclude.has(songKey(c))) continue;
     if (measuredOnly && !c.f?.bpm) continue;
     seen.add(c.id);
     ranked.push({ c, s: score(c, seeds, recent) + rand() * 0.9 });
