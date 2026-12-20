@@ -153,7 +153,7 @@ export function plan(A, B, opts = {}) {
   if (tg.gap > 0.04) { bars = 16; why = `tempos ${Math.round(tg.gap * 100)}% apart, eased first`; }
   if (ks.kind === "lift" || ks.kind === "diag" || ks.kind === "unknown" || tg.m !== 1 || lift >= 2) {
     bars = 8;
-    why = tg.m !== 1 ? "half/double time" : lift >= 2 ? "an energy lift" : ks.kind === "unknown" ? "key not known" : ks.kind === "lift" ? "a key lift" : "a diagonal key move";
+    why = tg.m !== 1 ? "half/double time" : lift >= 2 ? "an energy lift" : ks.kind === "unknown" ? ([fa, fb].some(f => f?.kf === "np" || f?.steady == null) ? "key not checked by the new scan yet" : "key not known") : ks.kind === "lift" ? "a key lift" : "a diagonal key move";
   }
   if (opts.lowPower) bars = Math.min(bars, 8);
   const move = bars >= 16 ? "spec" : tg.m !== 1 ? "half8" : "short8";
@@ -205,20 +205,22 @@ export function pick(prev, cands, ctx) {
     pool.push({ c, p, score: total(p) + (ctx.rand ? ctx.rand() * 0.004 : 0), k: ctx.songKey(c), a: ctx.artistKey(c), tagged: st.length > 0 });
   }
   const big = x => x.p.gap > 0.15 || x.p.S === 0;
-  // tiers: [song window, artist rule, style rule, energy rule, key rule, untagged allowed]
+  // tiers: [song window, artist rule, least style match, energy rule, key rule, untagged allowed].
+  // The style is kept longest (owner, 20 Dec): a looser key goes first, then energy, then the artist
+  // rule; only then a related style (a bridge is found below), and last of all anything at all.
   const tiers = [
-    [3 * H, true, true, true, true, false],
-    [3 * H, true, false, true, true, false],
-    [3 * H, true, false, false, true, false],
-    [3 * H, true, false, false, false, false],
-    [3 * H, true, false, false, false, true],
-    [3 * H, false, false, false, false, true],
-    [1 * H, false, false, false, false, true],
+    [3 * H, true, 0.7, true, true, false],
+    [3 * H, true, 0.7, true, false, false],
+    [3 * H, true, 0.7, false, false, false],
+    [3 * H, false, 0.7, false, false, false],
+    [3 * H, true, 0.3, false, false, false],
+    [3 * H, false, 0, false, false, true],
+    [1 * H, false, 0, false, false, true],
   ];
   for (let ti = 0; ti < tiers.length; ti++) {
-    const [win, artistRule, styleRule, energyRule, keyRule, untaggedOk] = tiers[ti];
+    const [win, artistRule, styleMin, energyRule, keyRule, untaggedOk] = tiers[ti];
     const ok = pool.filter(x => !recentSong(x.k, win) && (!artistRule || !recentArtist(x.a, 30 * 60e3))
-      && (!styleRule || x.p.S >= 0.7) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
+      && x.p.S >= styleMin && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
       && (untaggedOk || x.tagged || ctx.untagged === "play") && (jumpOk || !big(x) || ti >= 5));
     if (!ok.length) continue;
     let best = ok.reduce((b, x) => x.score > b.score ? x : b);
