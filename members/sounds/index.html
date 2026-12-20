@@ -538,6 +538,11 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
 .mx-styles p{font-size:13px;color:#aaa;margin:0 0 6px}
 .mx-styles .chip{margin:3px;padding:5px 11px;border-radius:999px;border:1px solid #555;background:#222;color:#eee;font:inherit;font-size:13px;cursor:pointer}
 .mx-styles .chip[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
+.mx-set .row2{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 8px;margin:6px 0}
+.mx-set .row2>span{font-size:13px;color:#aaa;min-width:92px;text-align:right}
+.mx-set .chip[aria-pressed="true"]{background:#b8860b;border-color:#e0b040;color:#111}
+.mx-set .chip[aria-pressed="false"]{opacity:1;text-decoration:none}
+.mx-set label{font-size:13px;color:#ddd}
 @media (max-width:900px){.mx-grid{grid-template-columns:1fr 1fr}.desk{grid-column:1/-1;grid-row:2;max-width:360px;width:100%;justify-self:center}}
 
 /* "working" sign on a pressed button while its songs are fetched (see working()) */
@@ -633,7 +638,8 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
       <clipPath id="ttLbl"><circle cx="160" cy="150" r="40"/></clipPath>
     </defs></svg>
     <div class="mx-top"><h2>DÉISE DJ</h2>
-      <div class="mx-tr"><button type="button" id="mxprev" aria-label="Previous track">⏮</button><button type="button" id="mxplay" class="red" aria-label="Play">▶</button><button type="button" id="mxnext" aria-label="Next track">⏭</button><button type="button" id="mxpick" class="w">Pick for me</button><button type="button" id="mxsty" class="w" aria-expanded="false" aria-controls="mxstyles">Styles</button><button type="button" id="mxback" class="w">✕ Close decks</button></div>
+      <div class="mx-tr"><button type="button" id="mxprev" aria-label="Previous track">⏮</button><button type="button" id="mxplay" class="red" aria-label="Play">▶</button><button type="button" id="mxnext" aria-label="Next track">⏭</button><button type="button" id="mxpick" class="w">Pick for me</button><button type="button" id="mxsty" class="w" aria-expanded="false" aria-controls="mxstyles">Styles</button><button type="button" id="mxsetb" class="w" aria-expanded="false" aria-controls="mxset">Settings</button><button type="button" id="mxback" class="w">✕ Close decks</button></div>
+      <div class="mx-styles mx-set" id="mxset" hidden></div>
       <div class="mx-styles" id="mxstyles" hidden><p>The Auto DJ plays these styles. Tap one to leave it out.</p><div id="mxstylel"></div></div>
       <div class="seg" role="group" aria-label="Who mixes"><button type="button" data-mxmode="auto" aria-pressed="true">Auto</button><button type="button" data-mxmode="manual" aria-pressed="false">Manual</button></div></div>
     <div class="mx-grid">
@@ -663,7 +669,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
           <div class="tk"><div class="nm"><div class="t">–</div><div class="a"></div></div><span class="art" aria-hidden="true"></span></div>
           <div class="nums"><span class="bpm"></span><span class="mk"></span><span class="left"></span></div>
           <div class="mx-beats"><i></i><i></i><i></i><i></i></div>
-          <div class="dseek"><span class="c">0:00</span><div class="strip"><canvas aria-hidden="true"></canvas><i class="done"></i><i class="head"></i><input type="range" min="0" max="1000" value="0" data-sk="0" aria-label="Position in deck A's track"></div><span class="e">0:00</span></div>
+          <div class="dseek"><span class="c">0:00</span><div class="strip" title="Blue: intro · purple: breakdown · gold line: drop · red: outro"><canvas aria-hidden="true"></canvas><i class="done"></i><i class="head"></i><input type="range" min="0" max="1000" value="0" data-sk="0" aria-label="Position in deck A's track"></div><span class="e">0:00</span></div>
           <div class="upn" hidden>Then on this deck: <b></b></div>
           <div class="tt-ctl"><button type="button" data-cue="0">CUE</button><button type="button" data-dsync="0" title="Match the other deck's tempo and beat">SYNC</button><button type="button" data-bend="0" data-dir="-1" title="Hold to slow this deck a touch">◀ BEND</button><button type="button" data-bend="0" data-dir="1" title="Hold to push this deck on a touch">BEND ▶</button></div></div>
       </div>
@@ -673,7 +679,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
         <div class="faders"><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="0" data-k="fader" aria-label="Deck A volume">A<span class="asg" role="group" aria-label="Deck A crossfader assign" data-asg="0"><button type="button" data-a="A">A</button><button type="button" data-a="THRU">THRU</button><button type="button" data-a="B">B</button></span></label><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="1" data-k="fader" aria-label="Deck B volume">B<span class="asg" role="group" aria-label="Deck B crossfader assign" data-asg="1"><button type="button" data-a="A">A</button><button type="button" data-a="THRU">THRU</button><button type="button" data-a="B">B</button></span></label></div>
         <div class="mstr"><span>MASTER</span><span class="mvu" id="mvu" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b class="lim" id="mlim" title="The limiter is holding the peaks down">LIMIT</b><label class="mvol">VOL <input type="range" id="mxvol" min="0" max="100" step="1" value="90" aria-label="Volume (the same as the jukebox's)"></label></div>
         <div class="cue"><div class="row"><label><input type="checkbox" id="mxsync" checked> Start on the beat</label><button class="flat" type="button" id="mxflat">Flat EQ</button></div></div>
-        <div class="xcv" role="group" aria-label="Crossfader curve"><span>CURVE</span><button type="button" data-cv="smooth" title="Equal power: for long blends">SMOOTH</button><button type="button" data-cv="linear">LINEAR</button><button type="button" data-cv="sharp" title="Cuts in at the very ends: for quick cuts">SHARP</button></div>
+        <div class="xcv" role="group" aria-label="Crossfader curve"><span>CURVE</span><button type="button" data-cv="smooth" title="Equal power: for long blends">SMOOTH</button><button type="button" data-cv="linear">LINEAR</button><button type="button" data-cv="sharp" title="Cuts in at the very ends: for quick cuts">SHARP</button><button type="button" data-cv="club" title="Both sides at full volume up to the middle: no dip as you start moving">CLUB</button></div>
         <div class="mx-x"><span>A</span><input type="range" id="mxx" min="0" max="1000" step="1" value="0" aria-label="Crossfader"><span>B</span></div>
       </div>
       <div class="tt" id="mxd1">
@@ -702,7 +708,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
           <div class="tk"><div class="nm"><div class="t">–</div><div class="a"></div></div><span class="art" aria-hidden="true"></span></div>
           <div class="nums"><span class="bpm"></span><span class="mk"></span><span class="left"></span></div>
           <div class="mx-beats"><i></i><i></i><i></i><i></i></div>
-          <div class="dseek"><span class="c">0:00</span><div class="strip"><canvas aria-hidden="true"></canvas><i class="done"></i><i class="head"></i><input type="range" min="0" max="1000" value="0" data-sk="1" aria-label="Position in deck B's track"></div><span class="e">0:00</span></div>
+          <div class="dseek"><span class="c">0:00</span><div class="strip" title="Blue: intro · purple: breakdown · gold line: drop · red: outro"><canvas aria-hidden="true"></canvas><i class="done"></i><i class="head"></i><input type="range" min="0" max="1000" value="0" data-sk="1" aria-label="Position in deck B's track"></div><span class="e">0:00</span></div>
           <div class="upn" hidden>Then on this deck: <b></b></div>
           <div class="tt-ctl"><button type="button" data-cue="1">CUE</button><button type="button" data-dsync="1" title="Match the other deck's tempo and beat">SYNC</button><button type="button" data-bend="1" data-dir="-1" title="Hold to slow this deck a touch">◀ BEND</button><button type="button" data-bend="1" data-dir="1" title="Hold to push this deck on a touch">BEND ▶</button></div></div>
       </div>
@@ -1432,7 +1438,18 @@ const canFade = !appleTouch && (() => { const a = new Audio(); try { a.volume = 
 // The Blend slider is for the jukebox only: with the decks open the Auto DJ uses its own
 // lengths (whole bars for measured songs, a 15 s fade for songs the scan hasn't reached yet)
 const DJ_FADE = 15;
-const blendFor = secs => Math.min(mixer.on ? DJ_FADE : xfade, Math.max(0, (secs || 0) * 0.4));
+// The Auto DJ's settings (21 Dec, like djay's Automix settings). "Automatic" = the DJ decides everything
+// (the values below are ignored); "Custom" = the listener's choices:
+//   mode   "mix" beat-matched DJ mixes | "whole" whole songs at their own speed, a plain crossfade of `fade` s
+//   tempo  "auto" glide back to the new record's own speed after a mix only when it was nudged over 2%
+//          | "sync" the new record stays at the set's speed | "blend" always glide back to its own speed
+//   len    "auto" the DJ's length (from the records' intro and outro) | 16 | 32 | 64 bars for every blend
+//   marks  use the mix-in / mix-out points set by hand on Track Check
+const DJSET_DEF = { custom: false, mode: "mix", fade: 8, tempo: "auto", len: "auto", marks: true };
+let djSet = { ...DJSET_DEF };
+try { djSet = { ...DJSET_DEF, ...JSON.parse(localStorage.getItem("deise-djset") || "{}") }; } catch {}
+const djs = k => djSet.custom ? djSet[k] : DJSET_DEF[k];
+const blendFor = secs => Math.min(mixer.on ? (djs("mode") === "whole" ? djs("fade") : DJ_FADE) : xfade, Math.max(0, (secs || 0) * 0.4));
 const blendSecs = () => canFade ? blendFor(dur()) : 0;
 // Even out loudness: songs mastered louder than -14 LUFS are turned down to match (not on iPhone/iPad)
 let evenOut = true;
@@ -1530,6 +1547,8 @@ function beatPlan() {
   // On the decks (Auto) the DJ picks the length from the style; the Blend slider plays no part
   const dj = mixer.on;
   if (!canFade || (!xfade && !dj) || !a || !b) return null;
+  // whole songs (Custom setting): each record plays to its end at its own speed, then a plain crossfade
+  if (dj && djs("mode") === "whole") return null;
   // (the track pictures can arrive after the first look: plan again then, unless the new song is
   // already waiting on the spare deck at the old start point)
   // (a "no" is never kept while either song's measurements are still on their way: the old code
@@ -1598,10 +1617,27 @@ function specPlan(a, b) {
   const barAt = n => first + n * barA;
   const sec = fa?.sec;
   // the new record: its mix-in cue, or the first bar of its intro
-  const startB = DJ.synced(fb) && fb.cue_in != null ? (fb.bar ?? fb.beat ?? 0) + fb.cue_in * 240 / fb.bpm : firstOne(b);
+  const marks = djs("marks");
+  const startB = marks && DJ.synced(fb) && fb.cue_in != null ? (fb.bar ?? fb.beat ?? 0) + fb.cue_in * 240 / fb.bpm : firstOne(b);
   if (pl.type === "blend") {
-    let bars = pl.bars, k = fa.cue_out ?? sec?.o ?? null;
+    // how long: the listener's fixed length (Custom), else the DJ's, fitted to the records like djay does:
+    // as long as the old record's outro or the new one's intro (whichever is shorter), in whole phrases,
+    // never longer than the rules allow and never under 16 bars between two dance records (8 otherwise)
+    const fixed = +djs("len") || 0;
+    let bars = fixed || pl.bars, fitted = false;
+    if (!fixed) {
+      const outA = sec?.n != null && sec?.o != null && sec.o > 0 ? sec.n - sec.o : null, inB = fb?.sec?.i > 0 ? fb.sec.i : null;
+      const nat = [outA, inB].filter(v => v != null);
+      if (nat.length) {
+        const n = Math.min(...nat), minB = DJ.isFloor(a) && DJ.isFloor(b) ? 16 : 8;
+        const fit = Math.max(minB, [32, 16, 8].find(x => x <= n) || 8);
+        if (fit < bars) { bars = fit; fitted = true; }
+      }
+    }
+    let k = (marks ? fa.cue_out : null) ?? sec?.o ?? null;
     if (k != null) {
+      // a fixed length longer than the outro starts earlier, so it still ends with the record
+      if (fixed && barAt(k) + bars * barA > end) { const k2 = Math.floor(Math.floor((end - first) / barA - bars) / 8) * 8; if (k2 >= 2) k = k2; }
       while (bars > 8 && barAt(k) + bars * barA > end) bars /= 2;
       if (barAt(k) + bars * barA > end || k < 2) k = null;
     }
@@ -1611,9 +1647,10 @@ function specPlan(a, b) {
     }
     if (k < 2) return null;
     // tempos 4-8% apart: the old record eases toward the new one (never past 3%) over the phrase before
-    const ease = pl.ease ? Math.min(1.03, Math.max(0.97, fb.bpm * pl.m / fa.bpm)) : 0;
-    const why = bars < pl.bars ? `${pl.why}, shortened to fit the end of the record` : pl.why;
-    Object.assign(plan, { ok: true, spec: pl, at: barAt(k), barA, end, len: bars * barA, bars, startB, rate: pl.rate, style: bars >= 16 ? pl.move : pl.move === "spec" ? "short8" : pl.move, ease, why });
+    const ease = pl.ease && djs("tempo") !== "sync" ? Math.min(1.03, Math.max(0.97, fb.bpm * pl.m / fa.bpm)) : 0;
+    const why = fixed ? `${pl.why}, ${bars} bars as set` : fitted ? `${pl.why}, fitted to the intro and outro` : bars < pl.bars ? `${pl.why}, shortened to fit the end of the record` : pl.why;
+    const move = pl.move === "drums" ? "drums" : bars >= 16 ? "spec" : pl.move === "spec" ? "short8" : pl.move;
+    Object.assign(plan, { ok: true, spec: pl, at: barAt(k), barA, end, len: bars * barA, bars, startB, rate: pl.rate, style: move, ease, why });
     return plan;
   }
   // no overlap: pick the move (never the same one twice running, when there's a choice)
@@ -1880,7 +1917,13 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
         if (Math.abs(e) > 0.010) { d.playbackRate = base * (1 - Math.max(-0.005, Math.min(0.005, e / barB))); nudgeEnd = tnow + barB * 1000; }
         else if (tnow > nudgeEnd) d.playbackRate = base;
       }, 250);
-      setTimeout(() => rampRate(d, easeBackSecs(d)), Math.max(secs * 1000, 3200));
+      // after the mix: back to the new record's own speed (the Tempo setting: "sync" keeps the set's speed
+      // unless it's over 6% off; "auto" only goes back when the nudge was over 2%; "blend" always)
+      setTimeout(() => {
+        const off = Math.abs((d.playbackRate || 1) - 1), tm = djs("tempo");
+        if ((tm === "sync" && off <= 0.06) || (tm === "auto" && off <= 0.02)) return;
+        rampRate(d, easeBackSecs(d));
+      }, Math.max(secs * 1000, 3200));
     } else if (p && !p.nolap) {
       // keep the two songs' beats together: measure, and nudge the new one's speed for a moment
       [300, 1300, 2300].forEach(ms => setTimeout(() => {
@@ -2131,6 +2174,41 @@ $("mxsty").addEventListener("click", () => {
   box.hidden = !show; $("mxsty").setAttribute("aria-expanded", String(show));
   // (the list opens right under the buttons, where it can be seen)
   if (show) { drawStyleChips(); loadStyles(); box.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+});
+// the Auto DJ's settings panel (like djay's Automix settings): Automatic, or Custom choices
+function drawDjSet() {
+  const box = $("mxset"); if (!box) return;
+  const ch = (k, v, label) => `<button type="button" class="chip" data-set="${k}" data-v="${v}" aria-pressed="${String(djSet[k]) === String(v)}">${label}</button>`;
+  const row = (title, inner) => `<div class="row2"><span>${title}</span>${inner}</div>`;
+  box.innerHTML = `<p>How the Auto DJ mixes. Automatic lets the DJ decide everything.</p>`
+    + row("Settings", ch("custom", false, "Automatic") + ch("custom", true, "Custom"))
+    + (djSet.custom ? row("Mixing", ch("mode", "mix", "DJ mix (beat-matched)") + ch("mode", "whole", "Whole songs"))
+      + (djSet.mode === "whole" ? row("Crossfade", `<input type="range" id="mxsetf" min="0" max="20" value="${djSet.fade}" aria-label="Crossfade seconds"> <label for="mxsetf">${djSet.fade} s</label>`)
+        : row("Tempo", ch("tempo", "auto", "Automatic") + ch("tempo", "sync", "Sync") + ch("tempo", "blend", "Sync + tempo blend"))
+        + row("Mix length", ch("len", "auto", "Auto (from intro/outro)") + ch("len", 16, "16 bars") + ch("len", 32, "32 bars") + ch("len", 64, "64 bars"))
+        + row("Mix points", `<label><input type="checkbox" id="mxsetm"${djSet.marks ? " checked" : ""}> Use my mix-in and mix-out points from Track Check</label>`))
+      : "");
+}
+function saveDjSet() {
+  try { localStorage.setItem("deise-djset", JSON.stringify(djSet)); } catch {}
+  // the next mix is planned again with the new settings (unless the new record is already lined up)
+  if (!fading && !blending) plan = null;
+  drawDjSet();
+}
+$("mxsetb").addEventListener("click", () => {
+  const box = $("mxset"), show = box.hidden;
+  box.hidden = !show; $("mxsetb").setAttribute("aria-expanded", String(show));
+  if (show) { drawDjSet(); box.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+});
+$("mxset").addEventListener("click", e => {
+  const b = e.target.closest("[data-set]"); if (!b) return;
+  const k = b.dataset.set, v = b.dataset.v;
+  djSet[k] = v === "true" ? true : v === "false" ? false : /^\d+$/.test(v) ? +v : v;
+  saveDjSet();
+});
+$("mxset").addEventListener("change", e => {
+  if (e.target.id === "mxsetm") { djSet.marks = e.target.checked; saveDjSet(); }
+  if (e.target.id === "mxsetf") { djSet.fade = +e.target.value; saveDjSet(); }
 });
 $("mxstylel").addEventListener("click", e => {
   const b = e.target.closest("[data-djst]"); if (!b) return;
@@ -2440,6 +2518,19 @@ function drawWave(d, box, t) {
     }
   } else {
     g.fillStyle = "#1d2e24"; g.fillRect(0, h / 2 - 1, w, 2);
+  }
+  // the record's structure from the scan (bars from the first downbeat): intro blue, breakdowns purple
+  // (to the next drop, else 8 bars), drops a gold line, outro red, drawn as bands along the top and bottom
+  const sec = f?.sec;
+  if (f?.bpm && sec && typeof sec === "object") {
+    const barLen = 240 / f.bpm, first = f.bar ?? f.beat ?? 0, B = n => X(first + n * barLen);
+    const band = (n0, n1, col) => { if (n1 <= n0) return; g.fillStyle = col; g.fillRect(B(n0), 0, B(n1) - B(n0), 4); g.fillRect(B(n0), h - 4, B(n1) - B(n0), 4); g.globalAlpha = 0.12; g.fillRect(B(n0), 4, B(n1) - B(n0), h - 8); g.globalAlpha = 1; };
+    if (sec.i > 0) band(0, sec.i, "#4aa3ff");
+    const drops = (sec.d || []).slice().sort((x, y) => x - y);
+    for (const n of sec.b || []) band(n, Math.min(drops.find(d => d > n) ?? n + 8, sec.n || n + 8), "#b06cff");
+    if (sec.o > 0 && sec.n > sec.o) band(sec.o, sec.n, "#ff5a5a");
+    g.fillStyle = "#ffd24a";
+    for (const n of drops) g.fillRect(B(n) - 1, 0, 2, h);
   }
   if (f?.bpm) {
     const barLen = 240 / f.bpm, first = f.bar ?? f.beat ?? 0;
@@ -2762,12 +2853,12 @@ onDeck("timeupdate", () => {
   if (mixer.on && !handMix() && at + 1 < queue.length) {
     waveFor(now()); waveFor(queue[at + 1]);
     if ((now()?.f === undefined || queue[at + 1]?.f === undefined) && Date.now() - factsTry > 10e3) { factsTry = Date.now(); withFacts([now(), queue[at + 1]]); }
-    const why = { spec: "a blend", short8: "a short blend (bass cut, filter)", half8: "a half-time blend", echo: "an echo-out", sweep: "a filter sweep", breakdown: "a breakdown drop",
+    const why = { spec: "a blend", drums: "a drums-led blend", short8: "a short blend (bass cut, filter)", half8: "a half-time blend", echo: "an echo-out", sweep: "a filter sweep", breakdown: "a breakdown drop",
       fade: "a plain fade", eq3: "a three-band blend", bass: "a bass swap", filter: "a filter fade (the keys clash)", drop: "a filter drop (more energy next)", mid: "a mid swap", long: "a long club blend", short: "a blend", clash: "a short blend (the keys clash)", cut: "a cut on the 1" };
     const txt = p?.nolap ? `Next mix: ${why[p.nolap] || "a cut on the 1"} at ${mins(p.at)} (${p.why}).`
       : p?.spec ? `Next mix: ${why[p.style] || "a blend"}, ${p.bars} bars (${Math.round(p.len)} s), from ${mins(p.at)}: ${p.why}.`
       : p ? `Next mix: ${why[p.style] || "a blend"}, ${p.bars} bar${p.bars === 1 ? "" : "s"} (${Math.round(p.len)} s), from ${mins(p.at)}${p.free?.inLate > 4 ? `, new song in at ${mins(p.startB)}` : ""}.`
-      : `Next mix: a ${Math.round(blendSecs())} s fade (${fadeWhy(now(), queue[at + 1])}).`;
+      : `Next mix: a${/^(8|11|18)/.test(String(Math.round(blendSecs()))) ? "n" : ""} ${Math.round(blendSecs())} s fade (${mixer.on && djs("mode") === "whole" ? "whole songs, as set" : fadeWhy(now(), queue[at + 1])}).`;
     const shown = fading && !fading.manual && lastMove ? `Mixing now: ${why[lastMove] || "a blend"}${lastMove === "fade" && lastWhy ? ` (${lastWhy})` : ""}.` : txt;
     if ($("mxnote").textContent !== shown) $("mxnote").textContent = shown;
   }
