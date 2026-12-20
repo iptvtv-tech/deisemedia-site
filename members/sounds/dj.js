@@ -30,8 +30,10 @@ export const styleInfo = id => byId.get(id) || null;
 // ("french house" beats "house", "house" beats "electronic")
 const guessCache = new Map();
 // Tags too wide to say what a song sounds like on their own (owner, 20 Dec): a song tagged only
-// "Electronic" or "Rock" gets no style from them (Gorillaz, Devo and Björk all say "Electronic")
-export const BROAD_TAG = /^(electronic|electronica|electronic\/dance|dance|edm|rock|pop|alternative|alternative rock|indie|indie rock|other|soundtrack|unknown|various|world|easy listening|music|instrumental)$/i;
+// "Electronic" or "Dance" gets no style from them (Air, Björk, Gorillaz and Chemical Brothers all say
+// "Electronic"), so it can't slip into a house mix; set those artists' styles on Track Check instead.
+// (Plain Rock and Pop still give rock and pop: fine for a rock or pop mix.)
+export const BROAD_TAG = /^(electronic|electronica|electronic\/dance|dance|edm|other|soundtrack|unknown|various|world|easy listening|music|instrumental)$/i;
 export function guessStyle(genres) {
   const key = (genres || []).join("|").toLowerCase();
   if (guessCache.has(key)) return guessCache.get(key);

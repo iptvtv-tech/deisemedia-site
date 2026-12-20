@@ -35,7 +35,7 @@ check(DJ.keyScore(f("8A"), { ...f("3A"), key_conf: 0.4 }).s === 0.5, "unsure key
 check(DJ.keyScore(f("12A"), f("1A")).s === 0.9, "wheel wraps");
 check(DJ.guessStyle(["Electronic", "French House"]) === "french-house", "longest genre word wins");
 check(DJ.guessStyle(["Deep House"]) === "house", "deep house = house");
-check(DJ.guessStyle(["Electronic"]) === null && DJ.guessStyle(["Rock"]) === null && DJ.guessStyle(["Pop"]) === null, "broad tags alone give no style");
+check(DJ.guessStyle(["Electronic"]) === null && DJ.guessStyle(["Dance"]) === null && DJ.guessStyle(["Rock"]) === "rock", "Electronic/Dance alone give no style, Rock still rock");
 check(DJ.tempoGap(87, 174, true).gap === 0, "half time when both styles share a pulse");
 check(DJ.tempoGap(87, 174, false).gap > 0.15, "no half time otherwise");
 check(Math.abs(DJ.targetEnergy(0) - 3) < 1e-9 && Math.abs(DJ.targetEnergy(0.9) - 9) < 1e-9 && Math.abs(DJ.targetEnergy(0.65) - 6) < 1e-9, "energy curve");
