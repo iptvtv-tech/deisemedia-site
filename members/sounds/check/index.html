@@ -52,6 +52,15 @@ canvas.wave{width:100%;height:110px;display:block;background:#140407;border-radi
 .nb{display:flex;flex-wrap:wrap;gap:3px}
 .nb label{font-size:11px;background:#3a1018;padding:1px 6px;border-radius:999px;white-space:nowrap}
 .muted{color:#c9b38a}
+.arts .al{list-style:none;margin:8px 0 0;padding:0;max-height:75vh;overflow:auto;border:1px solid #4a1a20;border-radius:12px}
+.arts .al > li{border-bottom:1px solid #3a1018;padding:7px 10px;font-size:14px}
+.arts .row{display:grid;grid-template-columns:22px minmax(0,1fr) 190px auto;gap:8px;align-items:center}
+.arts .row b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.arts .row small{color:#c9b38a;display:block}
+.arts .albs{margin:6px 0 2px 30px;padding:0;list-style:none}
+.arts .albs li{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:8px;align-items:center;padding:3px 0;font-size:13px;border-top:1px dashed #3a1018}
+.arts select{max-width:190px}
+.arts .on{color:#bff0c8}
 </style>
 </head>
 <body>
@@ -59,6 +68,7 @@ canvas.wave{width:100%;height:110px;display:block;background:#140407;border-radi
   <main>
     <div class="wrap">
       <section class="tc" id="tc"><p>Loading…</p></section>
+      <section class="card arts" id="artc" hidden style="margin-top:20px"></section>
       <section class="card styles" id="stylesc" hidden style="margin-top:20px"></section>
     </div>
   </main>
@@ -108,7 +118,7 @@ function reasons(s) {
   const f = s.f, out = [];
   if (s.fix?.checked) return out;
   const st = DJ.styleOf(s);
-  if (!f.style) out.push(st ? "style guessed" : "no style");
+  if (!f.style && !DJ.setStyleOf(s)) out.push(st ? "style guessed" : "no style");
   if (!DJ.keyKnown(f)) out.push(f.kf === "np" ? "key from old scan" : "key unsure");
   if (f.steady === false) out.push("beat drifts");
   if (f.steady == null) out.push("not rescanned yet");
@@ -121,7 +131,7 @@ function reasons(s) {
 async function loadAll() {
   $("tc").innerHTML = `<p>Loading every measured song…</p>`;
   const st = await call("music-styles");
-  DJ.setStyles(st.styles || []); untagged = st.untagged || "guess";
+  DJ.setStyles(st.styles || [], { artists: st.artists || {}, albums: st.albums || {} }); untagged = st.untagged || "guess";
   rows = []; fixes = new Map();
   for (let page = 0; page < 30; page++) {
     const r = await call("track-all", { page });
@@ -139,7 +149,7 @@ function filtered() {
   return songs.filter(s => {
     if (w.length && !w.every(x => `${s.artist} ${s.name} ${s.k}`.toLowerCase().includes(x))) return false;
     if (view === "look") return s.why.some(x => !SOFT.has(x));
-    if (view === "nostyle") return !s.f.style;
+    if (view === "nostyle") return !DJ.setStyleOf(s);
     if (view === "checked") return !!s.fix?.checked;
     if (view === "hand") return !!s.fix;
     return true;
@@ -153,7 +163,7 @@ function drawPage() {
   $("tc").innerHTML = `
   <div>
     <h1>Track Check</h1>
-    <p class="muted">${songs.length.toLocaleString("en-IE")} songs measured · ${re.toLocaleString("en-IE")} by the new scan · ${look.toLocaleString("en-IE")} need a look · ${fixes.size} fixed by hand. <a href="/members/sounds/">Back to the jukebox</a> · <button class="linkbtn" id="stylesb" type="button">Styles list</button></p>
+    <p class="muted">${songs.length.toLocaleString("en-IE")} songs measured · ${re.toLocaleString("en-IE")} by the new scan · ${look.toLocaleString("en-IE")} need a look · ${fixes.size} fixed by hand. <a href="/members/sounds/">Back to the jukebox</a> · <button class="linkbtn" id="stylesb" type="button">Styles list</button> · <button class="linkbtn" id="artsb" type="button">Styles by artist (fix all)</button></p>
     <div class="bar"><span class="seg" role="group" aria-label="Show">${[["look", "Need a look"], ["nostyle", "No style set"], ["hand", "Fixed by hand"], ["checked", "Checked"], ["all", "All"]].map(([v, l]) => `<button type="button" data-view="${v}" aria-pressed="${v === view}">${l}</button>`).join("")}</span>
       <input type="search" id="find" placeholder="Artist or title" value="${esc(find)}" aria-label="Find a song"></div>
     <div class="bulk" id="bulk" hidden></div>
@@ -169,7 +179,7 @@ function drawList() {
     const st = DJ.styleOf(s), si = DJ.styleInfo(st);
     return `<li data-k="${esc(s.k)}"${cur?.k === s.k ? ` class="on"` : ""}><input type="checkbox" aria-label="Select ${esc(s.name)}" data-pick="${esc(s.k)}"${picked.has(s.k) ? " checked" : ""}>
       <span class="nm"><b>${esc(s.name)}</b><small>${esc(s.artist)}${s.genres.length ? ` · ${esc(s.genres.join(", "))}` : ""}</small><br>${s.why.map(w => `<span class="why${SOFT.has(w) ? " soft" : ""}">${esc(w)}</span>`).join("")}${s.fix?.checked ? `<span class="why ok">checked</span>` : ""}</span>
-      <span class="facts">${s.f.bpm ? s.f.bpm.toFixed(1) : "–"} BPM · ${esc(s.f.mkey || "?")}${DJ.keyKnown(s.f) ? "" : "?"} · E${s.f.e10 ?? "–"}<br><span class="${s.f.style ? "" : "guess"}">${esc(si?.name || "no style")}</span></span></li>`;
+      <span class="facts">${s.f.bpm ? s.f.bpm.toFixed(1) : "–"} BPM · ${esc(s.f.mkey || "?")}${DJ.keyKnown(s.f) ? "" : "?"} · E${s.f.e10 ?? "–"}<br><span class="${DJ.setStyleOf(s) ? "" : "guess"}">${esc(si?.name || "no style")}</span></span></li>`;
   }).join("") + (list.length > shown ? `<li><button class="sm" id="more" type="button">Show more (${(list.length - shown).toLocaleString("en-IE")} left)</button></li>` : "")
     + (!list.length ? `<li><span></span><span class="muted">Nothing here.</span></li>` : "");
   drawBulk();
@@ -455,6 +465,154 @@ async function testBlend() {
     }
   }, 50);
 }
+
+// ── styles by artist: the "fix all" ──
+// One style per artist (and, where an album differs, per album), suggested from the albums' genre tags.
+// Artists whose albums agree are "clear" and can all be set with one press; the rest wait for a look,
+// biggest first. Nothing is written until a Set button is pressed. These styles beat genre guesses but
+// never a style set on one song by hand, and "Undo all" takes them all away again.
+const BROAD = /^(electronic|electronica|pop|rock|alternative|alternative rock|indie|indie rock|dance)$/i;
+const VARIOUS = /^various( artists)?$/i;
+const cleanG = g => (g || []).filter(x => x && !/^<?unknown>?$|^misc$|^other$/i.test(x));
+const specOf = g => DJ.guessStyle(cleanG(g).filter(x => !BROAD.test(x.trim())));
+const broadOf = g => DJ.guessStyle(cleanG(g));
+let arts = null, artView = "unclear", artFind = "", artShown = 120;
+const artOpen = new Set();
+async function loadArtists() {
+  const c = $("artc"); c.hidden = false;
+  c.innerHTML = `<h2>Styles by artist</h2><p class="muted">Reading every album's genre tags from Jellyfin…</p>`;
+  const [al, ar] = await Promise.all([
+    jf.api(`/Items?${q({ userId: jf.session.userId, ParentId: lib(), Recursive: "true", IncludeItemTypes: "MusicAlbum", Fields: "Genres,ChildCount", EnableImages: "false", EnableUserData: "false", Limit: 10000 })}`),
+    jf.api(`/Artists/AlbumArtists?${q({ userId: jf.session.userId, ParentId: lib(), Fields: "Genres", EnableImages: "false", EnableUserData: "false", Limit: 10000 })}`),
+  ]);
+  const artistInfo = new Map((ar.Items || []).map(a => [DJ.artistKey(a.Name), a]));
+  // measured BPMs per artist, from the songs on this page
+  const bpms = new Map();
+  for (const s of songs) if (s.f.bpm && (s.f.bpm_conf ?? 1) >= 0.3) { const k = DJ.artistKey(s.artist); (bpms.get(k) || bpms.set(k, []).get(k)).push(s.f.bpm); }
+  const groups = new Map();
+  for (const a of al.Items || []) {
+    const who = a.AlbumArtists?.[0] || (a.AlbumArtist ? { Name: a.AlbumArtist, Id: "" } : null);
+    const name = who?.Name?.trim() || "";
+    const gk = !name ? "~none" : VARIOUS.test(name) ? "~various" : DJ.artistKey(name);
+    if (!gk) continue;
+    if (!groups.has(gk)) groups.set(gk, { k: gk, name: gk === "~none" ? "Albums with no artist tag" : gk === "~various" ? "Compilations (Various Artists)" : name, id: who?.Id || artistInfo.get(gk)?.Id || "", albums: [], songs: 0, special: gk.startsWith("~") });
+    const g = groups.get(gk), n = a.ChildCount || 0;
+    g.albums.push({ id: a.Id, name: a.Name, n, genres: cleanG(a.Genres), spec: specOf(a.Genres), broad: broadOf(a.Genres) });
+    g.songs += n;
+  }
+  for (const g of groups.values()) {
+    const votes = {}; let tot = 0;
+    for (const a of g.albums) if (a.spec) { votes[a.spec] = (votes[a.spec] || 0) + (a.n || 1); tot += a.n || 1; }
+    const top = Object.entries(votes).sort((x, y) => y[1] - x[1]);
+    const info = artistInfo.get(g.k), ag = cleanG(info?.Genres);
+    let sug = top[0]?.[0] || specOf(ag) || null, from = top.length ? "albums" : sug ? "artist tags" : "";
+    if (!sug) { const bv = {}; for (const a of g.albums) if (a.broad) bv[a.broad] = (bv[a.broad] || 0) + (a.n || 1); sug = Object.entries(bv).sort((x, y) => y[1] - x[1])[0]?.[0] || broadOf(ag) || null; from = sug ? "broad tags only" : ""; }
+    const share = top.length ? top[0][1] / tot : 0;
+    g.votes = top; g.sug = sug; g.from = from;
+    g.clear = !g.special && !!sug && from === "albums" && share >= 0.8;
+    // tempo check against the measured songs (half and double time count as fitting)
+    const b = bpms.get(g.k) || [], rng = DJ.styleInfo(sug)?.bpm;
+    g.measured = b.length;
+    if (rng && b.length >= 3) {
+      const fit = b.filter(x => [x, x * 2, x / 2].some(y => y >= rng[0] * 0.92 && y <= rng[1] * 1.08)).length / b.length;
+      g.fit = fit; if (fit < 0.5) g.clear = false;
+    }
+    // albums whose own specific tags say something else (a film score, a remix album)
+    for (const a of g.albums) a.sug = g.special ? (a.spec || a.broad) : (a.spec && a.spec !== sug ? a.spec : "");
+  }
+  arts = [...groups.values()].sort((x, y) => y.songs - x.songs);
+  drawArtists();
+}
+const setOf = g => g.special ? null : DJ.artistStyles().get(g.k) || null;
+function artList() {
+  const w = artFind.toLowerCase().split(/\s+/).filter(Boolean);
+  return arts.filter(g => {
+    if (w.length && !w.every(x => `${g.name} ${g.albums.map(a => a.name).join(" ")}`.toLowerCase().includes(x))) return false;
+    if (artView === "unclear") return !g.special && !g.clear && !setOf(g);
+    if (artView === "clear") return g.clear && !setOf(g);
+    if (artView === "set") return !!setOf(g) || g.albums.some(a => DJ.albumStyles().has(a.id));
+    if (artView === "other") return g.special;
+    return true;
+  });
+}
+const stSel = (v, attrs, none = "no style") => `<select ${attrs}><option value="">${esc(none)}</option>${DJ.styles().map(s => `<option value="${esc(s.id)}"${s.id === v ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select>`;
+function drawArtists() {
+  const c = $("artc");
+  const n = v => arts.filter(g => v === "unclear" ? !g.special && !g.clear && !setOf(g) : v === "clear" ? g.clear && !setOf(g) : v === "set" ? !!setOf(g) : g.special).length;
+  const clearN = n("clear"), clearSongs = arts.filter(g => g.clear && !setOf(g)).reduce((t, g) => t + g.songs, 0);
+  const list = artList(), part = list.slice(0, artShown);
+  c.innerHTML = `<h2>Styles by artist</h2>
+  <p class="muted">Each artist gets one style for all their songs, suggested from their albums' genre tags; an album can have its own (a film score, a remix album): open Albums to see what each album's tags suggest. These beat the genre guesses but never a style you set on one song. "Clear" = the albums agree and the measured tempos fit. Nothing changes until you press a Set button.</p>
+  <div class="ctl"><button class="sm big gold" id="artclear" type="button"${clearN ? "" : " disabled"}>Set all ${clearN.toLocaleString("en-IE")} clear artists (${clearSongs.toLocaleString("en-IE")} songs)</button><button class="sm" id="artundo" type="button">Undo all artist and album styles</button><span class="msg" id="artm"></span></div>
+  <div class="bar"><span class="seg" role="group" aria-label="Show">${[["unclear", `Need a look (${n("unclear")})`], ["clear", `Clear (${clearN})`], ["set", `Set (${n("set")})`], ["other", "Compilations and untagged"], ["all", "All"]].map(([v, l]) => `<button type="button" data-aview="${v}" aria-pressed="${v === artView}">${esc(l)}</button>`).join("")}</span>
+    <input type="search" id="artfind" placeholder="Artist or album" value="${esc(artFind)}" aria-label="Find an artist"></div>
+  <ul class="al">${part.map(artRow).join("")}${list.length > artShown ? `<li><button class="sm" id="artmore" type="button">Show more (${(list.length - artShown).toLocaleString("en-IE")} left)</button></li>` : ""}${!list.length ? `<li class="muted">Nothing here.</li>` : ""}</ul>`;
+}
+function artRow(g) {
+  const set = setOf(g), si = DJ.styleInfo(set || g.sug);
+  const votes = g.votes.map(([s, v]) => `${DJ.styleInfo(s)?.name || s} ${v}`).join(", ");
+  const tempo = g.fit != null ? ` · tempo fits ${Math.round(g.fit * 100)}% of ${g.measured} measured` : "";
+  const open = artOpen.has(g.k) || g.special;
+  return `<li data-ak="${esc(g.k)}"><div class="row"><span>${g.special ? "" : set ? `<span class="on" title="Set">✓</span>` : ""}</span>
+    <span><b>${esc(g.name)}</b><small>${g.songs.toLocaleString("en-IE")} songs · ${g.albums.length} albums · ${g.special ? "set per album" : esc(set ? `set: ${si?.name}` : g.sug ? `suggested from ${g.from}${votes ? ` (${votes})` : ""}` : "no genre tags")}${tempo}</small></span>
+    ${g.special ? "<span></span>" : stSel(set || g.sug || "", `data-ast="${esc(g.k)}" aria-label="Style for ${esc(g.name)}"`)}
+    <span>${g.special ? "" : `<button class="sm${set ? "" : " gold"}" data-aset="${esc(g.k)}" type="button">${set ? "Save" : "Set"}</button>${set ? `<button class="sm" data-aoff="${esc(g.k)}" type="button">Remove</button>` : ""}`}<button class="sm" data-aopen="${esc(g.k)}" type="button" aria-expanded="${open}">Albums</button></span></div>
+    ${open ? `<ul class="albs">${g.albums.sort((x, y) => y.n - x.n).map(a => { const own = DJ.albumStyles().get(a.id);
+      return `<li><span>${esc(a.name)} <small class="muted">${a.n} songs${a.genres.length ? ` · ${esc(a.genres.join(", "))}` : ""}${own ? " · set" : a.sug ? ` · tags suggest ${esc(DJ.styleInfo(a.sug)?.name || a.sug)}` : ""}</small></span>${stSel(own || (g.special ? a.sug : "") || "", `data-alb="${esc(a.id)}" data-ag="${esc(g.k)}"`, g.special ? "no style" : "same as the artist")}</li>`; }).join("")}
+      ${g.special ? `<li><span></span><button class="sm gold" data-aset="${esc(g.k)}" type="button">Save these albums</button></li>` : ""}</ul>` : ""}</li>`;
+}
+// what pressing Set writes for one artist: the artist's style + every album whose choice differs from it
+function artPayload(g, fromPage = true) {
+  const li = fromPage ? document.querySelector(`[data-ak="${CSS.escape(g.k)}"]`) : null;
+  const st = g.special ? null : (li?.querySelector("[data-ast]")?.value ?? g.sug) || null;
+  const artists = {}, albums = {};
+  if (!g.special) artists[g.k] = st ? [st, g.id] : null;
+  for (const a of g.albums) {
+    const sel = li?.querySelector(`[data-alb="${CSS.escape(a.id)}"]`);
+    const v = sel ? sel.value : (DJ.albumStyles().get(a.id) || (g.special ? a.sug : "") || "");
+    albums[a.id] = v && v !== st ? v : null;
+  }
+  return { artists, albums };
+}
+async function saveArt(payload, msg) {
+  say($("artm"), "Saving…");
+  const r = await call("artist-styles-save", payload);
+  DJ.setStyles(r.styles, { artists: r.artists || {}, albums: r.albums || {} });
+  drawArtists(); drawPage(); say($("artm"), msg);
+}
+let undoArm = 0;
+document.addEventListener("click", async e => {
+  const t = e.target;
+  if (t.id === "artsb") { if (!arts) loadArtists().catch(err => { $("artc").innerHTML = `<p class="msg bad">${esc(err.message)}</p>`; }); else { $("artc").hidden = false; drawArtists(); } $("artc").scrollIntoView({ behavior: "smooth" }); return; }
+  if (!t.closest("#artc")) return;
+  if (t.dataset.aview) { artView = t.dataset.aview; artShown = 120; drawArtists(); return; }
+  if (t.id === "artmore") { artShown += 300; drawArtists(); return; }
+  if (t.dataset.aopen) { artOpen.has(t.dataset.aopen) ? artOpen.delete(t.dataset.aopen) : artOpen.add(t.dataset.aopen); drawArtists(); return; }
+  try {
+    if (t.dataset.aset) {
+      const g = arts.find(x => x.k === t.dataset.aset); if (!g) return;
+      const p = artPayload(g);
+      if (!g.special && !p.artists[g.k]) return say($("artm"), "Pick a style for this artist first, or press Remove.", true);
+      await saveArt(p, `Saved ${g.name}.`); return;
+    }
+    if (t.dataset.aoff) {
+      const g = arts.find(x => x.k === t.dataset.aoff); if (!g) return;
+      await saveArt({ artists: { [g.k]: null }, albums: Object.fromEntries(g.albums.map(a => [a.id, null])) }, `Removed ${g.name}: back to genre guesses.`); return;
+    }
+    if (t.id === "artclear") {
+      const todo = arts.filter(g => g.clear && !setOf(g)), artists = {}, albums = {};
+      for (const g of todo) artists[g.k] = [g.sug, g.id];   // the artist's style only: albums that differ are left for a look
+      await saveArt({ artists, albums }, `Set ${todo.length.toLocaleString("en-IE")} artists. The DJ uses them from its next pick.`); return;
+    }
+    if (t.id === "artundo") {
+      if (Date.now() - undoArm > 4000) { undoArm = Date.now(); return say($("artm"), "Press Undo again within 4 seconds to remove every artist and album style.", true); }
+      undoArm = 0; await saveArt({ reset: true }, "All artist and album styles removed. Styles you set on single songs are still there."); return;
+    }
+  } catch (err) { say($("artm"), /unknown action/i.test(err.message) ? "The members' function hasn't been updated for this yet." : err.message, true); }
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "artfind") { artFind = e.target.value; artShown = 120; clearTimeout(drawArtists.t); drawArtists.t = setTimeout(() => { drawArtists(); const f = $("artfind"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }, 250); }
+});
 
 // ── the styles list ──
 function drawStyles() {

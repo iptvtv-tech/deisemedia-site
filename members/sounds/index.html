@@ -851,7 +851,7 @@ let djUntagged = "guess", djStylesTry = 0;
 async function loadStyles() {
   if (DJ.styles().length || Date.now() - djStylesTry < 60e3) return;
   djStylesTry = Date.now();
-  try { const r = await call("music-styles"); DJ.setStyles(r.styles || []); djUntagged = r.untagged || "guess"; drawStyleChips(); } catch { /* an older function: the DJ keeps its old picks */ }
+  try { const r = await call("music-styles"); DJ.setStyles(r.styles || [], { artists: r.artists || {}, albums: r.albums || {} }); djUntagged = r.untagged || "guess"; drawStyleChips(); } catch { /* an older function: the DJ keeps its old picks */ }
 }
 // styles the listener turned off (the decks' Styles button)
 let djOff = new Set();
