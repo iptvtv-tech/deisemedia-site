@@ -74,6 +74,9 @@ export const jf = {
 
 export async function call(action, extra = {}) {
   const res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, token: state.token, ...extra }) });
+  return answer(action, res);
+}
+async function answer(action, res) {
   let out = {};
   try { out = await res.json(); } catch {}
   if (res.status === 401 && action !== "login") { signOut(true); throw new Error(out.error || "Please sign in again."); }
@@ -122,10 +125,26 @@ function showSignin(msg = "") {
   $("app").hidden = true; $("signin").hidden = false; $("load").classList.add("gone");
   say($("loginm"), msg, !!msg);
 }
+// The member's last "home" data, kept in this browser so a room can draw at once while
+// the fresh copy is fetched (it's redrawn if anything changed). Cleared on sign-out.
+const HOME_KEY = "deise-home";
+const homeCache = {
+  get() { const c = store.get(HOME_KEY); return c && state.token && c.t === state.token.slice(0, 12) ? c.d : null; },
+  set(d) { store.set(HOME_KEY, state.token ? { t: state.token.slice(0, 12), d } : null); },
+};
+
+// The room page starts the home call from its <head> (window.deiseHome) so it runs while the
+// scripts load; use that answer once, otherwise ask now.
+function fetchHome() {
+  const early = window.deiseHome; window.deiseHome = null;
+  return early ? early.then(res => answer("home", res), () => call("home")) : call("home");
+}
+
 export function signOut(expired) {
   if (!expired && state.token) fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout", token: state.token }) }).catch(() => {});
   state.token = null;
   try { localStorage.removeItem(KEY); } catch {}
+  store.set(HOME_KEY, null);
   if (!expired) jf.forget();
   showSignin(expired ? "Please sign in again." : "");
 }
@@ -133,20 +152,33 @@ export function signOut(expired) {
 // Fetch the member's data again and redraw this room (after a change).
 export async function reload() {
   state.data = await call("home");
+  homeCache.set(state.data);
   drawRoom(state.data);
 }
 
-async function load() {
-  $("signin").hidden = true; $("load").classList.remove("gone");
-  let data;
-  try { data = await call("home"); }
-  catch (err) { if (state.token) { $("load").classList.add("gone"); showSignin(err.message); } return; }
+function show(data) {
   state.data = data; state.server = data.server;
   $("who").textContent = data.name;
   syncRooms(data);
   $("watch").href = `${state.server}/web/`;
   drawRoom(data);
   $("app").hidden = false;
+}
+
+async function load() {
+  $("signin").hidden = true;
+  const kept = homeCache.get();
+  if (kept) { try { show(kept); } catch { $("app").hidden = true; } }
+  if ($("app").hidden) $("load").classList.remove("gone");
+  let data;
+  try { data = await fetchHome(); }
+  catch (err) {
+    if (!state.token) return;                       // signed out (401): the sign-in box is showing
+    if (!$("app").hidden) return;                   // keep showing the copy we had
+    $("load").classList.add("gone"); showSignin(err.message); return;
+  }
+  homeCache.set(data);
+  if ($("app").hidden || JSON.stringify(data) !== JSON.stringify(state.data)) show(data);
   setTimeout(() => $("load").classList.add("gone"), 400);
 }
 
