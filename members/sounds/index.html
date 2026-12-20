@@ -396,7 +396,7 @@ body.djon .tojb{display:none}
 .mx-top .seg{display:flex;border:1px solid #555;border-radius:8px;overflow:hidden}
 .mx-top .seg button{background:#2c2c32;color:#ccc;border:0;padding:8px 14px;font-weight:700;cursor:pointer}
 .mx-top .seg button[aria-pressed=true]{background:#ffd25e;color:#2a0a0e}
-.mx-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,290px) minmax(0,1fr);gap:10px;align-items:start}
+.mx-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,330px) minmax(0,1fr);gap:10px;align-items:start}
 /* turntables */
 .tt{min-width:0}
 .tt-body{position:relative;aspect-ratio:4/3}
@@ -432,7 +432,6 @@ body.djon.hasbar{padding-bottom:0}
 /* the mixer in the middle */
 .desk{background:linear-gradient(#26262b,#151518);border:2px solid #000;border-radius:8px;padding:10px 10px 12px;box-shadow:inset 0 1px 0 #ffffff12,0 6px 18px #0009}
 .desk-name{text-align:center;font:900 13px system-ui;letter-spacing:.3em;color:#ffd25e;margin:0 0 8px}
-.chs{display:grid;grid-template-columns:1fr 14px 14px 1fr;gap:6px;align-items:stretch}
 .ch{display:flex;flex-direction:column;align-items:center;gap:6px}
 .ch .nm{font:800 11px system-ui;letter-spacing:.14em;color:#999}
 .kn{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;font:700 9px system-ui;letter-spacing:.1em;color:#aaa;cursor:ns-resize;touch-action:none;user-select:none}
@@ -450,7 +449,6 @@ body.djon.hasbar{padding-bottom:0}
 .vu i.on{background:#3fe07a;box-shadow:0 0 6px #3fe07a}
 .vu i:nth-child(n+8).on{background:#ffd25e;box-shadow:0 0 6px #ffd25e}
 .vu i:nth-child(n+10).on{background:#ff4b4b;box-shadow:0 0 6px #ff4b4b}
-.faders{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid #333}
 .mx-fader{display:flex;flex-direction:column;align-items:center;gap:2px;font:700 10px system-ui;letter-spacing:.1em;color:#aaa}
 .mx-fader input{writing-mode:vertical-lr;direction:rtl;height:100px;width:28px;accent-color:#d9d9d9;margin:0}
 .cue{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:8px}
@@ -469,9 +467,34 @@ body.djon.hasbar{padding-bottom:0}
 .asg{display:flex;gap:2px;margin-top:4px}
 .asg button,.xcv button{border:1px solid #000;border-radius:4px;background:#2a2a2f;color:#aaa;font:800 8px system-ui;letter-spacing:.06em;padding:4px 5px;cursor:pointer}
 .asg button[aria-pressed=true],.xcv button[aria-pressed=true]{background:#ffd25e;color:#2a0a0e}
-.mstr{display:flex;align-items:center;gap:6px;margin-top:8px;font:800 9px system-ui;letter-spacing:.12em;color:#999}
-.mstr .mvol{display:flex;align-items:center;gap:4px;margin-left:auto}
-.mstr .mvol input{width:84px;accent-color:#ffd25e}
+/* club mixer layout (20 Dec): channel A | master + beat FX | channel B, then the channel faders with their
+   meters, the crossfader assign row and the crossfader, as on a club mixer */
+.cm{display:grid;grid-template-columns:1fr 92px 1fr;gap:6px;align-items:start}
+.cm-mid{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:6px 5px;background:#1b1b1f;border:1px solid #000;border-radius:6px;font:800 9px system-ui;letter-spacing:.12em;color:#999}
+.cm-h{display:block;text-align:center;color:#ffd25e;font:900 9px system-ui;letter-spacing:.16em}
+.cm-mid .mvu{flex:none;height:9px}
+.cm-mid .lim{align-self:center}
+.cm-mid .mvol{display:flex;flex-direction:column;align-items:center;gap:3px}
+.cm-mid .mvol input{width:100%;accent-color:#ffd25e;margin:0}
+.bfx{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin-top:4px;padding-top:6px;border-top:1px solid #333}
+.bfx-n{text-align:center;color:#7fd3ff}
+.bfx-b,.bfx-c{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.bfx-c{grid-template-columns:1fr 1fr 1.3fr}
+.bfx button{border:1px solid #000;border-radius:4px;background:#2a2a2f;color:#aaa;font:800 8px system-ui;letter-spacing:.04em;padding:4px 2px;cursor:pointer}
+.bfx button[aria-pressed=true]{background:#ffd25e;color:#2a0a0e}
+.bfx .bfx-on{padding:6px 2px;font-size:10px;letter-spacing:.14em}
+.bfx .bfx-on[aria-pressed=true]{background:#7fd3ff;color:#06202c;box-shadow:0 0 10px #7fd3ff}
+.cm-fd{display:grid;grid-template-columns:14px 1fr 30px 1fr 14px;gap:6px;align-items:stretch;margin-top:10px;padding-top:8px;border-top:1px solid #333}
+.cm-asg{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;font:800 8px system-ui;letter-spacing:.12em;color:#999}
+.cm-asg .asg{margin:0}
+/* both records' waveforms, scrolling past a playhead in the middle (like the big displays on club decks) */
+.mx-wv{position:relative;margin:0 0 10px;padding:6px 6px 4px;background:#08080a;border:2px solid #000;border-radius:8px;box-shadow:inset 0 0 0 1px #ffffff10}
+.mx-wv canvas{display:block;width:100%;height:66px}
+.mx-wv canvas+canvas{margin-top:4px}
+.wv-zoom{position:absolute;right:8px;bottom:5px;display:flex;gap:3px}
+.wv-zoom button{width:24px;height:22px;border:1px solid #000;border-radius:4px;background:#2a2a2fcc;color:#ddd;font:800 13px system-ui;cursor:pointer;padding:0}
+.wv-key{margin:4px 70px 0 2px;min-height:22px;font:600 10px system-ui;color:#888;line-height:1.3}
+@media(max-width:640px){.mx-wv canvas{height:52px}.wv-key{visibility:hidden}}
 .mvu{flex:1;display:flex;gap:2px;height:9px;padding:2px;background:#0b0b0d;border-radius:3px}
 .mvu i{flex:1;border-radius:1px;background:#13261a}
 .mvu i:nth-child(n+9){background:#2b2710}
@@ -543,7 +566,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
 .mx-set .chip[aria-pressed="true"]{background:#b8860b;border-color:#e0b040;color:#111}
 .mx-set .chip[aria-pressed="false"]{opacity:1;text-decoration:none}
 .mx-set label{font-size:13px;color:#ddd}
-@media (max-width:900px){.mx-grid{grid-template-columns:1fr 1fr}.desk{grid-column:1/-1;grid-row:2;max-width:360px;width:100%;justify-self:center}}
+@media (max-width:900px){.mx-grid{grid-template-columns:1fr 1fr}.desk{grid-column:1/-1;grid-row:2;max-width:400px;width:100%;justify-self:center}}
 
 /* "working" sign on a pressed button while its songs are fetched (see working()) */
 .working{cursor:progress}
@@ -642,6 +665,11 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
       <div class="mx-styles mx-set" id="mxset" hidden></div>
       <div class="mx-styles" id="mxstyles" hidden><p>The Auto DJ plays these styles. Tap one to leave it out.</p><div id="mxstylel"></div></div>
       <div class="seg" role="group" aria-label="Who mixes"><button type="button" data-mxmode="auto" aria-pressed="true">Auto</button><button type="button" data-mxmode="manual" aria-pressed="false">Manual</button></div></div>
+    <div class="mx-wv" id="mxwv" aria-label="Both records' waveforms, scrolling past the playhead">
+      <canvas id="wv0" aria-hidden="true"></canvas><canvas id="wv1" aria-hidden="true"></canvas>
+      <div class="wv-zoom" role="group" aria-label="Waveform zoom"><button type="button" data-wvz="-1" aria-label="Zoom out">−</button><button type="button" data-wvz="1" aria-label="Zoom in">+</button></div>
+      <p class="wv-key">Red: bass · blue-white: mids and highs · ticks: beats, tall ticks every bar · bands: blue intro, purple breakdown, gold drop, red outro · orange: where the mix starts, green: where the new record comes in</p>
+    </div>
     <div class="mx-grid">
       <div class="tt" id="mxd0">
         <div class="tt-body">
@@ -675,11 +703,19 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
       </div>
       <div class="desk">
         <p class="desk-name">DÉISE MIX</p>
-        <div class="chs"><div class="ch"><span class="nm">A<i class="clip" id="clip0" title="Clipping: turn the gain down"></i></span><label class="kn sm">GAIN<span class="dial"></span><input class="sr" type="range" min="-12" max="12" step="1" value="0" data-s="0" data-k="gain" aria-label="Deck A gain"><output>0</output></label><label class="kn">TREBLE<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="hi" aria-label="Deck A treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="mid" aria-label="Deck A mid"><output>0</output></label><label class="kn">BASS<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="lo" aria-label="Deck A bass"><output>0</output></label><label class="kn sm">FILTER<span class="dial"></span><input class="sr" type="range" min="-100" max="100" step="2" value="0" data-s="0" data-k="filt" aria-label="Deck A filter"><output>0</output></label></div><div class="vu" id="vu0" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="vu" id="vu1" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="ch"><span class="nm">B<i class="clip" id="clip1" title="Clipping: turn the gain down"></i></span><label class="kn sm">GAIN<span class="dial"></span><input class="sr" type="range" min="-12" max="12" step="1" value="0" data-s="1" data-k="gain" aria-label="Deck B gain"><output>0</output></label><label class="kn">TREBLE<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="hi" aria-label="Deck B treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="mid" aria-label="Deck B mid"><output>0</output></label><label class="kn">BASS<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="lo" aria-label="Deck B bass"><output>0</output></label><label class="kn sm">FILTER<span class="dial"></span><input class="sr" type="range" min="-100" max="100" step="2" value="0" data-s="1" data-k="filt" aria-label="Deck B filter"><output>0</output></label></div></div>
-        <div class="faders"><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="0" data-k="fader" aria-label="Deck A volume">A<span class="asg" role="group" aria-label="Deck A crossfader assign" data-asg="0"><button type="button" data-a="A">A</button><button type="button" data-a="THRU">THRU</button><button type="button" data-a="B">B</button></span></label><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="1" data-k="fader" aria-label="Deck B volume">B<span class="asg" role="group" aria-label="Deck B crossfader assign" data-asg="1"><button type="button" data-a="A">A</button><button type="button" data-a="THRU">THRU</button><button type="button" data-a="B">B</button></span></label></div>
-        <div class="mstr"><span>MASTER</span><span class="mvu" id="mvu" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b class="lim" id="mlim" title="The limiter is holding the peaks down">LIMIT</b><label class="mvol">VOL <input type="range" id="mxvol" min="0" max="100" step="1" value="90" aria-label="Volume (the same as the jukebox's)"></label></div>
+        <div class="cm">
+          <div class="ch"><span class="nm">A<i class="clip" id="clip0" title="Clipping: turn the gain down"></i></span><label class="kn sm">TRIM<span class="dial"></span><input class="sr" type="range" min="-12" max="12" step="1" value="0" data-s="0" data-k="gain" aria-label="Deck A gain"><output>0</output></label><label class="kn">HI<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="hi" aria-label="Deck A treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="mid" aria-label="Deck A mid"><output>0</output></label><label class="kn">LOW<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="0" data-k="lo" aria-label="Deck A bass"><output>0</output></label><label class="kn sm">COLOR FX<span class="dial"></span><input class="sr" type="range" min="-100" max="100" step="2" value="0" data-s="0" data-k="filt" aria-label="Deck A filter"><output>0</output></label></div>
+          <div class="cm-mid"><span class="cm-h">MASTER</span><span class="mvu" id="mvu" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b class="lim" id="mlim" title="The limiter is holding the peaks down">LIMIT</b><label class="mvol">LEVEL<input type="range" id="mxvol" min="0" max="100" step="1" value="90" aria-label="Master level (the same as the jukebox's volume)"></label>
+            <div class="bfx" role="group" aria-label="Beat FX: echo"><span class="cm-h">BEAT FX</span><span class="bfx-n">ECHO</span>
+              <span class="bfx-b"><button type="button" data-fxb="1/4" aria-pressed="false">1/4</button><button type="button" data-fxb="1/2" aria-pressed="true">1/2</button><button type="button" data-fxb="3/4" aria-pressed="false">3/4</button><button type="button" data-fxb="1" aria-pressed="false">1</button></span>
+              <span class="bfx-c"><button type="button" data-fxc="A" aria-pressed="false">A</button><button type="button" data-fxc="B" aria-pressed="false">B</button><button type="button" data-fxc="M" aria-pressed="true">MST</button></span>
+              <button type="button" class="bfx-on" id="fxon" aria-pressed="false">ON</button></div></div>
+          <div class="ch"><span class="nm">B<i class="clip" id="clip1" title="Clipping: turn the gain down"></i></span><label class="kn sm">TRIM<span class="dial"></span><input class="sr" type="range" min="-12" max="12" step="1" value="0" data-s="1" data-k="gain" aria-label="Deck B gain"><output>0</output></label><label class="kn">HI<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="hi" aria-label="Deck B treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="mid" aria-label="Deck B mid"><output>0</output></label><label class="kn">LOW<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="lo" aria-label="Deck B bass"><output>0</output></label><label class="kn sm">COLOR FX<span class="dial"></span><input class="sr" type="range" min="-100" max="100" step="2" value="0" data-s="1" data-k="filt" aria-label="Deck B filter"><output>0</output></label></div>
+        </div>
+        <div class="cm-fd"><div class="vu" id="vu0" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="0" data-k="fader" aria-label="Deck A volume">CH A</label><span class="cm-sp"></span><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="1" data-k="fader" aria-label="Deck B volume">CH B</label><div class="vu" id="vu1" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
         <div class="cue"><div class="row"><label><input type="checkbox" id="mxsync" checked> Start on the beat</label><button class="flat" type="button" id="mxflat">Flat EQ</button></div></div>
         <div class="xcv" role="group" aria-label="Crossfader curve"><span>CURVE</span><button type="button" data-cv="smooth" title="Equal power: for long blends">SMOOTH</button><button type="button" data-cv="linear">LINEAR</button><button type="button" data-cv="sharp" title="Cuts in at the very ends: for quick cuts">SHARP</button><button type="button" data-cv="club" title="Both sides at full volume up to the middle: no dip as you start moving">CLUB</button></div>
+        <div class="cm-asg"><span>CROSSFADER ASSIGN</span><span class="asg" role="group" aria-label="Deck A crossfader assign" data-asg="0"><button type="button" data-a="A">A</button><button type="button" data-a="THRU">THRU</button><button type="button" data-a="B">B</button></span><span class="asg" role="group" aria-label="Deck B crossfader assign" data-asg="1"><button type="button" data-a="A">A</button><button type="button" data-a="THRU">THRU</button><button type="button" data-a="B">B</button></span></div>
         <div class="mx-x"><span>A</span><input type="range" id="mxx" min="0" max="1000" step="1" value="0" aria-label="Crossfader"><span>B</span></div>
       </div>
       <div class="tt" id="mxd1">
@@ -2284,6 +2320,7 @@ function mixLoop() {
       if (!sk.matches(":active") && document.activeElement !== sk) sk.value = len ? Math.round(pos(d) / len * 1000) : 0;
       box.querySelector(".dseek .c").textContent = mins(len ? sk.value / 1000 * len : 0);
       drawWave(d, box, t);
+      drawBig(d, s, t);
       const hp = `${(sk.value / 10).toFixed(2)}%`;
       box.querySelector(".strip .done").style.width = hp; box.querySelector(".strip .head").style.left = hp;
       box.querySelector(".dseek .e").textContent = len ? mins(len) : t?.secs ? mins(t.secs) : "0:00";
@@ -2326,6 +2363,8 @@ function mixLoop() {
     });
     for (const s of [0, 1]) { const c = $("clip" + s); if (mixer.level(s) >= 0.99) c._t = performance.now(); c.classList.toggle("on", performance.now() - (c._t || 0) < 900); }
     { const m = mixer.masterLevel(), n = Math.max(0, Math.min(12, Math.round((20 * Math.log10(m || 1e-6) + 36) / 3))); $("mvu").querySelectorAll("i").forEach((l, j) => l.classList.toggle("on", j < n)); $("mlim").classList.toggle("on", mixer.limiting()); }
+    // Beat FX stays on through record changes (a new record resets its channel) and follows the tempo
+    if (bfx.on && ts - (bfx.t || 0) > 1000) { bfx.t = ts; applyFx(); }
     if (handMix()) follow();
     drawBrowser();
     decks.forEach((d, s) => { const u = $("mxd" + s).querySelector(".upn"), t = !handMix() && d === audio && now() ? queue[at + 2] : null;
@@ -2545,6 +2584,106 @@ function drawWave(d, box, t) {
   }
   if (f?.outro && f.outro < len - 1) { g.fillStyle = "#ff5a5a"; g.fillRect(X(f.outro) - 1, 0, 2, h); }
 }
+// ── the big waveforms (20 Dec, club mixer layout) ──
+// Each deck's record scrolls past a playhead in the middle, like the displays on club decks: the scan's
+// sketch smoothed between its 200 slices (blue-white = how loud, red inside = how much bass), a tick on
+// every beat (taller on each bar, brightest every 8 bars), the structure bands, and the Auto DJ's plan
+// (orange where the mix starts on the old record, green where the new one comes in). Both windows show
+// the same stretch of real time, so two records in sync have their beat ticks lined up.
+const WVZ = [6, 12, 24, 48];
+let wvZoom = (() => { try { const v = +localStorage.getItem("deise-wvzoom"); return WVZ.includes(v) ? v : 12; } catch { return 12; } })();
+document.querySelectorAll("[data-wvz]").forEach(b => b.addEventListener("click", () => {
+  const i = Math.max(0, Math.min(WVZ.length - 1, WVZ.indexOf(wvZoom) - +b.dataset.wvz));
+  wvZoom = WVZ[i]; try { localStorage.setItem("deise-wvzoom", String(wvZoom)); } catch {}
+}));
+function drawBig(d, s, t) {
+  const cv = $("wv" + s); if (!cv) return;
+  const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+  const r = devicePixelRatio || 1;
+  if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+  const g = cv.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0);
+  g.fillStyle = "#0d0d11"; g.fillRect(0, 0, w, h);
+  const mid = h / 2, cx = w / 2, live = d === audio && !d.paused;
+  const label = (txt, col) => { g.font = "800 11px system-ui"; g.fillStyle = "#0d0d11cc"; g.fillRect(2, 3, g.measureText(txt).width + 8, 15); g.fillStyle = col; g.fillText(txt, 6, 14); };
+  if (!t) { label(`${AB(s)} · empty`, "#666"); g.fillStyle = "#ffffff30"; g.fillRect(cx, 0, 1, h); return; }
+  const f = t.f, len = (d.dataset.tid === t.id ? deckLen(d) : 0) || f?.len || t.secs || 0;
+  const here = d.dataset.tid === t.id ? pos(d) : (plan?.b === t.id && plan.ok ? plan.startB : 0);
+  const rate = d.playbackRate || 1, span = wvZoom * rate, per = span / w; // song seconds per pixel
+  const T = x => here + (x - cx) * per, X = sec => cx + (sec - here) / per;
+  const wave = waveFor(t);
+  if (wave && len) {
+    const n = wave.length / 2, wl = Math.min(len, f?.len || len);
+    const at = (i, o) => B36.indexOf(wave[2 * Math.max(0, Math.min(n - 1, i)) + o]) / 35;
+    for (let x = 0; x < w; x += 2) {
+      const sec = T(x); if (sec < 0 || sec > wl) continue;
+      const fi = sec / wl * n - 0.5, i = Math.floor(fi), k = fi - i;
+      const lv = at(i, 0) * (1 - k) + at(i + 1, 0) * k, bs = at(i, 1) * (1 - k) + at(i + 1, 1) * k;
+      const past = x < cx, hh = Math.max(1, lv * (mid - 3)), bh = hh * Math.min(1, bs * 1.1);
+      g.fillStyle = past ? "#55606f" : "#bcd6ff"; g.fillRect(x, mid - hh, 2, hh * 2);
+      g.fillStyle = past ? "#7a2a2a" : "#ff4d4d"; g.fillRect(x, mid - bh, 2, bh * 2);
+    }
+  } else if (len) {
+    g.fillStyle = "#1d2e24"; g.fillRect(Math.max(0, X(0)), mid - 1, Math.min(w, X(len)) - Math.max(0, X(0)), 2);
+  }
+  // structure bands along the top and bottom edges
+  const sec = f?.sec;
+  if (f?.bpm && sec && typeof sec === "object") {
+    const barLen = 240 / f.bpm, first = f.bar ?? f.beat ?? 0, B = q => X(first + q * barLen);
+    const band = (n0, n1, col) => { if (n1 <= n0) return; const a = B(n0), b = B(n1); if (b < 0 || a > w) return; g.fillStyle = col; g.fillRect(a, 0, b - a, 4); g.fillRect(a, h - 4, b - a, 4); };
+    if (sec.i > 0) band(0, sec.i, "#4aa3ff");
+    const drops = (sec.d || []).slice().sort((x, y) => x - y);
+    for (const q of sec.b || []) band(q, Math.min(drops.find(v => v > q) ?? q + 8, sec.n || q + 8), "#b06cff");
+    if (sec.o > 0 && sec.n > sec.o) band(sec.o, sec.n, "#ff5a5a");
+    g.fillStyle = "#ffd24a"; for (const q of drops) { const x = B(q); if (x >= 0 && x <= w) g.fillRect(x - 1, 0, 2, h); }
+  }
+  // beat ticks: every beat small, each bar taller, every 8 bars brightest; green on the first downbeat
+  if (f?.bpm && len) {
+    const beat = 60 / f.bpm, first = f.bar ?? f.beat ?? 0;
+    const b0 = Math.max(0, Math.ceil((T(0) - first) / beat)), b1 = Math.floor((Math.min(len, T(w)) - first) / beat);
+    if (beat / per >= 4) for (let b = b0; b <= b1; b++) {
+      const x = X(first + b * beat), bar = b % 4 === 0, big = b % 32 === 0;
+      g.fillStyle = big ? "#ffffffcc" : bar ? "#ffffff80" : "#00000070";
+      if (bar) g.fillRect(Math.round(x), 0, big ? 2 : 1, h);
+      else { g.fillRect(Math.round(x), 5, 1, h - 10); g.fillStyle = "#ffffff70"; g.fillRect(Math.round(x), 0, 1, 7); g.fillRect(Math.round(x), h - 7, 1, 7); }
+    }
+    const xf = X(first); if (xf >= 0 && xf <= w) { g.fillStyle = "#3fe07a"; g.fillRect(xf - 1, 0, 2, h); }
+  }
+  // the Auto DJ's plan for this record
+  if (plan?.ok && !handMix()) {
+    if (plan.a === t.id) {
+      const a = X(plan.at), b = X(plan.at + (plan.len || 0));
+      if (b > 0 && a < w) { g.fillStyle = "#ff9b3b22"; g.fillRect(a, 0, Math.max(2, b - a), h); }
+      if (a >= 0 && a <= w) { g.fillStyle = "#ff9b3b"; g.fillRect(a - 1, 0, 3, h); }
+    }
+    if (plan.b === t.id) { const x = X(plan.startB); if (x >= 0 && x <= w) { g.fillStyle = "#3fe07a"; g.fillRect(x - 1, 0, 3, h); } }
+  }
+  // playhead, deck letter, title and time left
+  g.fillStyle = "#fff"; g.fillRect(cx - 1, 0, 2, h);
+  label(`${AB(s)}${live ? " · ON AIR" : ""}`, live ? "#ffd25e" : "#aaa");
+  g.font = "600 11px system-ui"; g.fillStyle = "#ddd";
+  const name = `${t.name}${t.artist ? " – " + t.artist : ""}`;
+  const nm = name.length > 60 ? name.slice(0, 58) + "…" : name, nw = g.measureText(nm).width; g.fillStyle = "#0d0d11cc"; g.fillRect(66, 3, nw + 8, 15); g.fillStyle = "#ddd"; g.fillText(nm, 70, 14);
+  if (len) { const left = `-${mins(Math.max(0, len - here))}${f?.bpm ? ` · ${(f.bpm * rate).toFixed(1)} BPM` : ""}`; g.textAlign = "right"; const tw = g.measureText(left).width; g.fillStyle = "#0d0d11cc"; g.fillRect(w - tw - 12, 3, tw + 10, 15); g.fillStyle = "#ddd"; g.fillText(left, w - 6, 14); g.textAlign = "left"; }
+}
+// ── Beat FX: an echo timed to the beat, on channel A, B or the master (both channels) ──
+// It uses the same echo as the Auto DJ's echo-out. The beat comes from the record's BPM at its current
+// speed (the on-air record for the master), or half a second when it isn't measured.
+const bfx = { frac: "1/2", ch: "M", on: false };
+const fxBeat = s => { const d = decks[s], f = trackOn(d)?.f; return f?.bpm ? 60 / (f.bpm * (d.playbackRate || 1)) : 0.5; };
+function applyFx() {
+  const [a, b] = bfx.frac.split("/").map(Number), k = b ? a / b : a;
+  decks.forEach((d, s) => {
+    const want = bfx.on && (bfx.ch === "M" || bfx.ch === AB(s));
+    const beat = bfx.ch === "M" ? fxBeat(Math.max(0, decks.indexOf(audio))) : fxBeat(s);
+    mixer.echo(d, want, beat * k);
+  });
+  document.querySelectorAll("[data-fxb]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.fxb === bfx.frac)));
+  document.querySelectorAll("[data-fxc]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.fxc === bfx.ch)));
+  $("fxon").setAttribute("aria-pressed", String(bfx.on));
+}
+document.querySelectorAll("[data-fxb]").forEach(b => b.addEventListener("click", () => { bfx.frac = b.dataset.fxb; applyFx(); }));
+document.querySelectorAll("[data-fxc]").forEach(b => b.addEventListener("click", () => { bfx.ch = b.dataset.fxc; applyFx(); }));
+$("fxon").addEventListener("click", () => { bfx.on = !bfx.on; applyFx(); });
 document.querySelectorAll("#mixer [data-sk]").forEach(sk => sk.addEventListener("change", () => {
   const d = decks[+sk.dataset.sk], len = deckLen(d);
   if (len) seekDeck(d, sk.value / 1000 * len);
