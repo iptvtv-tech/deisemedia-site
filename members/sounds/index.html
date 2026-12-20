@@ -538,6 +538,14 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
 .mx-styles .chip{margin:3px;padding:5px 11px;border-radius:999px;border:1px solid #555;background:#222;color:#eee;font:inherit;font-size:13px;cursor:pointer}
 .mx-styles .chip[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
 @media (max-width:900px){.mx-grid{grid-template-columns:1fr 1fr}.desk{grid-column:1/-1;grid-row:2;max-width:360px;width:100%;justify-self:center}}
+
+/* "working" sign on a pressed button while its songs are fetched (see working()) */
+.working{cursor:progress}
+.working:not(.sleeve){position:relative}
+.working::after{content:"";display:inline-block;width:.85em;height:.85em;margin-left:.45em;vertical-align:-.1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:wspin .8s linear infinite}
+.alb.working::after,.sleeve.working::after,.tp.working::after{position:absolute;top:8px;right:8px;margin:0;width:18px;height:18px;color:#f6d58a;background:rgba(0,0,0,.45);border-width:3px;box-shadow:0 0 0 3px rgba(0,0,0,.45)}
+@keyframes wspin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.working::after{animation:none;border-right-color:currentColor;opacity:.6}}
 </style>
 </head>
 <body>
@@ -934,7 +942,7 @@ async function render(v) {
     if (gen !== renderGen) return;
     $("view").innerHTML = html;
     markNow();
-    if (v.kind === "home") drawCrate();
+    if (v.kind === "home" && crate.length) drawCrate();
   } catch (err) { if (gen === renderGen) lost(err); }
 }
 let renderGen = 0;
@@ -984,24 +992,39 @@ function artistAbout(info, name) {
 
 const VIEWS = {
   async home() {
+    // Jellyfin on the seedbox takes about 60 ms per record it sends, so the shelves come in two
+    // waves: the short rows first, then the crate and the decade shelves fill in underneath.
     busy("Dusting the shelves…");
-    const [fresh, mine, played, decs] = await Promise.all([
-      jf.api(albumsQuery({ SortBy: "DateCreated", SortOrder: "Descending", Limit: 16 })),
-      jf.api(albumsQuery({ Filters: "IsFavorite", SortBy: "SortName", Limit: 16 })),
-      jf.api(songsQuery({ Filters: "IsPlayed", SortBy: "PlayCount,DatePlayed", SortOrder: "Descending", Limit: 16 })),
-      decadesHere(),
+    const gen = renderGen, nc = { EnableTotalRecordCount: "false" };
+    const crateP = crate.length ? Promise.resolve() : newCrate().catch(() => {});
+    const decsP = decadesHere().catch(() => null);
+    const [fresh, mine, played] = await Promise.all([
+      jf.api(albumsQuery({ SortBy: "DateCreated", SortOrder: "Descending", Limit: 16, ...nc })),
+      jf.api(albumsQuery({ Filters: "IsFavorite", SortBy: "SortName", Limit: 16, ...nc })),
+      jf.api(songsQuery({ Filters: "IsPlayed", SortBy: "PlayCount,DatePlayed", SortOrder: "Descending", Limit: 16, ...nc })),
     ]);
-    await newCrate();
-    const tm = `<div class="tm"><b>Time machine</b><div class="dial" role="group" aria-label="Play a decade">${DECADES.map(d => `<button type="button" data-tm="${d}" aria-pressed="${tmOn === d}"${decadeCount[d] ? "" : " disabled"}>${decName(d)}</button>`).join("")}</div><small id="tmm">Turn the dial: the jukebox plays songs from that decade, and keeps going.</small></div>`;
-    const decShelves = await Promise.all(DECADES.filter(d => (decs[d] || 0) >= 2).reverse().slice(0, 4).map(async d =>
-      shelf(`The ${decName(d)}`, row((await jf.api(albumsQuery({ Years: decYears(d), SortBy: "Random", Limit: 14 }))).Items, albumCard), ` <button class="x2" type="button" data-dec="${d}">All</button>`)));
+    const counts = decadeCount;
+    const tm = `<div class="tm"><b>Time machine</b><div class="dial" role="group" aria-label="Play a decade">${DECADES.map(d => `<button type="button" data-tm="${d}" aria-pressed="${tmOn === d}"${counts && !counts[d] ? " disabled" : ""}>${decName(d)}</button>`).join("")}</div><small id="tmm">Turn the dial: the jukebox plays songs from that decade, and keeps going.</small></div>`;
+    // second wave, once this view is on screen
+    (async () => {
+      await crateP;
+      if (gen === renderGen) drawCrate();
+      const decs = await decsP;
+      if (!decs || gen !== renderGen) return;
+      for (const b of document.querySelectorAll("[data-tm]")) b.disabled = !decs[+b.dataset.tm];
+      const box = $("decsh");
+      for (const d of DECADES.filter(d => (decs[d] || 0) >= 2).reverse().slice(0, 4)) {
+        const r = await jf.api(albumsQuery({ Years: decYears(d), SortBy: "Random", Limit: 14, ...nc })).catch(() => null);
+        if (gen !== renderGen || !box.isConnected) return;
+        if (r) box.insertAdjacentHTML("beforeend", shelf(`The ${decName(d)}`, row(r.Items, albumCard), ` <button class="x2" type="button" data-dec="${d}">All</button>`));
+      }
+    })();
     return tm
-      + `<section class="shelf"><h3>Dig the crate <button class="x2" type="button" data-dig="new">New crate</button></h3><div class="crate" id="crate"></div></section>`
+      + `<section class="shelf"><h3>Dig the crate <button class="x2" type="button" data-dig="new">New crate</button></h3><div class="crate" id="crate"><p class="muted">Filling the crate…</p></div></section>`
       + shelf("Just added", row(fresh.Items, albumCard), ` <button class="x2" type="button" data-tab="albums">A–Z</button>`)
       + shelf("♥ Your records", row(mine.Items, albumCard))
       + shelf("Played most", songRow("played", played.Items.map(track)))
-      + decShelves.join("")
-      || `<p class="muted">Nothing on the shelves yet.</p>`;
+      + `<div id="decsh"></div>`;
   },
   async albums(v) {
     busy("Finding records…");
@@ -1128,8 +1151,18 @@ function loadAlbumIndex() {
   if (albumIndexP) return albumIndexP;
   try {
     const c = JSON.parse(localStorage.getItem(IDX_KEY) || "null");
-    if (c && c.lib === lib() && c.user === uid() && Date.now() - c.at < 6 * 3600e3) return Promise.resolve(albumIndex = c.rows.map(unslim));
+    // the whole album list takes Jellyfin a minute or more, so a copy up to 2 weeks old is used
+    // straight away; after 6 hours a fresh one is fetched behind the scenes for next time
+    if (c && c.lib === lib() && c.user === uid() && Date.now() - c.at < 14 * 86400e3) {
+      albumIndex = c.rows.map(unslim);
+      if (Date.now() - c.at > 6 * 3600e3) setTimeout(() => fetchAlbumIndex().catch(() => {}), 8000);
+      return Promise.resolve(albumIndex);
+    }
   } catch {}
+  return fetchAlbumIndex();
+}
+function fetchAlbumIndex() {
+  if (albumIndexP) return albumIndexP;
   albumIndexP = jf.api(`/Items?${q({ userId: uid(), ParentId: lib(), Recursive: "true", IncludeItemTypes: "MusicAlbum", Fields: "ProductionYear", EnableUserData: "false", EnableTotalRecordCount: "false", SortBy: "SortName", EnableImageTypes: "Primary", ImageTypeLimit: "1" })}`).then(r => {
     const rows = (r?.Items || []).map(a => [a.Id, a.Name, a.AlbumArtist || "", a.ProductionYear || 0, a.ImageTags?.Primary ? 1 : 0, (a.AlbumArtists || []).map(x => [x.Id, x.Name])]);
     try { localStorage.setItem(IDX_KEY, JSON.stringify({ lib: lib(), user: uid(), at: Date.now(), rows })); } catch {}
@@ -1188,7 +1221,7 @@ $("letters").addEventListener("click", e => { const b = e.target.closest("[data-
 
 // Crate digging: a dozen random albums, flicked through one at a time
 let crate = [], crateAt = 0;
-async function newCrate() { crate = (await jf.api(albumsQuery({ SortBy: "Random", Limit: 12 }))).Items; crateAt = 0; }
+async function newCrate() { crate = (await jf.api(albumsQuery({ SortBy: "Random", Limit: 12, EnableTotalRecordCount: "false" }))).Items; crateAt = 0; }
 function drawCrate() {
   const box = $("crate"); if (!box) return;
   if (!crate.length) { box.innerHTML = `<p class="muted">The crate's empty.</p>`; return; }
@@ -1214,9 +1247,14 @@ async function timeMachine(d) {
   for (const b of document.querySelectorAll("[data-tm]")) b.setAttribute("aria-pressed", String(+b.dataset.tm === d));
   const m = $("tmm"); if (m) m.textContent = `Winding back to the ${decName(d)}…`;
   try {
-    const list = await engine.decade(d, 40);
-    if (!list.length) { if (m) m.textContent = `Nothing from the ${decName(d)} on the shelves yet.`; return; }
-    playList(list, 0);
+    if (!workingBtn) working(`Winding back to the ${decName(d)}…`);
+    let any = false;
+    await mixAndPlay(async start => {
+      const list = await engine.decade(d, 40, { onSeed: s => { any = true; start(s); if (m) m.textContent = `Now playing the ${decName(d)}. It keeps going with more like it.`; } });
+      if (list.length) any = true;
+      return list;
+    });
+    if (!any) { working(null); if (m) m.textContent = `Nothing from the ${decName(d)} on the shelves yet.`; return; }
     if (m) m.textContent = `Now playing the ${decName(d)}. It keeps going with more like it.`;
   } catch (err) { lost(err); }
 }
@@ -1238,10 +1276,25 @@ async function heart(id, btn) {
 // A mix plays its first song straight away (Jellyfin can take a while to gather the rest when the server
 // is busy); the rest joins the queue behind it when it's ready. first: the seed when it's known up
 // front; otherwise make(start) calls start([seed]) as soon as it has picked one.
+// Shows that something is on its way: the button last pressed spins and the Now playing strip says
+// what's happening, until a song starts (or it fails). working(null) clears it.
+let workingBtn = null, workingT = 0;
+function working(text, btn = null) {
+  clearTimeout(workingT); workingT = 0;
+  workingBtn?.classList.remove("working"); workingBtn?.removeAttribute("aria-busy");
+  workingBtn = null;
+  if (!text) { drawStrips(); return; }
+  if (btn) { workingBtn = btn; btn.classList.add("working"); btn.setAttribute("aria-busy", "true"); }
+  $("sNow").textContent = text; $("sNowA").textContent = "One moment";
+  workingT = setTimeout(() => working(null), 45e3);
+}
+
 async function mixAndPlay(make, first = null) {
   let started = null;
   const start = seeds => { if (started || !seeds?.length) return; started = seeds[0]; playList([started], 0, true); };
   if (first) start([first]);
+  // while the rest of the mix is gathered, "keep going" waits for it instead of asking Jellyfin for more
+  let done; const job = new Promise(r => { done = r; }); gathering = job;
   try {
     const list = await make(start);
     if (!list?.length) return;
@@ -1249,8 +1302,10 @@ async function mixAndPlay(make, first = null) {
     if (queue[0] !== started) return;   // something else was started meanwhile
     const rest = list.filter(t => t && t.id !== started.id);
     queue.push(...rest); drawStrips(); drawQueue(); withFacts(rest);
-  } catch (err) { lost(err); }
+  } catch (err) { working(null); lost(err); }
+  finally { if (gathering === job) gathering = null; done(); }
 }
+let gathering = null;
 
 $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) { $("sq").value = ""; trail = []; go({ kind: b.dataset.tab }, false); } });
 // search as you type (and on Enter)
@@ -1269,6 +1324,8 @@ const listAt = s => { const [k, i] = String(s).split(":"); return [lists[k] || [
 $("view").addEventListener("click", e => {
   const t = e.target, d = sel => t.closest(sel);
   let b;
+  const sign = t.closest("[data-cplay],[data-mix],[data-l],[data-playl],[data-shufl],[data-mixl],[data-gmix],[data-amix],[data-ashuf],[data-tm]");
+  if (sign) working(sign.matches("[data-tm]") ? `Winding back to the ${decName(+sign.dataset.tm)}…` : sign.matches("[data-l],[data-playl],[data-shufl],[data-cplay]") ? "Loading the song…" : "Gathering the mix…", sign);
   if ((b = d("[data-bio]"))) { const box = b.previousElementSibling, open = box.dataset.open !== "true"; box.dataset.open = String(open); b.textContent = open ? "Show less" : "Read more"; return; }
   if ((b = d("[data-fav]"))) return heart(b.dataset.fav, b);
   if ((b = d("[data-cplay]"))) return mixAndPlay(async () => (await jf.api(songsQuery({ ParentId: b.dataset.cplay, SortBy: "ParentIndexNumber,IndexNumber,SortName" }))).Items.map(track));
@@ -1311,6 +1368,8 @@ let audio = decks[0];
 const other = () => decks[0] === audio ? decks[1] : decks[0];
 // every deck event goes through here, and only the playing deck's events count
 const onDeck = (type, fn) => decks.forEach(d => d.addEventListener(type, e => { if (e.target === audio) fn(e); }));
+// a song starting clears the "working" sign (see working())
+onDeck("playing", () => { if (workingBtn || workingT) working(null); });
 let radioLive = false, mode = "records"; // the radio built into the jukebox (set up further down)
 let queue = [], at = -1, reported = null;
 const now = () => queue[at];
@@ -1867,6 +1926,7 @@ $("nowart").addEventListener("click", e => { const b = e.target.closest("[data-a
 const keepOn = () => $("keepon").checked;
 let topping = null;
 function keepGoing(wait = false) {
+  if (gathering) return wait ? gathering : null;   // a mix is still being gathered (mixAndPlay)
   if (!topping) {
     const seeds = queue.slice(Math.max(0, at - 2), at + 1);
     topping = engine.mixFrom(seeds, 12, new Set([...queue.map(t => t.id), ...queue.map(songKey)]), { measuredOnly: mixer.on })
@@ -2782,12 +2842,15 @@ async function pickForMe() {
   if (!jf.ok) return drawConnect();
   try {
     const speed = $("ptempo").value;
-    let list = await engine.anything(50, speed, { measuredOnly: mixer.on });
-    if (!list) {
-      $("rtext").textContent = "Not enough songs measured at that speed yet, so here's a bit of everything.";
-      list = await engine.anything(50, "", { measuredOnly: mixer.on });
-    }
-    playList(list, 0, true);
+    working("Picking songs…");
+    await mixAndPlay(async start => {
+      let list = await engine.anything(50, speed, { measuredOnly: mixer.on, onSeed: start });
+      if (!list) {
+        $("rtext").textContent = "Not enough songs measured at that speed yet, so here's a bit of everything.";
+        list = await engine.anything(50, "", { measuredOnly: mixer.on, onSeed: start });
+      }
+      return list;
+    });
   } catch (err) { lost(err); }
 }
 // Pick for me opens a little menu of speeds (once the server has measured songs); picking one plays

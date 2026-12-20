@@ -257,7 +257,15 @@ export function choose(cands, seeds, n, { exclude = new Set(), rand = Math.rando
 // facts(keys) -> the scan's rows for those song keys (or null when the function can't say)
 // dj(): the Auto DJ's options when it should pick ({ off, untagged }), or null (the jukebox's own picks)
 export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => null }) {
-  const items = async extra => (await api(`/Items?${q({ userId: uid(), ParentId: lib(), Recursive: "true", IncludeItemTypes: "Audio", Fields: FIELDS, EnableUserData: "true", ...extra })}`)).Items.map(track);
+  const items = async extra => (await api(`/Items?${q({ userId: uid(), ParentId: lib(), Recursive: "true", IncludeItemTypes: "Audio", Fields: FIELDS, EnableUserData: "true", EnableTotalRecordCount: "false", ...extra })}`)).Items.map(track);
+  // Jellyfin on the seedbox takes about 60 ms per song it returns, so a big random pick can take
+  // 10-20 s. quickSeed asks for a handful (about half a second) so the first song can play while
+  // the full pick is gathered behind it.
+  const quickSeed = async (extra, onSeed) => {
+    const few = await items({ SortBy: "Random", Limit: 6, ...extra }).catch(() => []);
+    if (few.length) onSeed([few[0]]);
+    return few.slice(0, 1);
+  };
   const decadeYears = y => Array.from({ length: 10 }, (_, i) => Math.floor(y / 10) * 10 + i).join(",");
 
   // Many songs have no genre tag of their own: borrow the artist's genres
@@ -377,21 +385,26 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
       return choose(all, seeds, n, { exclude: ex, tempo: set, measuredOnly });
     },
     // Songs from one decade, mixed so no artist comes twice in a row
-    async decade(start, n = 40) {
+    async decade(start, n = 40, { onSeed = null } = {}) {
       set = null;
-      const got = await items({ Years: decadeYears(start), SortBy: "Random", Limit: 150 });
-      return choose(got, [], n);
+      const pool = items({ Years: decadeYears(start), SortBy: "Random", Limit: 150 });
+      const seeds = onSeed ? await quickSeed({ Years: decadeYears(start) }, onSeed) : [];
+      const got = await pool;
+      if (!seeds.length) return choose(got, [], n);
+      return [...seeds, ...choose(got, seeds, n - 1, { exclude: new Set(seeds.map(s => s.id)) })];
     },
     // A whole artist, best-known songs first, as a mix that builds slowly from their tempo
     async artistMix(artistId, n = 30, { measuredOnly = false, onSeed = null } = {}) {
       const own = (await items({ ArtistIds: artistId, SortBy: "Random", Limit: 60 })).filter(t => t.artistIds.length ? t.artistIds.includes(artistId) : true);
       if (!own.length) return [];
-      await fillFacts(own);
+      // the measurements only decide the first song on the decks (measuredOnly); otherwise it starts first
+      if (measuredOnly) await fillFacts(own);
       // start on one of their best-known songs, measured if there is one
       const top = [...own].sort((a, b) => (measuredOnly ? !!b.f?.bpm - !!a.f?.bpm : 0) || b.plays - a.plays || (b.fav - a.fav));
       const seeds = top.slice(0, 1);
-      set = newSet(seedBpm(seeds));
       onSeed?.(seeds);   // the first song can start while the rest is gathered
+      if (!measuredOnly) await fillFacts(own);
+      set = newSet(seedBpm(seeds));
       const cands = await candidates([...seeds, ...top.slice(1, 2)], true);
       const more = dj()
         ? djSet([...cands, ...own], seeds, n - seeds.length, set, new Set(seeds.map(s => s.id)), measuredOnly)
@@ -401,9 +414,17 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
     // "Pick for me": random songs from the whole library, without the duplicate copies.
     // With a speed chosen, the set starts at the low end of that speed and builds to the top;
     // "any speed" builds slowly from wherever the first song is.
-    async anything(n = 50, tempo = "", { measuredOnly = false } = {}) {
+    async anything(n = 50, tempo = "", { measuredOnly = false, onSeed = null } = {}) {
       const range = TEMPOS[tempo];
-      const got = await fillFacts(await items({ SortBy: "Random", Limit: range ? 400 : 200 }));
+      const pool = items({ SortBy: "Random", Limit: range ? 400 : 200 });
+      // any speed on the jukebox: a first song plays straight away, the rest follows it
+      const seeds = onSeed && !range && !measuredOnly ? await quickSeed({}, onSeed) : [];
+      const got = await fillFacts(await pool);
+      if (seeds.length) {
+        set = newSet(0);
+        const ex = new Set(seeds.map(s => s.id));
+        return [...seeds, ...(dj() ? djSet(got, seeds, n - 1, set, ex, measuredOnly) : choose(got, seeds, n - 1, { exclude: ex, tempo: set, measuredOnly }))];
+      }
       if (range) {
         const inRange = got.filter(t => t.f?.bpm >= range[0] * 0.96 && t.f.bpm <= range[1] * 1.04);
         if (inRange.length < 5) return null;
