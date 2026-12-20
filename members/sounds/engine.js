@@ -309,8 +309,16 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
     const want = new Set(seeds.flatMap(DJ.stylesOf));
     for (const st of [...want]) for (const n of DJ.styleInfo(st)?.near || []) want.add(n);
     const names = [...want].flatMap(st => genreStyles.get(st) || []).slice(0, 60);
-    if (!names.length) return [];
-    return items({ Genres: names.join("|"), SortBy: "Random", Limit: 300 });
+    const jobs = names.length ? [items({ Genres: names.join("|"), SortBy: "Random", Limit: 300 })] : [];
+    // artists and albums given these styles on Track Check (their genre tags may say something else)
+    const shuffle = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+    const arts = shuffle([...DJ.artistStyles()].filter(([, v]) => want.has(v)).map(([k]) => k));
+    const ids = arts.map(k => DJ.artistJfId(k)).filter(Boolean).slice(0, 25);
+    if (ids.length) jobs.push(items({ ArtistIds: ids.join(","), SortBy: "Random", Limit: 200 }));
+    const albs = shuffle([...DJ.albumStyles()].filter(([, v]) => want.has(v)).map(([k]) => k)).slice(0, 25);
+    if (albs.length) jobs.push(items({ AlbumIds: albs.join(","), SortBy: "Random", Limit: 120 }));
+    const got = await Promise.allSettled(jobs);
+    return got.flatMap(r => r.status === "fulfilled" ? r.value : []);
   }
 
   async function candidates(seeds, withTempo = false) {

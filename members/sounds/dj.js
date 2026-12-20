@@ -11,7 +11,15 @@
 // ── styles ──
 let STYLES = [];
 const byId = new Map();
-export function setStyles(list) {
+// styles set for whole artists / albums on Track Check ("By artist"): artist key -> [style, Jellyfin id], album id -> style
+let byArtist = new Map(), byAlbum = new Map(), artistJf = new Map();
+export const artistKey = a => String(a || "").toLowerCase().replace(/^the\s+/, "").replace(/[^a-z0-9]/g, "");
+export function setStyles(list, { artists, albums } = {}) {
+  if (artists) {
+    byArtist = new Map(Object.entries(artists).map(([k, v]) => [k, [].concat(v)[0]]));
+    artistJf = new Map(Object.entries(artists).map(([k, v]) => [k, [].concat(v)[1] || ""]));
+  }
+  if (albums) byAlbum = new Map(Object.entries(albums));
   STYLES = Array.isArray(list) ? list : [];
   byId.clear();
   for (const s of STYLES) byId.set(s.id, { ...s, near: new Set(s.near || []), words: String(s.g || "").toLowerCase().split("|").map(w => w.trim()).filter(Boolean) });
@@ -36,8 +44,12 @@ export function guessStyle(genres) {
   guessCache.set(key, best);
   return best;
 }
-// the song's style: by hand, else guessed from its genres (null = no style)
-export const styleOf = t => t?.f?.style || guessStyle(t?.genres) || null;
+// the song's style: by hand, else its album's, else its artist's (Track Check), else guessed from its genres (null = none)
+export const setStyleOf = t => t?.f?.style || (t?.albumId && byAlbum.get(t.albumId)) || byArtist.get(artistKey(t?.artist)) || null;
+export const styleOf = t => setStyleOf(t) || guessStyle(t?.genres) || null;
+export const artistStyles = () => byArtist;
+export const artistJfId = k => artistJf.get(k) || "";
+export const albumStyles = () => byAlbum;
 export const stylesOf = t => [styleOf(t), t?.f?.style2].filter(Boolean);
 // how well two styles follow each other: 1 the same, 0.7 neighbours, 0.3 a bridge style exists between
 // them (a style that neighbours both), 0 nothing in common
