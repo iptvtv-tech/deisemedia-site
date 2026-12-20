@@ -2,7 +2,8 @@
 //   deck → GAIN (trim) → TREBLE → MID → BASS → FILTER → channel fader → crossfader side
 //        → master → limiter → speakers
 // Crossfader: a curve switch (Smooth = equal power for long blends, Linear, Sharp = cuts in at the
-// very ends, for quick cuts) and an assign switch per channel (A / THRU / B; THRU leaves that channel
+// very ends, for quick cuts, Club = each side stays at full volume until the middle, then fades out
+// over the far half: no dip when you start moving) and an assign switch per channel (A / THRU / B; THRU leaves that channel
 // out of the crossfader, so you mix on the channel faders as most club DJs do).
 // FILTER: turn left to cut the highs (low-pass), right to cut the lows (high-pass), the middle is off.
 // The meters listen after each channel fader, and the master meter after the limiter.
@@ -14,12 +15,13 @@
 const KILL = -26;       // EQ knob fully down = that band cut out
 const BANDS = [["hi", "highshelf", 4000], ["mid", "peaking", 1000], ["lo", "lowshelf", 200]];
 const db = v => v <= KILL ? -40 : v;
-const CURVES = ["smooth", "linear", "sharp"];
+const CURVES = ["smooth", "linear", "sharp", "club"];
 // one side's level for a crossfader position (0 = all the way to this side, 1 = all the way away)
 function curve(c, away) {
   away = Math.min(1, Math.max(0, away));
   if (c === "linear") return 1 - away;
   if (c === "sharp") return away < 0.94 ? 1 : (1 - away) / 0.06;
+  if (c === "club") return away <= 0.5 ? 1 : Math.cos((away - 0.5) / 0.5 * Math.PI / 2);
   return Math.cos(away * Math.PI / 2);
 }
 // filter knob (-1 … 1) to the two filters' corner frequencies
@@ -169,11 +171,14 @@ export function makeMixer({ ctx, out, decks }) {
     //           bar 17 the bass swap (one bass line at a time); 18-32 the old one fades out, mids down from 25
     //  short8 – 8 bars: the new record's bass cut until the swap, a rising filter on the old one
     //  half8  – 8 bars for half/double time: the new record's drums (lows and highs) out until the swap
+    //  drums  – keys that clash: the old record's mids (chords, vocals) roll away over the first quarter
+    //           while the new one comes up on its highs alone (hats, percussion); bass swap halfway; only
+    //           then the new record's mids come up, as the old one fades. Two keys never play together.
     step(from, to, k, mix) {
       const { style = "short", swap = 0.5, sweep = false } = typeof mix === "number" ? { swap: mix } : (mix || {});
       const a = side(from), b = side(to);
       const lin = (k0, k1) => Math.min(1, Math.max(0, (k - k0) / (k1 - k0)));
-      if (style === "spec" || style === "short8" || style === "half8") {
+      if (style === "spec" || style === "short8" || style === "half8" || style === "drums") {
         open = k < 1;
         x = b === 0 ? 1 - k : k;
         const up = style === "spec" ? (k < 0.25 ? 0.7 * Math.sin(lin(0, 0.25) * Math.PI / 2) : 0.7 + 0.3 * lin(0.25, 0.5))
@@ -183,6 +188,9 @@ export function makeMixer({ ctx, out, decks }) {
         if (style === "spec") {
           apply(to, { lo: swapped ? 0 : KILL, hi: -6 + 6 * lin(0.25, 0.5), fader: ui[b].fader * up });
           apply(from, { lo: swapped ? KILL : 0, hi: -3 * lin(0.25, 0.5), mid: -14 * lin(0.75, 1), fader: ui[a].fader * down });
+        } else if (style === "drums") {
+          apply(from, { mid: KILL * lin(0, 0.25), lo: swapped ? KILL : 0, hi: -6 * lin(0.5, 1), fader: ui[a].fader * down });
+          apply(to, { mid: swapped ? KILL + (0 - KILL) * lin(0.5, 0.75) : KILL, lo: swapped ? 0 : KILL, fader: ui[b].fader * up });
         } else if (style === "short8") {
           apply(to, { lo: swapped ? 0 : KILL, fader: ui[b].fader * up });
           apply(from, { lo: swapped ? KILL : 0, filt: 0.6 * lin(0, 1), fader: ui[a].fader * down });

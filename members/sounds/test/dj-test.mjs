@@ -90,10 +90,11 @@ for (let run = 0; run < 1000; run++) {
         counts.blend++; counts.bars[p.bars]++;
         check(DJ.steadyFor(seq[i - 1]) && DJ.steadyFor(t), "blend with a drifting beat");
         check(p.gap <= 0.08, "blend over 8% apart");
-        check(p.key.s > 0, "blend with clashing keys");
+        check(p.key.s > 0 || p.move === "drums", "a blend with clashing keys must be drums-led");
+        if (p.move === "drums") check(p.key.s === 0 && p.m === 1 && p.bars === (DJ.isFloor(seq[i - 1]) && DJ.isFloor(t) ? 16 : 8), "drums-led: clashing keys only, 16 bars for dance records, else 8");
         if (p.gap > 0.04) check(p.bars <= 16, "4-8% gap must be 16 bars or less");
         const floor = DJ.isFloor(seq[i - 1]) && DJ.isFloor(t);
-        if (p.key.s < 0.85 && p.key.kind !== "unknown") check(p.bars <= 16, "known key score under 0.85 must be 16 bars or less");
+        if (p.key.s < 0.85 && p.key.kind !== "unknown" && p.move !== "drums") check(p.bars <= 16, "known key score under 0.85 must be 16 bars or less");
         if (p.key.kind === "unknown" && p.m === 1 && p.gap <= 0.04 && p.lift < 2) check(p.bars === (floor ? 32 : 16), "a key not known yet: 32 bars for dance records, else 16");
         if (p.lift >= 2) check(p.bars <= 16, "an energy lift: 16 bars or less");
         if (p.m !== 1) check(p.bars === 8, "half-time must be 8 bars");
@@ -103,7 +104,7 @@ for (let run = 0; run < 1000; run++) {
       } else {
         counts[p.type === "nolap" ? "nolap" : p.type]++;
         if (p.type === "cut") check(p.jump && Math.abs(p.lift) >= 2, "a cut only for a big jump in energy");
-        check(p.key.s === 0 || p.gap > 0.08 || p.style === 0 || !DJ.steadyFor(seq[i - 1]) || !DJ.steadyFor(t), "no-overlap transition without a reason");
+        check((p.key.s === 0 && p.m !== 1) || p.gap > 0.08 || p.style === 0 || !DJ.steadyFor(seq[i - 1]) || !DJ.steadyFor(t), "no-overlap transition without a reason");
       }
     }
   }

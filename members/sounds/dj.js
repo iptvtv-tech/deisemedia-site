@@ -162,7 +162,14 @@ export function plan(A, B, opts = {}) {
   if (tg.gap > 0.15) return nolap(`tempos ${Math.round(tg.gap * 100)}% apart`, true);
   if (sr === 0) return nolap("styles too far apart", true);
   if (tg.gap > 0.08) return nolap(`tempos ${Math.round(tg.gap * 100)}% apart`);
-  if (ks.s === 0) return nolap("the keys clash");
+  // keys that clash (21 Dec, step 3): no longer a change with no overlap. The drums carry the mix: the old
+  // record's chords and vocals (mids, then highs) go first while the new one comes in on its hats alone,
+  // the basses swap halfway, and only then do the new record's mids come up, so two keys never sound together
+  if (ks.s === 0) {
+    const fl = isFloor(A) && isFloor(B);
+    if (tg.m !== 1 || opts.lowPower) return nolap("the keys clash");
+    return { ...base, type: "blend", bars: fl ? 16 : 8, move: "drums", rate: (fa.bpm * tg.m) / fb.bpm, ease: tg.gap > 0.04, why: "the keys clash: the drums carry the mix" };
+  }
   // (20 Dec review: the old rules sent half of all dance pairs to 8 bars. Now a key that isn't known
   // yet is a normal blend, an energy lift keeps 16 bars, and two dance-floor records never go under 16)
   const floor = isFloor(A) && isFloor(B);
