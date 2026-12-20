@@ -109,7 +109,7 @@ function applyFix(s, x) {
   if (x.mkey === "?") { f.mkey = null; f.key_conf = 0; } else if (x.mkey) { f.mkey = x.mkey; f.key_conf = 1; f.keyHand = true; }
   if (x.energy) f.e10 = x.energy;
   for (const c of ["style", "style2", "cue_in", "cue_out", "skip"]) if (x[c] != null) f[c] = x[c];
-  if (x.steady != null) f.steady = x.steady;
+  if (x.steady != null) { f.steady = x.steady; f.steadyHand = true; }
 }
 // why a song needs a look (empty = fine). The soft ones are only shown: a style guessed from the genre
 // tags, and songs the new scan hasn't reached yet (their key is from the old scan)
@@ -422,7 +422,7 @@ async function testBlend() {
   const say2 = (m, bad) => say($("bmx"), m, bad);
   if (!s.named) return say2("This song's name arrives with the new scan.", true);
   // this song as the panel has it
-  const a = { ...s, f: { ...s.f, bpm: current().bpm, bar: current().bar, beat: current().bar, mkey: val("key") && val("key") !== "?" ? val("key") : s.f.mkey, keyHand: !!val("key"), e10: +val("en"), style: val("st") || s.f.style, steady: val("stdy") === "" ? s.f.steady : val("stdy") === "1" } };
+  const a = { ...s, f: { ...s.f, bpm: current().bpm, bar: current().bar, beat: current().bar, mkey: val("key") && val("key") !== "?" ? val("key") : s.f.mkey, keyHand: !!val("key"), e10: +val("en"), style: val("st") || s.f.style, steady: val("stdy") === "" ? s.f.steady : val("stdy") === "1", steadyHand: val("stdy") !== "" || !!s.f.steadyHand } };
   const cands = songs.filter(x => x.k !== s.k && x.named && x.f.bpm);
   const r = DJ.pick(a, cands, { energy: DJ.energyOf(a), tempo: a.f.bpm, played: [], off: new Set(), untagged, songKey: x => x.k, artistKey: x => x.artist.toLowerCase().replace(/[^a-z0-9]/g, "") });
   if (!r) return say2("No song in the library fits after this one.", true);

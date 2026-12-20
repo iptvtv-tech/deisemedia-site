@@ -87,6 +87,15 @@ export function tempoGap(a, b, half = false) {
 }
 export const synced = f => !!f?.bpm && (f.bpm_conf ?? 1) >= 0.1;
 export const steady = f => f?.steady !== false;
+// Machine-made dance styles: the beat comes off a drum machine or sequencer, so a "drifts" from the scan
+// is far more likely the scan's mistake than a real drift (it flagged 14 of 48 Daft Punk songs). For these
+// the scan's "drifts" is ignored; a "drifts" set by hand on Track Check still wins, and a blend whose beats
+// really do slide apart is caught while it plays and echoed out. Disco and funk keep the test (real drummers).
+export const MACHINE_STYLES = new Set(["house", "french-house", "tech-house", "techno", "trance", "garage", "dance", "electronica", "breaks", "dnb"]);
+export const isMachine = t => stylesOf(t).some(s => MACHINE_STYLES.has(s));
+// dance-floor records (machine styles plus disco): two of them always get a proper blend, never under 16 bars
+export const isFloor = t => isMachine(t) || stylesOf(t).includes("disco");
+export const steadyFor = t => steady(t?.f) || (!t?.f?.steadyHand && isMachine(t));
 
 // ── keys (Camelot wheel) ──
 export const KEY_SURE = 0.6;
@@ -149,17 +158,22 @@ export function plan(A, B, opts = {}) {
   };
   const unsynced = (f, which) => !f?.bpm ? `${which} song not measured` : `the beat in the ${which} song is too unclear to match`;
   if (!synced(fa) || !synced(fb)) return nolap(!synced(fa) ? unsynced(fa, "old") : unsynced(fb, "new"));
-  if (!steady(fa) || !steady(fb)) return nolap("a drifting beat (live drums) can't be matched");
+  if (!steadyFor(A) || !steadyFor(B)) return nolap("a drifting beat (live drums) can't be matched");
   if (tg.gap > 0.15) return nolap(`tempos ${Math.round(tg.gap * 100)}% apart`, true);
   if (sr === 0) return nolap("styles too far apart", true);
   if (tg.gap > 0.08) return nolap(`tempos ${Math.round(tg.gap * 100)}% apart`);
   if (ks.s === 0) return nolap("the keys clash");
+  // (20 Dec review: the old rules sent half of all dance pairs to 8 bars. Now a key that isn't known
+  // yet is a normal blend, an energy lift keeps 16 bars, and two dance-floor records never go under 16)
+  const floor = isFloor(A) && isFloor(B);
   let bars = 32, why = "a long blend";
-  if (ks.s < 0.85) { bars = 16; why = "keys a little apart"; }
+  if (ks.kind === "unknown") { bars = floor ? 32 : 16; why = [fa, fb].some(f => f?.kf === "np" || f?.steady == null) ? "key not checked by the new scan yet" : "key not known"; }
+  else if (ks.s < 0.85) { bars = 16; why = "keys a little apart"; }
   if (tg.gap > 0.04) { bars = 16; why = `tempos ${Math.round(tg.gap * 100)}% apart, eased first`; }
-  if (ks.kind === "lift" || ks.kind === "diag" || ks.kind === "unknown" || tg.m !== 1 || lift >= 2) {
-    bars = 8;
-    why = tg.m !== 1 ? "half/double time" : lift >= 2 ? "an energy lift" : ks.kind === "unknown" ? ([fa, fb].some(f => f?.kf === "np" || f?.steady == null) ? "key not checked by the new scan yet" : "key not known") : ks.kind === "lift" ? "a key lift" : "a diagonal key move";
+  if (lift >= 2) { bars = Math.min(bars, 16); why = "an energy lift"; }
+  if (ks.kind === "lift" || ks.kind === "diag" || tg.m !== 1) {
+    bars = floor && tg.m === 1 ? 16 : 8;
+    why = tg.m !== 1 ? "half/double time" : ks.kind === "lift" ? "a key lift" : "a diagonal key move";
   }
   if (opts.lowPower) bars = Math.min(bars, 8);
   const move = bars >= 16 ? "spec" : tg.m !== 1 ? "half8" : "short8";
