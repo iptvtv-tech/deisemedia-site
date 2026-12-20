@@ -64,6 +64,8 @@ export function djChoose(cands, seeds, n, set, { exclude = new Set(), off = new 
   const out = [];
   let prev = [...seeds].reverse().find(t => t?.f?.bpm) || seeds[seeds.length - 1] || null;
   const seedStyles = [...new Set(seeds.flatMap(DJ.stylesOf))];
+  // the set's home style: the seeds' (or, with no seeds, the first song's); kept while the set goes on
+  if (!set.home?.length && seedStyles.length) set.home = seedStyles;
   const pool = cands.filter(c => c?.id && !exclude.has(c.id));
   let at = set.clock;
   // a new set: the first pick starts when the seed song ends
@@ -74,12 +76,13 @@ export function djChoose(cands, seeds, n, set, { exclude = new Set(), off = new 
     const energy = DJ.targetEnergy(Math.max(0, share));
     const r = DJ.pick(prev, pool.filter(c => !used.has(songKey(c))), {
       at, energy, tempo: set.target || prev?.f?.bpm || 0, played, off, lastJump: set.lastJump, rand, untagged,
-      songKey, artistKey, seedStyles: prev ? null : seedStyles,
+      songKey, artistKey, seedStyles: prev ? null : seedStyles, home: set.home,
     });
     if (!r) break;
     const c = r.c;
     c.dj = { energy: Math.round(energy * 10) / 10, tier: r.tier, bridge: r.bridge, score: Math.round(r.score * 100) / 100, parts: r.p };
     out.push(c); used.add(songKey(c));
+    if (!set.home?.length) { const st = DJ.stylesOf(c); if (st.length) set.home = st; }
     played.push({ k: songKey(c), a: artistKey(c), at });
     if (r.jump) set.lastJump = at;
     at += Math.max(60, (c.secs || 240) - 40) * 1000;   // (the blend overlaps the end a little)
@@ -339,6 +342,15 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
     return all;
   }
 
+  // The Auto DJ's picks (decks and jukebox alike, owner 20 Dec). On the jukebox, songs the scan
+  // hasn't measured yet still come, after the measured ones, picked the jukebox's own way.
+  function djSet(all, seeds, n, set, exclude, measuredOnly, tempo) {
+    const out = djChoose(all, seeds, n, set, { exclude, ...dj() });
+    if (measuredOnly || out.length >= n) return out;
+    const more = choose(all.filter(c => !c.f?.bpm), [...seeds, ...out], n - out.length, { exclude: new Set([...exclude, ...out.map(c => c.id)]) });
+    return [...out, ...more];
+  }
+
   // The set that's playing: its tempo, carried on when the queue is topped up ("keep going")
   let set = null;
   const seedBpm = seeds => [...seeds].reverse().find(t => t?.f?.bpm)?.f.bpm || 0;
@@ -356,7 +368,7 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
       const all = await candidates(seeds, tempo);
       if (!tempo) return choose(all, seeds, n, { exclude: ex });
       if (fresh || !set) set = newSet(seedBpm(seeds));
-      if (measuredOnly && dj()) return djChoose(all, seeds, n, set, { exclude: ex, ...dj() });
+      if (dj()) return djSet(all, seeds, n, set, ex, measuredOnly);
       return choose(all, seeds, n, { exclude: ex, tempo: set, measuredOnly });
     },
     // Songs from one decade, mixed so no artist comes twice in a row
@@ -376,8 +388,8 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
       set = newSet(seedBpm(seeds));
       onSeed?.(seeds);   // the first song can start while the rest is gathered
       const cands = await candidates([...seeds, ...top.slice(1, 2)], true);
-      const more = measuredOnly && dj()
-        ? djChoose([...cands, ...own], seeds, n - seeds.length, set, { exclude: new Set(seeds.map(s => s.id)), ...dj() })
+      const more = dj()
+        ? djSet([...cands, ...own], seeds, n - seeds.length, set, new Set(seeds.map(s => s.id)), measuredOnly)
         : choose(cands, seeds, n - seeds.length, { exclude: new Set(seeds.map(s => s.id)), tempo: set, measuredOnly });
       return [...seeds, ...more];
     },
@@ -392,7 +404,7 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
         if (inRange.length < 5) return null;
         set = newSet(0, range);
       } else set = newSet(0);
-      if (measuredOnly && dj()) return djChoose(got, [], n, set, dj());
+      if (dj()) return djSet(got, [], n, set, new Set(), measuredOnly);
       return choose(got, [], n, { tempo: set, measuredOnly });
     },
   };

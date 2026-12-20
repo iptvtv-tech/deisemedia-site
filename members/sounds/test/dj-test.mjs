@@ -18,9 +18,9 @@ DJ.setStyles([
   { id: "techno", near: ["tech-house"], bpm: [125, 140], e: 8, g: "techno" },
   { id: "dnb", near: ["hip-hop"], half: true, bpm: [160, 178], e: 8, g: "drum and bass|jungle" },
   { id: "hip-hop", near: ["funk", "dnb"], half: true, bpm: [80, 100], e: 6, g: "hip hop|rap" },
-  { id: "rock", near: ["pop"], bpm: [90, 160], e: 7, g: "rock" },
-  { id: "pop", near: ["rock", "disco"], bpm: [90, 130], e: 5, g: "pop" },
-  { id: "electronica", near: ["house"], bpm: [90, 130], e: 5, g: "electronic|electronica" },
+  { id: "rock", near: ["pop"], bpm: [90, 160], e: 7, g: "rock|hard rock" },
+  { id: "pop", near: ["rock", "disco"], bpm: [90, 130], e: 5, g: "pop|dance-pop" },
+  { id: "electronica", near: ["house"], bpm: [90, 130], e: 5, g: "electronic|electronica|idm" },
 ]);
 
 // unit checks from the spec's tables
@@ -35,6 +35,7 @@ check(DJ.keyScore(f("8A"), { ...f("3A"), key_conf: 0.4 }).s === 0.5, "unsure key
 check(DJ.keyScore(f("12A"), f("1A")).s === 0.9, "wheel wraps");
 check(DJ.guessStyle(["Electronic", "French House"]) === "french-house", "longest genre word wins");
 check(DJ.guessStyle(["Deep House"]) === "house", "deep house = house");
+check(DJ.guessStyle(["Electronic"]) === null && DJ.guessStyle(["Dance"]) === null && DJ.guessStyle(["Rock"]) === "rock", "Electronic/Dance alone give no style, Rock still rock");
 check(DJ.tempoGap(87, 174, true).gap === 0, "half time when both styles share a pulse");
 check(DJ.tempoGap(87, 174, false).gap > 0.15, "no half time otherwise");
 check(Math.abs(DJ.targetEnergy(0) - 3) < 1e-9 && Math.abs(DJ.targetEnergy(0.9) - 9) < 1e-9 && Math.abs(DJ.targetEnergy(0.65) - 6) < 1e-9, "energy curve");
@@ -47,7 +48,7 @@ for (let i = 0; i < 1200; i++) {
   const s = sty[Math.floor(rnd() * sty.length)];
   const bpm = DJ.normBpm(s.bpm[0] + rnd() * (s.bpm[1] - s.bpm[0]));
   const key = `${1 + Math.floor(rnd() * 12)}${rnd() < 0.5 ? "A" : "B"}`;
-  lib.push({ id: "id" + i, name: "Song " + i, artist: "Artist " + Math.floor(rnd() * 300), genres: [s.g.split("|")[0]], secs: 180 + rnd() * 240,
+  lib.push({ id: "id" + i, name: "Song " + i, artist: "Artist " + Math.floor(rnd() * 300), genres: [s.g.split("|").find(w => !DJ.BROAD_TAG.test(w))], secs: 180 + rnd() * 240,
     f: { bpm, bpm_conf: 0.2 + rnd() * 0.8, bar: 0.5, mkey: key, key_conf: rnd(), e10: Math.max(1, Math.min(10, Math.round(s.e + (rnd() - 0.5) * 4))),
       steady: rnd() > 0.08, len: 300 } });
 }
@@ -74,6 +75,9 @@ for (let run = 0; run < 1000; run++) {
       if (t.dj.tier < 5 && t.dj.tier !== 3) check(!back.includes(t.artist), `run ${run}: artist again within 30 min`);
       // the style is kept until tier 4 (related styles) and only dropped at tier 5+
       if (t.dj.tier < 4) check(DJ.styleRel(DJ.stylesOf(seq[i - 1]), DJ.stylesOf(t)) >= 0.7, `run ${run}: style left before tier 4`);
+      // every song suits the set's home style (the seed's) too, until tier 4 / 5
+      if (t.dj.tier < 4) check(DJ.styleRel(DJ.stylesOf(seed), DJ.stylesOf(t)) >= 0.7, `run ${run}: drifted from the home style before tier 4`);
+      if (t.dj.tier === 4) check(DJ.styleRel(DJ.stylesOf(seed), DJ.stylesOf(t)) >= 0.3, `run ${run}: unrelated to the home style at tier 4`);
       counts.tiers = counts.tiers || {}; counts.tiers[t.dj.tier] = (counts.tiers[t.dj.tier] || 0) + 1;
       if (off.size && t.dj.tier < 5) check(!DJ.stylesOf(t).every(s => off.has(s)), `run ${run}: a style turned off was played`);
       const p = DJ.plan(seq[i - 1], t, { jumpOk: true });

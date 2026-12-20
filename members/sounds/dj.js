@@ -29,12 +29,18 @@ export const styleInfo = id => byId.get(id) || null;
 // A style for a song with none set by hand, from its genre tags: the longest matching genre word wins
 // ("french house" beats "house", "house" beats "electronic")
 const guessCache = new Map();
+// Tags too wide to say what a song sounds like on their own (owner, 20 Dec): a song tagged only
+// "Electronic" or "Dance" gets no style from them (Air, Björk, Gorillaz and Chemical Brothers all say
+// "Electronic"), so it can't slip into a house mix; set those artists' styles on Track Check instead.
+// (Plain Rock and Pop still give rock and pop: fine for a rock or pop mix.)
+export const BROAD_TAG = /^(electronic|electronica|electronic\/dance|dance|edm|other|soundtrack|unknown|various|world|easy listening|music|instrumental)$/i;
 export function guessStyle(genres) {
   const key = (genres || []).join("|").toLowerCase();
   if (guessCache.has(key)) return guessCache.get(key);
   let best = null, len = 0;
   for (const g0 of genres || []) {
     const g = String(g0).toLowerCase().trim();
+    if (BROAD_TAG.test(g)) continue;
     for (const s of byId.values()) for (const w of s.words) {
       if (w.length <= len) continue;
       if (g === w || new RegExp(`(^|[^a-z])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z])`).test(g)) { best = s.id; len = w.length; }
@@ -173,7 +179,10 @@ export function parts(prev, c, ctx) {
   const T = Math.max(0, 1 - tg.gap / 0.08);
   const E = Math.max(0, 1 - Math.abs(energyOf(c) - ctx.energy) / 2);
   const S = prev ? styleRel(stylesOf(prev), stylesOf(c)) : ctx.seedStyles?.length ? styleRel(ctx.seedStyles, stylesOf(c)) : 1;
-  return { K: ks.s, T, E, S, gap: tg.gap, de: Math.abs(energyOf(c) - ctx.energy) };
+  // the set's home style (where the mix started): every song must suit it too, so the mix can't drift
+  // away one neighbour at a time (owner, 20 Dec: Daft Punk -> A-ha -> David Holmes -> Eric Clapton)
+  const Hm = ctx.home?.length ? styleRel(ctx.home, stylesOf(c)) : 1;
+  return { K: ks.s, T, E, S, H: Hm, gap: tg.gap, de: Math.abs(energyOf(c) - ctx.energy) };
 }
 export const total = p => W.K * p.K + W.T * p.T + W.E * p.E + W.S * p.S;
 
@@ -220,7 +229,7 @@ export function pick(prev, cands, ctx) {
   for (let ti = 0; ti < tiers.length; ti++) {
     const [win, artistRule, styleMin, energyRule, keyRule, untaggedOk] = tiers[ti];
     const ok = pool.filter(x => !recentSong(x.k, win) && (!artistRule || !recentArtist(x.a, 30 * 60e3))
-      && x.p.S >= styleMin && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
+      && x.p.S >= styleMin && x.p.H >= styleMin && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
       && (untaggedOk || x.tagged || ctx.untagged === "play") && (jumpOk || !big(x) || ti >= 5));
     if (!ok.length) continue;
     let best = ok.reduce((b, x) => x.score > b.score ? x : b);
