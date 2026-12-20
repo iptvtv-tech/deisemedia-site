@@ -1,0 +1,223 @@
+// The Auto DJ's rules, from the "Auto DJ mixing spec" (20 Dec 2026). Pure functions: no sound, no page,
+// so the rules can be tested on their own (members/sounds/test/dj-test.mjs runs 1,000 generated sets).
+//
+// Each song's facts come from the server's scan (music_facts.py) with the owner's hand fixes from the
+// Track Check page laid over them (a hand value always wins). What the rules read from t.f:
+//   bpm, bpm_conf, bar (first downbeat, s), mkey (Camelot) + key_conf, e10 (energy 1-10),
+//   steady (false = the beat drifts: never beat-matched), sec (sections in bars from the first
+//   downbeat: i intro end, d drops, b breakdowns, o outro start, n bars), style/style2 (hand),
+//   cue_in/cue_out (hand, bars), skip (hand: never played by the DJ)
+
+// ── styles ──
+let STYLES = [];
+const byId = new Map();
+export function setStyles(list) {
+  STYLES = Array.isArray(list) ? list : [];
+  byId.clear();
+  for (const s of STYLES) byId.set(s.id, { ...s, near: new Set(s.near || []), words: String(s.g || "").toLowerCase().split("|").map(w => w.trim()).filter(Boolean) });
+}
+export const styles = () => STYLES;
+export const styleInfo = id => byId.get(id) || null;
+// A style for a song with none set by hand, from its genre tags: the longest matching genre word wins
+// ("french house" beats "house", "house" beats "electronic")
+const guessCache = new Map();
+export function guessStyle(genres) {
+  const key = (genres || []).join("|").toLowerCase();
+  if (guessCache.has(key)) return guessCache.get(key);
+  let best = null, len = 0;
+  for (const g0 of genres || []) {
+    const g = String(g0).toLowerCase().trim();
+    for (const s of byId.values()) for (const w of s.words) {
+      if (w.length <= len) continue;
+      if (g === w || new RegExp(`(^|[^a-z])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z])`).test(g)) { best = s.id; len = w.length; }
+    }
+  }
+  if (guessCache.size > 5000) guessCache.clear();
+  guessCache.set(key, best);
+  return best;
+}
+// the song's style: by hand, else guessed from its genres (null = no style)
+export const styleOf = t => t?.f?.style || guessStyle(t?.genres) || null;
+export const stylesOf = t => [styleOf(t), t?.f?.style2].filter(Boolean);
+// how well two styles follow each other: 1 the same, 0.7 neighbours, 0.3 a bridge style exists between
+// them (a style that neighbours both), 0 nothing in common
+export function styleRel(a, b) {
+  const A = [].concat(a || []), B = [].concat(b || []);
+  if (!A.length || !B.length) return 0.3;   // unknown: neither close nor far
+  let best = 0;
+  for (const x of A) for (const y of B) {
+    if (x === y) return 1;
+    const sx = byId.get(x), sy = byId.get(y);
+    if (!sx || !sy) continue;
+    if (sx.near.has(y) || sy.near.has(x)) best = Math.max(best, 0.7);
+    else if ([...sx.near].some(n => n === y || sy.near.has(n) || byId.get(n)?.near.has(y))) best = Math.max(best, 0.3);
+  }
+  return best;
+}
+const halfStyle = t => stylesOf(t).some(s => byId.get(s)?.half);
+
+// ── tempo ──
+// BPM held in 70-180 (64 counts as 128)
+export const normBpm = b => { if (!b) return 0; while (b < 70) b *= 2; while (b > 180) b /= 2; return b; };
+// The gap between two tempos as a share (0.04 = 4%), after trying the incoming tempo as it is, halved
+// and doubled. Half/double time only between styles that share a pulse (hip-hop, dnb, dubstep, reggae…)
+export function tempoGap(a, b, half = false) {
+  if (!a || !b) return { gap: 9, m: 1 };
+  let best = { gap: Math.abs(a / b - 1), m: 1 };
+  if (half) for (const m of [0.5, 2]) { const g = Math.abs(a / (b * m) - 1); if (g < best.gap) best = { gap: g, m }; }
+  return best;
+}
+export const synced = f => !!f?.bpm && (f.bpm_conf ?? 1) >= 0.1;
+export const steady = f => f?.steady !== false;
+
+// ── keys (Camelot wheel) ──
+export const KEY_SURE = 0.6;
+const CAM = /^(1[0-2]|[1-9])([AB])$/;
+export const keyKnown = f => !!f && CAM.test(f.mkey || "") && (f.keyHand || (f.key_conf ?? 0) >= KEY_SURE);
+// Spec table: same 1.0, one step round 0.9, minor/major swap 0.85, up a tone (+2) 0.6 (a lift),
+// diagonal 0.5, anything else 0; a key that isn't known (or under 0.6 sure) 0.5
+export function keyScore(fa, fb) {
+  if (!keyKnown(fa) || !keyKnown(fb)) return { s: 0.5, kind: "unknown" };
+  const x = CAM.exec(fa.mkey), y = CAM.exec(fb.mkey);
+  const up = (+y[1] - +x[1] + 12) % 12, step = Math.min(up, 12 - up);
+  if (x[2] === y[2]) {
+    if (step === 0) return { s: 1, kind: "same" };
+    if (step === 1) return { s: 0.9, kind: "step" };
+    if (up === 2) return { s: 0.6, kind: "lift" };
+    return { s: 0, kind: "clash" };
+  }
+  if (step === 0) return { s: 0.85, kind: "swap" };
+  if (step === 1) return { s: 0.5, kind: "diag" };
+  return { s: 0, kind: "clash" };
+}
+
+// ── energy (1-10) ──
+// The set's target: climbs from 3 to a first peak of 8, a breather, then a peak of 9 and a wind-down.
+export const CURVE = [[0, 3], [15, 4], [30, 6], [45, 7], [55, 8], [65, 6], [80, 8], [90, 9], [100, 7]];
+export function targetEnergy(share) {
+  // past the end of the planned length the set carries on from the start of the second build
+  let p = share * 100;
+  if (p > 100) p = 65 + ((p - 100) % 35);
+  for (let i = 1; i < CURVE.length; i++) {
+    const [x0, y0] = CURVE[i - 1], [x1, y1] = CURVE[i];
+    if (p <= x1) return y0 + (y1 - y0) * (p - x0) / (x1 - x0);
+  }
+  return CURVE[CURVE.length - 1][1];
+}
+// a song's energy: its own (scan or hand), else its style's typical energy, else the middle
+export const energyOf = t => t?.f?.e10 ?? byId.get(styleOf(t))?.e ?? 5;
+
+// ── the transition between two songs ──
+// Returns { type, bars, move, rate, ease, why } where type is
+//   "blend"     beat-matched overlap of `bars` bars (32 / 16 / 8), mixer move `move`
+//   "echo"      echo-out: a 1-beat echo on the old song as its fader drops, the new one in clean on the 1
+//   "sweep"     filter sweep: high-pass up over 8 bars, cut to the new song on the 1
+//   "breakdown" fade the old song in its breakdown, new song in on its own
+//   "cut"       hard switch on the 1 (big planned energy changes only)
+// `opts.jumpOk`: a big jump (cut, or over 15% / unrelated styles) is allowed now (max once in 20 minutes)
+// `opts.lowPower`: phones: 8-bar blends at most
+export function plan(A, B, opts = {}) {
+  const fa = A?.f, fb = B?.f;
+  const ks = keyScore(fa, fb);
+  const sr = styleRel(stylesOf(A), stylesOf(B));
+  const half = halfStyle(A) && halfStyle(B);
+  const tg = tempoGap(fa?.bpm, fb?.bpm, half);
+  const lift = energyOf(B) - energyOf(A);
+  const base = { key: ks, style: sr, gap: tg.gap, m: tg.m, lift };
+  const nolap = (why, big = false) => {
+    // big jumps: a cut when energy jumps a lot and a jump is allowed; otherwise the safe echo-out
+    if (big) return { ...base, type: opts.jumpOk && Math.abs(lift) >= 2 ? "cut" : "echo", bars: 0, why, jump: true };
+    return { ...base, type: "nolap", options: ["breakdown", "sweep", "echo"], bars: 0, why };
+  };
+  const unsynced = (f, which) => !f?.bpm ? `${which} song not measured` : `the beat in the ${which} song is too unclear to match`;
+  if (!synced(fa) || !synced(fb)) return nolap(!synced(fa) ? unsynced(fa, "old") : unsynced(fb, "new"));
+  if (!steady(fa) || !steady(fb)) return nolap("a drifting beat (live drums) can't be matched");
+  if (tg.gap > 0.15) return nolap(`tempos ${Math.round(tg.gap * 100)}% apart`, true);
+  if (sr === 0) return nolap("styles too far apart", true);
+  if (tg.gap > 0.08) return nolap(`tempos ${Math.round(tg.gap * 100)}% apart`);
+  if (ks.s === 0) return nolap("the keys clash");
+  let bars = 32, why = "a long blend";
+  if (ks.s < 0.85) { bars = 16; why = "keys a little apart"; }
+  if (tg.gap > 0.04) { bars = 16; why = `tempos ${Math.round(tg.gap * 100)}% apart, eased first`; }
+  if (ks.kind === "lift" || ks.kind === "diag" || ks.kind === "unknown" || tg.m !== 1 || lift >= 2) {
+    bars = 8;
+    why = tg.m !== 1 ? "half/double time" : lift >= 2 ? "an energy lift" : ks.kind === "unknown" ? "key not known" : ks.kind === "lift" ? "a key lift" : "a diagonal key move";
+  }
+  if (opts.lowPower) bars = Math.min(bars, 8);
+  const move = bars >= 16 ? "spec" : tg.m !== 1 ? "half8" : "short8";
+  return { ...base, type: "blend", bars, move, rate: (fa.bpm * tg.m) / fb.bpm, ease: tg.gap > 0.04, why };
+}
+
+// ── the picker ──
+// score = 0.35 K + 0.25 T + 0.25 E + 0.15 S  (K key score, T 1 - tempo gap / 8%, E 1 - energy distance / 2,
+// S style: 1 same, 0.7 neighbour, 0.3 bridge needed). Hard rules first: no song twice in 3 hours, no artist
+// twice in 30 minutes, no style the listener turned off, no song the owner marked skip, measured songs only.
+// When nothing passes, the rules relax in order: style, then energy, then key; repeats never below 1 hour.
+export const W = { K: 0.35, T: 0.25, E: 0.25, S: 0.15 };
+export function parts(prev, c, ctx) {
+  const ks = keyScore(prev?.f, c.f);
+  const half = halfStyle(prev) && halfStyle(c);
+  const tg = tempoGap(ctx.tempo || prev?.f?.bpm, c.f?.bpm, half);
+  const T = Math.max(0, 1 - tg.gap / 0.08);
+  const E = Math.max(0, 1 - Math.abs(energyOf(c) - ctx.energy) / 2);
+  const S = prev ? styleRel(stylesOf(prev), stylesOf(c)) : ctx.seedStyles?.length ? styleRel(ctx.seedStyles, stylesOf(c)) : 1;
+  return { K: ks.s, T, E, S, gap: tg.gap, de: Math.abs(energyOf(c) - ctx.energy) };
+}
+export const total = p => W.K * p.K + W.T * p.T + W.E * p.E + W.S * p.S;
+
+// a small seeded random (same seed, same set)
+export function seeded(seed) {
+  let s = (seed >>> 0) || 1;
+  return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+}
+
+// Pick the next song.
+// ctx: { at (ms, when it will start), energy (target), tempo (set tempo), played: [{k, a, at}] (songs and
+//        artists with start times, newest last), off: Set of styles the listener turned off,
+//        lastJump (ms), rand, untagged: "guess" | "play" | "skip", songKey, artistKey, seedStyles }
+// Returns { c, p, score, tier, bridge } or null.
+const H = 3600e3;
+export function pick(prev, cands, ctx) {
+  const now = ctx.at ?? Date.now();
+  const recentSong = (k, win) => ctx.played.some(x => x.k === k && now - x.at < win);
+  const recentArtist = (a, win) => a && ctx.played.some(x => x.a === a && now - x.at < win);
+  const off = ctx.off || new Set();
+  const jumpOk = !ctx.lastJump || now - ctx.lastJump >= 20 * 60e3;
+  const pool = [];
+  for (const c of cands) {
+    if (!c?.f?.bpm || c.f.skip) continue;
+    const st = stylesOf(c);
+    if (!st.length && ctx.untagged === "skip") continue;
+    if (st.length && st.every(s => off.has(s))) continue;
+    const p = parts(prev, c, ctx);
+    pool.push({ c, p, score: total(p) + (ctx.rand ? ctx.rand() * 0.004 : 0), k: ctx.songKey(c), a: ctx.artistKey(c), tagged: st.length > 0 });
+  }
+  const big = x => x.p.gap > 0.15 || x.p.S === 0;
+  // tiers: [song window, artist rule, style rule, energy rule, key rule, untagged allowed]
+  const tiers = [
+    [3 * H, true, true, true, true, false],
+    [3 * H, true, false, true, true, false],
+    [3 * H, true, false, false, true, false],
+    [3 * H, true, false, false, false, false],
+    [3 * H, true, false, false, false, true],
+    [3 * H, false, false, false, false, true],
+    [1 * H, false, false, false, false, true],
+  ];
+  for (let ti = 0; ti < tiers.length; ti++) {
+    const [win, artistRule, styleRule, energyRule, keyRule, untaggedOk] = tiers[ti];
+    const ok = pool.filter(x => !recentSong(x.k, win) && (!artistRule || !recentArtist(x.a, 30 * 60e3))
+      && (!styleRule || x.p.S >= 0.7) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
+      && (untaggedOk || x.tagged || ctx.untagged === "play") && (jumpOk || !big(x) || ti >= 5));
+    if (!ok.length) continue;
+    let best = ok.reduce((b, x) => x.score > b.score ? x : b);
+    // two styles that aren't neighbours: a bridge first (a song that neighbours both), if there is one
+    let bridge = false;
+    if (prev && best.p.S < 0.7) {
+      const target = stylesOf(best.c);
+      const br = ok.filter(x => x !== best && x.p.S >= 0.7 && styleRel(stylesOf(x.c), target) >= 0.7);
+      if (br.length) { best = br.reduce((b, x) => x.score > b.score ? x : b); bridge = true; }
+    }
+    return { ...best, tier: ti, bridge, jump: big(best) };
+  }
+  return null;
+}

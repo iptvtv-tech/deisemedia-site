@@ -518,6 +518,10 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
 .nxr-list li.nx button{background:#ffd25e;color:#2a0a0e}
 .nxr-list .empty{color:#888;font-size:13px;background:none}
 .mx-note{font-size:13px;color:#aaa;margin:10px 0 0;min-height:1.2em;text-align:center}
+.mx-styles{margin:10px 0 0;text-align:center}
+.mx-styles p{font-size:13px;color:#aaa;margin:0 0 6px}
+.mx-styles .chip{margin:3px;padding:5px 11px;border-radius:999px;border:1px solid #555;background:#222;color:#eee;font:inherit;font-size:13px;cursor:pointer}
+.mx-styles .chip[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
 @media (max-width:900px){.mx-grid{grid-template-columns:1fr 1fr}.desk{grid-column:1/-1;grid-row:2;max-width:360px;width:100%;justify-self:center}}
 </style>
 </head>
@@ -605,7 +609,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
       <clipPath id="ttLbl"><circle cx="160" cy="150" r="40"/></clipPath>
     </defs></svg>
     <div class="mx-top"><h2>DÉISE DJ</h2>
-      <div class="mx-tr"><button type="button" id="mxprev" aria-label="Previous track">⏮</button><button type="button" id="mxplay" class="red" aria-label="Play">▶</button><button type="button" id="mxnext" aria-label="Next track">⏭</button><button type="button" id="mxpick" class="w">Pick for me</button><button type="button" id="mxback" class="w">✕ Close decks</button></div>
+      <div class="mx-tr"><button type="button" id="mxprev" aria-label="Previous track">⏮</button><button type="button" id="mxplay" class="red" aria-label="Play">▶</button><button type="button" id="mxnext" aria-label="Next track">⏭</button><button type="button" id="mxpick" class="w">Pick for me</button><button type="button" id="mxsty" class="w" aria-expanded="false" aria-controls="mxstyles">Styles</button><button type="button" id="mxback" class="w">✕ Close decks</button></div>
       <div class="seg" role="group" aria-label="Who mixes"><button type="button" data-mxmode="auto" aria-pressed="true">Auto</button><button type="button" data-mxmode="manual" aria-pressed="false">Manual</button></div></div>
     <div class="mx-grid">
       <div class="tt" id="mxd0">
@@ -683,6 +687,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
         <input type="search" id="mxq" placeholder="Search songs to load…" autocomplete="off" maxlength="80" aria-label="Search songs to load onto a deck"></div>
       <ol class="nxr-list mx-brl" id="mxbrl"></ol>
     </div>
+    <div class="mx-styles" id="mxstyles" hidden><p>The Auto DJ plays these styles. Tap one to leave it out.</p><div id="mxstylel"></div></div>
     <p class="mx-note" id="mxnote">Auto: the jukebox mixes on the beat and swaps the basses. Touch any control to take over a mix.</p>
   </div>
   </section>
@@ -733,7 +738,8 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
         <div id="factc" hidden><h3>Music scan key</h3>
         <p>The server's music scan (BPM, beats, loudness, key) sends what it measured with this key. On the server run <code>python3 ~/audit-tools/music_facts.py --set-key</code> and paste it at the hidden prompt.</p>
         <form class="row2" id="factf"><label for="factu" hidden>Music scan key</label><input id="factu" type="password" readonly><button class="b alt" type="submit">Copy</button></form>
-        <p class="msg" id="factm" role="status"></p></div>
+        <p class="msg" id="factm" role="status"></p>
+        <p><a class="b alt" href="/members/sounds/check/">Open Track Check</a> to put right a song's BPM, first beat, key, energy or style for the Auto DJ, and edit the styles list.</p></div>
         <p class="muted">Record of the week: add an album to a collection called "Record of the week" in the Picture House to choose it yourself. Otherwise one album from the shelves is picked each week.</p>
       </div>
     </div>
@@ -780,7 +786,8 @@ import { startRoom, state, jf, $, esc, say, call, reload, fmtDate } from "/membe
 import { startRadio } from "/members/sounds/radio.js";
 import { startParty } from "/members/sounds/party.js";
 import { makeMixer } from "/members/sounds/mixer.js";
-import { makeEngine, track, choose, songKey, history, TEMPOS, tempoGap, keyFits } from "/members/sounds/engine.js";
+import { makeEngine, track, choose, songKey, history, playedAt, TEMPOS, tempoGap, keyFits } from "/members/sounds/engine.js";
+import * as DJ from "/members/sounds/dj.js";
 
 // The Jellyfin "Music" library (used until the function sends its own id)
 const MUSIC_LIBRARY = "7e64e319657a9516ec78490da03edccb";
@@ -824,11 +831,41 @@ function lost(err) { if (err?.signedOut) drawConnect(); else $("view").innerHTML
 // (an old function without the action switches the measurements off; a slow or busy moment only
 // pauses them for 20 s, so one hiccup never leaves the rest of the evening on plain fades)
 let factsOff = false, factsWait = 0;
+// The owner's hand fixes from the Track Check page win over what the scan measured
+function withFix(f, x) {
+  if (!x) return f;
+  if (x.skip) f.skip = true;
+  if (x.bpm) f.bpm = x.bpm;
+  if (x.bar != null) { f.bar = x.bar; f.beat = x.bar; }
+  if (x.bpm || x.bar != null || x.checked) f.bpm_conf = 1;   // checked by ear
+  if (x.mkey === "?") { f.mkey = null; f.key_conf = 0; }
+  else if (x.mkey) { f.mkey = x.mkey; f.key_conf = 1; f.keyHand = true; }
+  if (x.energy) f.e10 = x.energy;
+  for (const c of ["style", "style2", "cue_in", "cue_out"]) if (x[c] != null) f[c] = x[c];
+  if (x.steady != null) f.steady = x.steady;
+  if (x.bpm || x.bar != null || x.mkey || x.style) f.hand = true;
+  return f;
+}
+// The Auto DJ's styles (the owner's list, or the starter list) and what to do with songs that have none
+let djUntagged = "guess", djStylesTry = 0;
+async function loadStyles() {
+  if (DJ.styles().length || Date.now() - djStylesTry < 60e3) return;
+  djStylesTry = Date.now();
+  try { const r = await call("music-styles"); DJ.setStyles(r.styles || []); djUntagged = r.untagged || "guess"; drawStyleChips(); } catch { /* an older function: the DJ keeps its old picks */ }
+}
+// styles the listener turned off (the decks' Styles button)
+let djOff = new Set();
+try { djOff = new Set(JSON.parse(localStorage.getItem("deise-dj-off") || "[]")); } catch {}
 const engine = makeEngine({ api: p => jf.api(p), uid, lib: () => lib(), q, facts: async keys => {
   if (factsOff || Date.now() < factsWait) return null;
-  try { const r = await call("music-facts", { keys }); if (r.facts?.length) showBpmTools(); return r.facts ?? []; }
+  try {
+    const r = await call("music-facts", { keys });
+    if (r.facts?.length) showBpmTools();
+    const fx = new Map((r.fixes ?? []).map(x => [x.k, x]));
+    return (r.facts ?? []).map(f => withFix(f, fx.get(f.k)));
+  }
   catch (e) { if (/unknown action/i.test(e?.message || "")) factsOff = true; else factsWait = Date.now() + 20e3; return null; }
-} });
+}, dj: () => mixer.on && !handMix() && DJ.styles().length ? { off: djOff, untagged: djUntagged } : null });
 // measurements for the songs about to play (never holds the music up for more than a second and a half)
 const withFacts = list => Promise.race([engine.fillFacts(list).catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
 const ALB_FIELDS = "ProductionYear,Genres";
@@ -1397,6 +1434,8 @@ function beatPlan() {
     && (plan.w === w || (plan.ok && other().dataset.tid === b.id))) return plan.ok ? plan : null;
   plan = { a: a.id, b: b.id, xf: xfade, dj, w, fl, ok: false };
   const fa = a.f, fb = b.f;
+  // the decks' Auto DJ follows the spec (once the styles list has loaded)
+  if (dj && DJ.styles().length && fl) return specPlan(a, b);
   // (the scan's confidence is cautious: Daft Punk's Brainwasher reads 0.16 at a right 120 BPM, so only
   // a reading below 0.1 is too unsure to match beats on)
   if (!fa?.bpm || !fb?.bpm || (fa.bpm_conf ?? 1) < MIN_CONF || (fb.bpm_conf ?? 1) < MIN_CONF) return null;
@@ -1437,6 +1476,79 @@ function beatPlan() {
   Object.assign(plan, { ok: true, at: first + k * barA, barA, end, len, bars, startB, rate, style, free, sweep: style === "long" && (fa.energy ?? 0.5) >= (fb.energy ?? 0.5) - 0.1 });
   return plan;
 }
+// ── the Auto DJ spec (20 Dec 2026): where and how to change records ──
+// A beat-matched blend (32, 16 or 8 bars, from DJ.plan) starts on the first bar of a phrase of the old
+// record: the owner's mix-out cue, else where its outro starts, else the last 16-bar phrase that still
+// fits before its sound ends (shortened to fit when the outro is short). The new record comes in on its
+// mix-in cue or the first bar of its intro. Records that can't be blended (keys clash, tempos 8% or more
+// apart, a drifting beat, styles too far apart) change without an overlap: a breakdown drop when the old
+// record has a breakdown near its end, a filter sweep, or an echo-out; a cut only for a big planned jump.
+let lastJumpAt = 0, nolapPick = {};
+const fadeLeft = () => fading?.until ? Math.max(0, (fading.until - performance.now()) / 1000) * (audio.playbackRate || 1) : 0;
+function specPlan(a, b) {
+  const fa = a.f, fb = b.f;
+  const pl = DJ.plan(a, b, { jumpOk: Date.now() - lastJumpAt >= 20 * 60e3 });
+  const end = endOf(a), from = pos() + 4 + fadeLeft();
+  const syncA = DJ.synced(fa), barA = syncA ? 240 / fa.bpm : 2, first = syncA ? (fa.bar ?? fa.beat ?? 0) : 0;
+  const barAt = n => first + n * barA;
+  const sec = fa?.sec;
+  // the new record: its mix-in cue, or the first bar of its intro
+  const startB = DJ.synced(fb) && fb.cue_in != null ? (fb.bar ?? fb.beat ?? 0) + fb.cue_in * 240 / fb.bpm : firstOne(b);
+  if (pl.type === "blend") {
+    let bars = pl.bars, k = fa.cue_out ?? sec?.o ?? null;
+    if (k != null) {
+      while (bars > 8 && barAt(k) + bars * barA > end) bars /= 2;
+      if (barAt(k) + bars * barA > end || k < 2) k = null;
+    }
+    if (k == null) {
+      const last = Math.floor((end - bars * barA - first) / barA);
+      k = last >= 16 ? Math.floor(last / 16) * 16 : last >= 8 ? Math.floor(last / 8) * 8 : last;
+    }
+    if (k < 2) return null;
+    // tempos 4-8% apart: the old record eases toward the new one (never past 3%) over the phrase before
+    const ease = pl.ease ? Math.min(1.03, Math.max(0.97, fb.bpm * pl.m / fa.bpm)) : 0;
+    const why = bars < pl.bars ? `${pl.why}, shortened to fit the end of the record` : pl.why;
+    Object.assign(plan, { ok: true, spec: pl, at: barAt(k), barA, end, len: bars * barA, bars, startB, rate: pl.rate, style: bars >= 16 ? pl.move : pl.move === "spec" ? "short8" : pl.move, ease, why });
+    return plan;
+  }
+  // no overlap: pick the move (never the same one twice running, when there's a choice)
+  let kind = pl.type;
+  let bk = null;
+  if (kind === "nolap") {
+    if (syncA && sec?.b?.length) bk = [...sec.b].reverse().find(n => barAt(n) >= Math.max(from, end * 0.5) && barAt(n + 2) <= end) ?? null;
+    const opts = [bk != null && "breakdown", syncA && "sweep", "echo"].filter(Boolean);
+    // (chosen once for this pair of records, so the plan doesn't change its mind as it's looked at again)
+    const pair = a.id + ">" + b.id;
+    kind = nolapPick.pair === pair && opts.includes(nolapPick.kind) ? nolapPick.kind : opts.find(o => o !== lastMove) || opts[0];
+    nolapPick = { pair, kind };
+  }
+  let atS, pre;
+  if (kind === "breakdown") { atS = barAt(bk + 2); pre = 2 * barA; }
+  else {
+    atS = syncA ? barAt(Math.max(1, Math.floor((end - first) / barA / 8) * 8 - (kind === "cut" ? 0 : 0))) : end - 0.5;
+    if (syncA && atS > end - 0.2) atS -= 8 * barA;
+    pre = kind === "sweep" ? 8 * barA : kind === "echo" ? (syncA ? barA : 2) : 0;
+  }
+  if (atS - pre < 1) return null;
+  Object.assign(plan, { ok: true, spec: pl, nolap: kind, at: atS, pre, beat: barA / 4, barA, end, len: 0, bars: 0, startB, rate: 1, style: "cut", why: pl.why });
+  return plan;
+}
+// a blend that has gone wrong (the beats drifted apart and couldn't be pulled back): the old record
+// echoes out on the beat and the new one carries on alone
+function abortBlend(from, beat) {
+  if (!fading || fading.from !== from) return;
+  clearInterval(fading.timer); fading.timer = null;
+  lastWhy = "the beats drifted apart: echoed out";
+  if (mixOn()) mixer.echo(from, true, beat);
+  setTimeout(() => endFade(), Math.max(200, beat * 1000));
+}
+// After a blend at the old song's tempo, the new record goes back to its own: over at least 8 bars,
+// no faster than 0.5 BPM a bar (the spec's ease back)
+function easeBackSecs(d) {
+  const f = trackOn(d)?.f; if (!f?.bpm) return 8;
+  const delta = Math.abs((d.playbackRate || 1) - 1) * f.bpm;
+  return Math.max(8, Math.ceil(delta / 0.5)) * 240 / f.bpm;
+}
 // why the next mix is a plain fade, in words (so it's easy to tell a slow moment from a song the scan missed)
 function fadeWhy(a, b) {
   const miss = [a, b].find(t => t && t.f === undefined), none = [a, b].find(t => t && t.f === null);
@@ -1447,6 +1559,38 @@ function fadeWhy(a, b) {
   return "the songs are too short to blend on the beat";
 }
 function noBeat() { clearTimeout(beatTimer); beatTimer = 0; }
+// Before a spec change of records, on the old record: the move before a change with no overlap (echo,
+// sweep, breakdown fade), the tempo easing toward the new record (4-8% apart), and a check that the new
+// record is ready 2 bars ahead (if not: one more phrase of the old record, else an echo-out)
+let preMove = null;
+function specTick(p, at0) {
+  const d = audio;
+  if (!p.nolap && !p.waited && at0 >= p.at - 2 * p.barA && at0 < p.at) {
+    const o = other(), ready = o.dataset.tid === queue[at + 1]?.id && (live(o) || o.readyState >= 3);
+    if (!ready) {
+      p.waited = true;
+      if (p.at + 16 * p.barA + p.len <= p.end) { p.at += 16 * p.barA; lastWhy = "next record still loading: one more phrase"; }
+      else Object.assign(p, { nolap: "echo", pre: p.barA, len: 0, bars: 0, rate: 1, style: "cut", why: "next record still loading" });
+    }
+  }
+  if (p.ease && !d.dataset.hand && at0 >= p.at - 16 * p.barA && at0 < p.at) {
+    const k = Math.min(1, (at0 - (p.at - 16 * p.barA)) / (16 * p.barA));
+    const r = 1 + (p.ease - 1) * k;
+    if (Math.abs(d.playbackRate - r) > 0.0005) { d.preservesPitch = true; d.playbackRate = r; }
+  }
+  if (p.nolap && p.pre > 0 && !preMove && at0 >= p.at - p.pre && at0 < p.at) {
+    const d0 = d, kind = p.nolap, startAt = p.at - p.pre;
+    preMove = setInterval(() => {
+      if (audio !== d0 || fading || d0.paused || handMix()) {
+        clearInterval(preMove); preMove = null;
+        if (audio !== d0 && !fading) mixer.reset(d0);
+        return;
+      }
+      const k = Math.min(1, (pos(d0) - startAt) / p.pre);
+      if (k >= 0) mixer.pre(d0, k, kind, p.beat);
+    }, 50);
+  }
+}
 // The Auto DJ's five moves on the decks, and how many bars each one takes
 const MOVE_BARS = { eq3: 32, bass: 16, filter: 16, drop: 8, mid: 16, long: 32, short: 16, clash: 8, cut: 1 };
 let lastMove = "", sinceDrop = 9;
@@ -1483,13 +1627,13 @@ function firstOne(t) {
   return Math.max(0, fbar - Math.floor(Math.max(0, fbar - lead) / barB) * barB);
 }
 // After a blend at the old song's tempo, ease the new song back to its own speed over 8 seconds
-function rampRate(d) {
+function rampRate(d, secs = 8) {
   const r0 = d.playbackRate;
   if (Math.abs(r0 - 1) < 0.002) return;
   const t0 = performance.now();
   const id = setInterval(() => {
     if (audio !== d || d.dataset.hand) return clearInterval(id);
-    const k = Math.min(1, (performance.now() - t0) / 8000);
+    const k = Math.min(1, (performance.now() - t0) / (secs * 1000));
     d.playbackRate = r0 + (1 - r0) * k;
     if (k >= 1) clearInterval(id);
   }, 200);
@@ -1569,7 +1713,7 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
   else if (p && !live(d) && d.readyState < 1) p = null;
   else if (p && !live(d) && d.readyState >= 1 && Math.abs(d.currentTime - p.startB) > 0.05) d.currentTime = p.startB;
   else if (fromStart && !live(d) && d.currentTime > 0.05) d.currentTime = 0;
-  if (p) { secs = manual ? 0 : p.len; p.k = audio.playbackRate || 1; d.preservesPitch = true; d.playbackRate = p.rate * p.k; }
+  if (p) { secs = manual ? 0 : p.len; p.k = p.nolap ? 1 : audio.playbackRate || 1; d.preservesPitch = true; d.playbackRate = p.rate * p.k; }
   if (!manual) autoGain(d);
   if (manual) secs = 0;
   // with the mixer on, the crossfader does the blend (the decks stay at full volume)
@@ -1590,9 +1734,10 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
       // the basses swap on a bar: halfway for a short blend, later in a long club blend
       const style = p?.style || (secs >= 12 ? "long" : "short");
       const half = style === "long" || style === "eq3" ? 0.55 : 0.5;
-      lastMove = p?.style || "fade";
+      lastMove = p?.nolap || p?.style || "fade";
       sinceDrop = lastMove === "drop" ? 0 : sinceDrop + 1;
-      const swap = p && p.bars > 1 ? Math.max(1, Math.round(p.bars * half)) / p.bars : half;
+      if (p?.spec?.jump) { lastJumpAt = Date.now(); if (engine.set) engine.set.lastJump = Date.now(); }
+      const swap = p?.spec ? 0.5 : p && p.bars > 1 ? Math.max(1, Math.round(p.bars * half)) / p.bars : half;
       const mix = { style, swap, sweep: p?.sweep ?? style === "long" };
       fading = { from, until: performance.now() + secs * 1000, timer: setInterval(() => {
         const k = Math.min(1, (performance.now() - t0) / (secs * 1000));
@@ -1604,8 +1749,34 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
         }
         if (k >= 1) endFade();
       }, 50) };
-    } else clearDeck(from);
-    if (p) {
+    } else {
+      clearDeck(from);
+      // a spec change with no overlap: the old record's move is done (its echo rings on by itself)
+      if (p?.nolap && mixOn()) { lastMove = p.nolap; if (p.spec?.jump) { lastJumpAt = Date.now(); if (engine.set) engine.set.lastJump = Date.now(); } mixer.reset(from); mixer.toward(d); }
+    }
+    if (p?.spec && !p.nolap && !manual) {
+      // the spec's beat lock: the first two seconds line the new record up (it can start a little late);
+      // after that a drift over 10 ms is pulled back with at most 0.5% of speed for a bar, and a blend
+      // whose beats stay more than 40 ms apart for two bars is given up (the old record echoes out)
+      const barB = p.barA * p.rate, t0 = performance.now();
+      let nudgeEnd = 0, badSince = 0;
+      const lock = setInterval(() => {
+        if (audio !== d || !fading || fading.from !== from || from.paused || !from.src || d.dataset.hand) return clearInterval(lock);
+        const base = p.rate * p.k;
+        const e = pos(d) - (p.startB + p.rate * (pos(from) - p.at));
+        const tnow = performance.now();
+        if (tnow - t0 < 2000) {
+          if (Math.abs(e) >= 0.015 && Math.abs(e) <= 1) { d.playbackRate = Math.min(1.1 * p.k, Math.max(0.9 * p.k, base * (1 - e / 0.6))); nudgeEnd = tnow + 500; }
+          else if (tnow > nudgeEnd) d.playbackRate = base;
+          return;
+        }
+        if (Math.abs(e) > 0.04) { badSince = badSince || tnow; if (tnow - badSince > 2 * barB * 1000) { clearInterval(lock); d.playbackRate = base; return abortBlend(from, p.barA / 4); } }
+        else badSince = 0;
+        if (Math.abs(e) > 0.010) { d.playbackRate = base * (1 - Math.max(-0.005, Math.min(0.005, e / barB))); nudgeEnd = tnow + barB * 1000; }
+        else if (tnow > nudgeEnd) d.playbackRate = base;
+      }, 250);
+      setTimeout(() => rampRate(d, easeBackSecs(d)), Math.max(secs * 1000, 3200));
+    } else if (p && !p.nolap) {
       // keep the two songs' beats together: measure, and nudge the new one's speed for a moment
       [300, 1300, 2300].forEach(ms => setTimeout(() => {
         if (audio !== d || from.paused || !from.src || d.dataset.hand) return;
@@ -1815,7 +1986,7 @@ function watchEnd(from) {
 function grab() {
   if (!fading?.timer) return;
   clearInterval(fading.timer); fading.timer = null; fading.manual = true;
-  mixer.setX(mixer.x);
+  mixer.unopen(); mixer.setX(mixer.x);
   watchEnd(fading.from);
   $("mxnote").textContent = "You've got this mix: move the crossfader over when you're ready.";
 }
@@ -1842,8 +2013,30 @@ function openMixer(open) {
   if (open) $("mixer").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
   try { localStorage.setItem("deise-mixer", mixer.on ? mixMode : "off"); } catch {}
   drawMixMode();
-  if (mixer.on) mixLoop();
+  if (mixer.on) { mixLoop(); loadStyles(); }
 }
+// the listener's style filter: styles left out of the Auto DJ's picks (songs already queued go too)
+function drawStyleChips() {
+  const box = $("mxstylel"); if (!box) return;
+  box.innerHTML = DJ.styles().map(st => `<button type="button" class="chip" data-djst="${esc(st.id)}" aria-pressed="${!djOff.has(st.id)}">${esc(st.name)}</button>`).join("");
+}
+$("mxsty").addEventListener("click", () => {
+  const box = $("mxstyles"), show = box.hidden;
+  box.hidden = !show; $("mxsty").setAttribute("aria-expanded", String(show));
+  if (show) { loadStyles(); drawStyleChips(); }
+});
+$("mxstylel").addEventListener("click", e => {
+  const b = e.target.closest("[data-djst]"); if (!b) return;
+  const id = b.dataset.djst;
+  if (djOff.has(id)) djOff.delete(id); else djOff.add(id);
+  try { localStorage.setItem("deise-dj-off", JSON.stringify([...djOff])); } catch {}
+  b.setAttribute("aria-pressed", String(!djOff.has(id)));
+  // songs waiting in the queue in a style now left out make way (not the next one if it's already loaded)
+  const keepFrom = at + (other().dataset.tid === queue[at + 1]?.id ? 2 : 1);
+  const before = queue.length;
+  queue = [...queue.slice(0, keepFrom), ...queue.slice(keepFrom).filter(t => { const st = DJ.stylesOf(t); return !st.length || !st.every(x => djOff.has(x)); })];
+  if (queue.length !== before) { drawQueue(); if (at >= queue.length - 2 && keepOn()) keepGoing(); }
+});
 function drawMixMode() {
   for (const b of document.querySelectorAll("[data-mxmode]")) b.setAttribute("aria-pressed", String(b.dataset.mxmode === mixMode));
   $("mixer").classList.toggle("manual", mixMode === "manual");
@@ -2414,7 +2607,7 @@ function playingUi() {
   for (const b of [$("kplay"), $("bplay")]) { b.textContent = on ? "⏸" : "▶"; b.setAttribute("aria-label", on ? "Pause" : "Play"); }
   if ("mediaSession" in navigator) navigator.mediaSession.playbackState = on ? "playing" : "paused";
 }
-onDeck("playing", () => { playingUi(); report("start"); if (now()) history.add(now().id); });
+onDeck("playing", () => { playingUi(); report("start"); if (now()) { if (history.get().slice(-1)[0] !== now().id) playedAt.add(now()); history.add(now().id); } });
 onDeck("pause", () => { if (audio._seeking) return; audio._pausedAt = Date.now(); noBeat(); endFade(); playingUi(); });
 onDeck("ended", async () => {
   if (handMix()) return;
@@ -2444,13 +2637,17 @@ onDeck("timeupdate", () => {
   if (mixer.on && !handMix() && at + 1 < queue.length) {
     waveFor(now()); waveFor(queue[at + 1]);
     if ((now()?.f === undefined || queue[at + 1]?.f === undefined) && Date.now() - factsTry > 10e3) { factsTry = Date.now(); withFacts([now(), queue[at + 1]]); }
-    const why = { fade: "a plain fade", eq3: "a three-band blend", bass: "a bass swap", filter: "a filter fade (the keys clash)", drop: "a filter drop (more energy next)", mid: "a mid swap", long: "a long club blend", short: "a blend", clash: "a short blend (the keys clash)", cut: "a cut on the 1" };
-    const txt = p ? `Next mix: ${why[p.style] || "a blend"}, ${p.bars} bar${p.bars === 1 ? "" : "s"} (${Math.round(p.len)} s), from ${mins(p.at)}${p.free?.inLate > 4 ? `, new song in at ${mins(p.startB)}` : ""}.`
+    const why = { spec: "a blend", short8: "a short blend (bass cut, filter)", half8: "a half-time blend", echo: "an echo-out", sweep: "a filter sweep", breakdown: "a breakdown drop",
+      fade: "a plain fade", eq3: "a three-band blend", bass: "a bass swap", filter: "a filter fade (the keys clash)", drop: "a filter drop (more energy next)", mid: "a mid swap", long: "a long club blend", short: "a blend", clash: "a short blend (the keys clash)", cut: "a cut on the 1" };
+    const txt = p?.nolap ? `Next mix: ${why[p.nolap] || "a cut on the 1"} at ${mins(p.at)} (${p.why}).`
+      : p?.spec ? `Next mix: ${why[p.style] || "a blend"}, ${p.bars} bars (${Math.round(p.len)} s), from ${mins(p.at)}: ${p.why}.`
+      : p ? `Next mix: ${why[p.style] || "a blend"}, ${p.bars} bar${p.bars === 1 ? "" : "s"} (${Math.round(p.len)} s), from ${mins(p.at)}${p.free?.inLate > 4 ? `, new song in at ${mins(p.startB)}` : ""}.`
       : `Next mix: a ${Math.round(blendSecs())} s fade (${fadeWhy(now(), queue[at + 1])}).`;
     const shown = fading && !fading.manual && lastMove ? `Mixing now: ${why[lastMove] || "a blend"}${lastMove === "fade" && lastWhy ? ` (${lastWhy})` : ""}.` : txt;
     if ($("mxnote").textContent !== shown) $("mxnote").textContent = shown;
   }
   const free = len && !fading && !blending && at0 > 1 && at + 1 < queue.length && !audio.paused && !handMix();
+  if (p?.spec && free && mixOn()) specTick(p, at0);
   // a start point that slipped by (the plan changed, the tab was busy) moves on to the next bar that
   // still fits, so the mix never falls back to the plain fade at the very end
   if (p && free && !beatTimer && at0 >= p.at + 0.3 && p.barA) {

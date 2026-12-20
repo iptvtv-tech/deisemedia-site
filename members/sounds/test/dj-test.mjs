@@ -1,0 +1,97 @@
+// The Auto DJ's rules, checked without any sound: node members/sounds/test/dj-test.mjs
+// 1,000 generated sets of 40 songs from a made-up library; every pick and every planned transition
+// must obey the spec's tables and hard rules.
+import * as DJ from "../dj.js";
+import { djChoose, newSet, songKey } from "../engine.js";
+
+globalThis.localStorage ??= { getItem: () => null, setItem: () => {} };
+let fails = 0;
+const check = (ok, msg) => { if (!ok) { fails++; if (fails < 20) console.log("FAIL", msg); } };
+
+// the server's starter styles (copied from the function's DEFAULT_STYLES ids and neighbours)
+DJ.setStyles([
+  { id: "house", near: ["french-house", "disco", "tech-house", "funk"], bpm: [118, 128], e: 6, g: "house|deep house" },
+  { id: "french-house", near: ["house", "disco", "funk"], bpm: [110, 128], e: 6, g: "french house|filter house" },
+  { id: "disco", near: ["house", "french-house", "funk"], bpm: [110, 130], e: 6, g: "disco|nu-disco" },
+  { id: "funk", near: ["disco", "house", "hip-hop"], bpm: [95, 120], e: 6, g: "funk" },
+  { id: "tech-house", near: ["house", "techno"], bpm: [122, 130], e: 7, g: "tech house" },
+  { id: "techno", near: ["tech-house"], bpm: [125, 140], e: 8, g: "techno" },
+  { id: "dnb", near: ["hip-hop"], half: true, bpm: [160, 178], e: 8, g: "drum and bass|jungle" },
+  { id: "hip-hop", near: ["funk", "dnb"], half: true, bpm: [80, 100], e: 6, g: "hip hop|rap" },
+  { id: "rock", near: ["pop"], bpm: [90, 160], e: 7, g: "rock" },
+  { id: "pop", near: ["rock", "disco"], bpm: [90, 130], e: 5, g: "pop" },
+  { id: "electronica", near: ["house"], bpm: [90, 130], e: 5, g: "electronic|electronica" },
+]);
+
+// unit checks from the spec's tables
+const f = (mkey, extra = {}) => ({ bpm: 124, bpm_conf: 0.8, mkey, key_conf: 0.9, ...extra });
+check(DJ.keyScore(f("8A"), f("8A")).s === 1, "same key 1.0");
+check(DJ.keyScore(f("8A"), f("7A")).s === 0.9 && DJ.keyScore(f("8A"), f("9A")).s === 0.9, "one step 0.9");
+check(DJ.keyScore(f("8A"), f("8B")).s === 0.85, "swap 0.85");
+check(DJ.keyScore(f("8A"), f("10A")).s === 0.6, "+2 lift 0.6");
+check(DJ.keyScore(f("8A"), f("9B")).s === 0.5 && DJ.keyScore(f("8A"), f("7B")).s === 0.5, "diagonal 0.5");
+check(DJ.keyScore(f("8A"), f("3A")).s === 0, "else 0");
+check(DJ.keyScore(f("8A"), { ...f("3A"), key_conf: 0.4 }).s === 0.5, "unsure key 0.5");
+check(DJ.keyScore(f("12A"), f("1A")).s === 0.9, "wheel wraps");
+check(DJ.guessStyle(["Electronic", "French House"]) === "french-house", "longest genre word wins");
+check(DJ.guessStyle(["Deep House"]) === "house", "deep house = house");
+check(DJ.tempoGap(87, 174, true).gap === 0, "half time when both styles share a pulse");
+check(DJ.tempoGap(87, 174, false).gap > 0.15, "no half time otherwise");
+check(Math.abs(DJ.targetEnergy(0) - 3) < 1e-9 && Math.abs(DJ.targetEnergy(0.9) - 9) < 1e-9 && Math.abs(DJ.targetEnergy(0.65) - 6) < 1e-9, "energy curve");
+
+// a made-up library: 1,200 songs over the styles, with tempos near each style's range
+const rnd = DJ.seeded(42);
+const sty = DJ.styles();
+const lib = [];
+for (let i = 0; i < 1200; i++) {
+  const s = sty[Math.floor(rnd() * sty.length)];
+  const bpm = DJ.normBpm(s.bpm[0] + rnd() * (s.bpm[1] - s.bpm[0]));
+  const key = `${1 + Math.floor(rnd() * 12)}${rnd() < 0.5 ? "A" : "B"}`;
+  lib.push({ id: "id" + i, name: "Song " + i, artist: "Artist " + Math.floor(rnd() * 300), genres: [s.g.split("|")[0]], secs: 180 + rnd() * 240,
+    f: { bpm, bpm_conf: 0.2 + rnd() * 0.8, bar: 0.5, mkey: key, key_conf: rnd(), e10: Math.max(1, Math.min(10, Math.round(s.e + (rnd() - 0.5) * 4))),
+      steady: rnd() > 0.08, len: 300 } });
+}
+
+const counts = { blend: 0, nolap: 0, echo: 0, cut: 0, bars: { 32: 0, 16: 0, 8: 0 } };
+for (let run = 0; run < 1000; run++) {
+  const seed = lib[Math.floor(rnd() * lib.length)];
+  const set = newSet(seed.f.bpm);
+  const cands = lib.filter(() => rnd() < 0.45);
+  const off = run % 5 === 0 ? new Set(["rock"]) : new Set();
+  const list = djChoose(cands, [seed], 40, set, { off });
+  check(list.length >= 30, `run ${run}: only ${list.length} songs picked`);
+  const seq = [seed, ...list];
+  const keys = new Set();
+  for (let i = 0; i < seq.length; i++) {
+    const t = seq[i];
+    check(!keys.has(songKey(t)), `run ${run}: a song twice in one set`); keys.add(songKey(t));
+    if (i > 0) {
+      // no artist twice in 30 minutes (~7 songs) unless the picker had to relax (tier 5+)
+      // (same clock as the picker: each song lasts its length less 40 s of blend)
+      const times = [0];
+      for (let j = 1; j <= i; j++) times.push(times[j - 1] + Math.max(60, seq[j - 1].secs - 40));
+      const back = seq.slice(0, i).filter((x, j) => times[i] - times[j] < 30 * 60).map(x => x.artist);
+      if (t.dj.tier < 5) check(!back.includes(t.artist), `run ${run}: artist again within 30 min`);
+      if (off.size && t.dj.tier < 5) check(!DJ.stylesOf(t).every(s => off.has(s)), `run ${run}: a style turned off was played`);
+      const p = DJ.plan(seq[i - 1], t, { jumpOk: true });
+      // the transition tables
+      if (p.type === "blend") {
+        counts.blend++; counts.bars[p.bars]++;
+        check(DJ.steady(seq[i - 1].f) && DJ.steady(t.f), "blend with a drifting beat");
+        check(p.gap <= 0.08, "blend over 8% apart");
+        check(p.key.s > 0, "blend with clashing keys");
+        if (p.gap > 0.04) check(p.bars <= 16, "4-8% gap must be 16 bars or less");
+        if (p.key.s < 0.85) check(p.bars <= 16, "key score under 0.85 must be 16 bars or less");
+        if (["lift", "diag", "unknown"].includes(p.key.kind) || p.m !== 1) check(p.bars === 8, "lift/diagonal/unknown/half-time must be 8 bars");
+        check(Math.abs(t.f.bpm * p.rate / (seq[i - 1].f.bpm * p.m) - 1) < 1e-9, "rate puts the new song on the old tempo");
+      } else {
+        counts[p.type === "nolap" ? "nolap" : p.type]++;
+        if (p.type === "cut") check(p.jump && Math.abs(p.lift) >= 2, "a cut only for a big jump in energy");
+        check(p.key.s === 0 || p.gap > 0.08 || p.style === 0 || !DJ.steady(seq[i - 1].f) || !DJ.steady(t.f), "no-overlap transition without a reason");
+      }
+    }
+  }
+}
+console.log("transitions:", JSON.stringify(counts));
+console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
+process.exit(fails ? 1 : 0);
