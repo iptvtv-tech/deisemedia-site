@@ -8,6 +8,8 @@
 // (or half/double time), a matching key and a similar energy; songs it hasn't still mix by
 // artist, genre and era.
 
+import * as DJ from "./dj.js";
+
 const FIELDS = "Genres,ProductionYear,PremiereDate,ParentIndexNumber,IndexNumber";
 const HIST_KEY = "deise-played";
 
@@ -42,6 +44,59 @@ export const history = {
   add(id) { const h = this.get().filter(x => x !== id); h.push(id); try { localStorage.setItem(HIST_KEY, JSON.stringify(h.slice(-300))); } catch {} },
 };
 
+// When songs and artists were played on this browser (the Auto DJ's "not twice in 3 hours" and
+// "no artist twice in 30 minutes"), kept for 12 hours
+const AT_KEY = "deise-played-at";
+export const playedAt = {
+  get() { try { const c = Date.now() - 12 * 3600e3; return JSON.parse(localStorage.getItem(AT_KEY) || "[]").filter(x => x.at > c); } catch { return []; } },
+  add(t) { const h = this.get(); h.push({ k: songKey(t), a: artistKey(t), at: Date.now() }); try { localStorage.setItem(AT_KEY, JSON.stringify(h.slice(-400))); } catch {} },
+};
+
+// ── the Auto DJ's set (spec of 20 Dec 2026) ──
+// Songs are picked one at a time by score (key, tempo, energy against the set's energy curve, style),
+// with the hard rules first; the set's tempo builds as before, but never more than 4 BPM in 10 minutes.
+export function djChoose(cands, seeds, n, set, { exclude = new Set(), off = new Set(), untagged = "guess" } = {}) {
+  const rand = DJ.seeded(set.seed);
+  const used = new Set([...seeds].map(songKey));
+  const played = playedAt.get();
+  // the seed songs are playing (or about to): they count as played now
+  for (const t of seeds) if (!played.some(x => x.k === songKey(t))) played.push({ k: songKey(t), a: artistKey(t), at: set.clock });
+  const out = [];
+  let prev = [...seeds].reverse().find(t => t?.f?.bpm) || seeds[seeds.length - 1] || null;
+  const seedStyles = [...new Set(seeds.flatMap(DJ.stylesOf))];
+  const pool = cands.filter(c => c?.id && !exclude.has(c.id));
+  let at = set.clock;
+  // a new set: the first pick starts when the seed song ends
+  const last = seeds[seeds.length - 1];
+  if (at === set.startAt && last) at += Math.max(60, (last.secs || 240) - 40) * 1000;
+  while (out.length < n) {
+    const share = (at - set.startAt) / (set.minutes * 60e3);
+    const energy = DJ.targetEnergy(Math.max(0, share));
+    const r = DJ.pick(prev, pool.filter(c => !used.has(songKey(c))), {
+      at, energy, tempo: set.target || prev?.f?.bpm || 0, played, off, lastJump: set.lastJump, rand, untagged,
+      songKey, artistKey, seedStyles: prev ? null : seedStyles,
+    });
+    if (!r) break;
+    const c = r.c;
+    c.dj = { energy: Math.round(energy * 10) / 10, tier: r.tier, bridge: r.bridge, score: Math.round(r.score * 100) / 100, parts: r.p };
+    out.push(c); used.add(songKey(c));
+    played.push({ k: songKey(c), a: artistKey(c), at });
+    if (r.jump) set.lastJump = at;
+    at += Math.max(60, (c.secs || 240) - 40) * 1000;   // (the blend overlaps the end a little)
+    // the set's tempo: from the first measured song; then it builds by its step, at most 4 BPM in 10 minutes
+    if (!set.target && c.f?.bpm) { set.target = c.f.bpm; set.max = set.max || c.f.bpm * 1.15; }
+    else if (set.target) {
+      set.log = (set.log || []).filter(x => at - x.at < 10 * 60e3);
+      const floor = set.log.length ? Math.min(...set.log.map(x => x.bpm)) : set.target;
+      set.target = Math.min(set.max, set.target + set.step, floor + 4);
+    }
+    (set.log = set.log || []).push({ at, bpm: set.target });
+    prev = c;
+  }
+  set.clock = at;
+  return out;
+}
+
 // ── tempo, key and energy (only for songs the server's scan has measured: t.f) ──
 // 0 = same tempo, also counting half and double time; 0.09 is about 6%
 export const tempoGap = (a, b) => { const r = Math.log2(a / b); return Math.min(Math.abs(r), Math.abs(r - 1), Math.abs(r + 1)); };
@@ -69,8 +124,10 @@ export const TEMPOS = { chill: [80, 95], groove: [95, 118], upbeat: [118, 135], 
 const NEAR = Math.log2(1.04), WIDE = Math.log2(1.08);
 // A set's tempo: where it is now, how much it climbs after each song, and where it stops
 export function newSet(bpm, range) {
-  if (range) return { target: range[0], step: (range[1] - range[0]) / 24, max: range[1], own: true };
-  return { target: bpm || 0, step: 0.7, max: bpm ? bpm * 1.15 : 0 };
+  // (startAt/clock/minutes/seed: the Auto DJ's energy curve runs over a 2-hour set, then carries on)
+  const dj = { startAt: Date.now(), clock: Date.now(), minutes: 120, seed: Math.floor(Math.random() * 2 ** 31), lastJump: 0 };
+  if (range) return { target: range[0], step: (range[1] - range[0]) / 24, max: range[1], own: true, ...dj };
+  return { target: bpm || 0, step: 0.7, max: bpm ? bpm * 1.15 : 0, ...dj };
 }
 
 // How well a candidate fits the seeds (higher is better)
@@ -190,7 +247,8 @@ export function choose(cands, seeds, n, { exclude = new Set(), rand = Math.rando
 
 // api(path) -> Jellyfin JSON; q(obj) -> query string
 // facts(keys) -> the scan's rows for those song keys (or null when the function can't say)
-export function makeEngine({ api, uid, lib, q, facts: fetchFacts }) {
+// dj(): the Auto DJ's options when it should pick ({ off, untagged }), or null (the jukebox's own picks)
+export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => null }) {
   const items = async extra => (await api(`/Items?${q({ userId: uid(), ParentId: lib(), Recursive: "true", IncludeItemTypes: "Audio", Fields: FIELDS, EnableUserData: "true", ...extra })}`)).Items.map(track);
   const decadeYears = y => Array.from({ length: 10 }, (_, i) => Math.floor(y / 10) * 10 + i).join(",");
 
@@ -237,8 +295,28 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts }) {
     return list;
   }
 
+  // The library's genre names grouped by the Auto DJ style they suggest (asked once)
+  let genreStyles = null;
+  async function stylePool(seeds) {
+    if (!DJ.styles().length) return [];
+    if (!genreStyles) {
+      genreStyles = new Map();
+      try {
+        const r = await api(`/MusicGenres?${q({ userId: uid(), ParentId: lib(), Recursive: "true", Limit: 2000 })}`);
+        for (const g of r.Items ?? []) { const st = DJ.guessStyle([g.Name]); if (st && !/[|,]/.test(g.Name)) (genreStyles.get(st) || genreStyles.set(st, []).get(st)).push(g.Name); }
+      } catch { /* no pool: the other candidates still come */ }
+    }
+    const want = new Set(seeds.flatMap(DJ.stylesOf));
+    for (const st of [...want]) for (const n of DJ.styleInfo(st)?.near || []) want.add(n);
+    const names = [...want].flatMap(st => genreStyles.get(st) || []).slice(0, 60);
+    if (!names.length) return [];
+    return items({ Genres: names.join("|"), SortBy: "Random", Limit: 300 });
+  }
+
   async function candidates(seeds, withTempo = false) {
     const jobs = [];
+    // the Auto DJ: songs of the same and neighbouring styles from the whole library
+    if (dj()) jobs.push(stylePool(seeds));
     // with a set tempo, a bigger random pick from the whole library, so enough songs fit the tempo
     if (withTempo) jobs.push(items({ SortBy: "Random", Limit: 300 }));
     for (const s of seeds.slice(-2)) jobs.push(api(`/Items/${encodeURIComponent(s.id)}/InstantMix?${q({ userId: uid(), Limit: 80, Fields: FIELDS, EnableUserData: "true" })}`).then(r => r.Items.map(track)));
@@ -270,6 +348,7 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts }) {
       const all = await candidates(seeds, tempo);
       if (!tempo) return choose(all, seeds, n, { exclude: ex });
       if (fresh || !set) set = newSet(seedBpm(seeds));
+      if (measuredOnly && dj()) return djChoose(all, seeds, n, set, { exclude: ex, ...dj() });
       return choose(all, seeds, n, { exclude: ex, tempo: set, measuredOnly });
     },
     // Songs from one decade, mixed so no artist comes twice in a row
@@ -287,7 +366,10 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts }) {
       const top = [...own].sort((a, b) => (measuredOnly ? !!b.f?.bpm - !!a.f?.bpm : 0) || b.plays - a.plays || (b.fav - a.fav));
       const seeds = top.slice(0, 1);
       set = newSet(seedBpm(seeds));
-      const more = choose(await candidates([...seeds, ...top.slice(1, 2)], true), seeds, n - seeds.length, { exclude: new Set(seeds.map(s => s.id)), tempo: set, measuredOnly });
+      const cands = await candidates([...seeds, ...top.slice(1, 2)], true);
+      const more = measuredOnly && dj()
+        ? djChoose([...cands, ...own], seeds, n - seeds.length, set, { exclude: new Set(seeds.map(s => s.id)), ...dj() })
+        : choose(cands, seeds, n - seeds.length, { exclude: new Set(seeds.map(s => s.id)), tempo: set, measuredOnly });
       return [...seeds, ...more];
     },
     // "Pick for me": random songs from the whole library, without the duplicate copies.
@@ -301,6 +383,7 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts }) {
         if (inRange.length < 5) return null;
         set = newSet(0, range);
       } else set = newSet(0);
+      if (measuredOnly && dj()) return djChoose(got, [], n, set, dj());
       return choose(got, [], n, { tempo: set, measuredOnly });
     },
   };

@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<title>Track Check · Déise Media</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="/members/members.css">
+<style>
+.tc{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:980px){.tc{grid-template-columns:1fr}}
+.tc h1{margin:0 0 4px}
+.tc .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.tc .bar input[type=search]{flex:1;min-width:180px}
+.seg button{padding:6px 12px;border-radius:999px;border:1px solid #6a3a2a;background:#2a0d12;color:#f6ead2;font:inherit;font-size:13px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#d6aa52;color:#1c0609;border-color:#d6aa52}
+.tl{list-style:none;margin:0;padding:0;max-height:70vh;overflow:auto;border:1px solid #4a1a20;border-radius:12px}
+.tl li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 10px;border-bottom:1px solid #3a1018;cursor:pointer;font-size:14px}
+.tl li:hover,.tl li.on{background:#3a1018}
+.tl .nm b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl .nm small{color:#c9b38a}
+.tl .facts{font-size:12px;color:#c9b38a;text-align:right;white-space:nowrap}
+.why{display:inline-block;margin:2px 4px 0 0;padding:1px 7px;border-radius:999px;background:#5a1a22;color:#ffd7a8;font-size:11px}
+.why.ok{background:#1f4a2a;color:#bff0c8}
+.why.soft{background:#3a2a20;color:#c9b38a}
+.tl input[type=checkbox],.ctl input[type=checkbox],.nb input[type=checkbox],.styles td > input[type=checkbox]{width:16px;height:16px;padding:0;margin:0 4px 0 0}
+.ctl input[type=range]{flex:1;min-width:140px}
+.guess{font-style:italic;opacity:.8}
+.panel{background:#2a0d12;border:1px solid #4a1a20;border-radius:14px;padding:16px;position:sticky;top:10px}
+.panel h2{margin:0 0 2px;font-size:20px}
+.panel .sub{color:#c9b38a;font-size:13px;margin:0 0 10px}
+canvas.wave{width:100%;height:110px;display:block;background:#140407;border-radius:8px;cursor:pointer}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.ctl label{font-size:13px;color:#c9b38a}
+.ctl input[type=number]{width:90px}
+.ctl select{max-width:190px}
+.sm{padding:5px 10px;border-radius:8px;border:1px solid #6a3a2a;background:#3a1018;color:#f6ead2;font:inherit;font-size:13px;cursor:pointer}
+.sm.big{padding:8px 14px;font-size:14px}
+.sm.gold{background:#d6aa52;color:#1c0609;border-color:#d6aa52}
+.sm[aria-pressed=true]{background:#d6aa52;color:#1c0609}
+.grid2{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;margin:10px 0}
+.grid2 > span{font-size:13px;color:#c9b38a}
+.bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;background:#3a1018;border-radius:10px;margin:8px 0}
+.styles table{width:100%;border-collapse:collapse;font-size:13px}
+.styles td,.styles th{padding:4px;border-bottom:1px solid #3a1018;vertical-align:top;text-align:left}
+.styles input{width:100%;box-sizing:border-box}
+.styles input.n{width:56px}
+.nb{display:flex;flex-wrap:wrap;gap:3px}
+.nb label{font-size:11px;background:#3a1018;padding:1px 6px;border-radius:999px;white-space:nowrap}
+.muted{color:#c9b38a}
+</style>
+</head>
+<body>
+<div id="app" hidden>
+  <main>
+    <div class="wrap">
+      <section class="tc" id="tc"><p>Loading…</p></section>
+      <section class="card styles" id="stylesc" hidden style="margin-top:20px"></section>
+    </div>
+  </main>
+</div>
+<audio id="pa" crossorigin="anonymous" preload="auto"></audio>
+<audio id="pb" crossorigin="anonymous" preload="auto"></audio>
+<script type="module">
+// Track Check: the owner's page for putting right what the server's scan measured (spec of 20 Dec 2026).
+// Songs that need a look come first: no style, key under 0.6 sure, a drifting beat, or a BPM outside the
+// style's usual range. Hand values are kept in their own table, so a new scan never undoes one.
+import { startRoom, state, jf, $, esc, say, call } from "/members/members.js";
+import * as DJ from "/members/sounds/dj.js";
+import { songKey, track } from "/members/sounds/engine.js";
+import { makeMixer } from "/members/sounds/mixer.js";
+
+const MUSIC_LIBRARY = "7e64e319657a9516ec78490da03edccb";
+let data = null, rows = [], fixes = new Map(), untagged = "guess", view = "look", find = "", shown = 150, cur = null;
+const picked = new Set();
+const lib = () => data?.music?.library || MUSIC_LIBRARY;
+const q = o => new URLSearchParams(o).toString();
+const mins = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const KEYS = [...Array(12)].flatMap((_, i) => [`${i + 1}A`, `${i + 1}B`]);
+
+// a scan row [k, len, bpm, conf, bar, key, keyc, e10, steady, wander, artist, title, genre, hasSections, keyFrom] as a song
+function songOf(r) {
+  const [k, len, bpm, conf, bar, mkey, kc, e10, steady, wander, a, t, g, sec, kf] = r;
+  const fx = fixes.get(k);
+  const f = { k, len, bpm, bpm_conf: conf, bar, beat: bar, mkey, key_conf: kc, e10, steady, wander, sec: !!sec, kf };
+  const song = { k, artist: a || k.split("|")[0], name: t || k.split("|")[1], named: !!(a || t), genres: g ? String(g).split(/\s*[;/,]\s*/) : [], secs: len, f, scan: { ...f }, fix: fx };
+  if (fx) applyFix(song, fx);
+  return song;
+}
+function applyFix(s, x) {
+  const f = s.f;
+  if (x.bpm) f.bpm = x.bpm;
+  if (x.bar != null) { f.bar = x.bar; f.beat = x.bar; }
+  if (x.bpm || x.bar != null || x.checked) f.bpm_conf = 1;   // checked by ear
+  if (x.mkey === "?") { f.mkey = null; f.key_conf = 0; } else if (x.mkey) { f.mkey = x.mkey; f.key_conf = 1; f.keyHand = true; }
+  if (x.energy) f.e10 = x.energy;
+  for (const c of ["style", "style2", "cue_in", "cue_out", "skip"]) if (x[c] != null) f[c] = x[c];
+  if (x.steady != null) f.steady = x.steady;
+}
+// why a song needs a look (empty = fine). The soft ones are only shown: a style guessed from the genre
+// tags, and songs the new scan hasn't reached yet (their key is from the old scan)
+const SOFT = new Set(["style guessed", "not rescanned yet", "key from old scan"]);
+function reasons(s) {
+  const f = s.f, out = [];
+  if (s.fix?.checked) return out;
+  const st = DJ.styleOf(s);
+  if (!f.style) out.push(st ? "style guessed" : "no style");
+  if (!DJ.keyKnown(f)) out.push(f.kf === "np" ? "key from old scan" : "key unsure");
+  if (f.steady === false) out.push("beat drifts");
+  if (f.steady == null) out.push("not rescanned yet");
+  const rng = DJ.styleInfo(st)?.bpm;
+  if (rng && f.bpm && (f.bpm < rng[0] * 0.92 || f.bpm > rng[1] * 1.08)) out.push(`BPM outside ${DJ.styleInfo(st).name}`);
+  if ((f.bpm_conf ?? 1) < 0.1) out.push("beat unclear");
+  return out;
+}
+
+async function loadAll() {
+  $("tc").innerHTML = `<p>Loading every measured song…</p>`;
+  const st = await call("music-styles");
+  DJ.setStyles(st.styles || []); untagged = st.untagged || "guess";
+  rows = []; fixes = new Map();
+  for (let page = 0; page < 30; page++) {
+    const r = await call("track-all", { page });
+    if (r.fixes) for (const x of r.fixes) fixes.set(x.k, x);
+    rows.push(...r.rows);
+    $("tc").innerHTML = `<p>Loading every measured song… ${rows.length.toLocaleString("en-IE")}</p>`;
+    if (!r.more) break;
+  }
+  drawPage();
+}
+
+let songs = [];
+function filtered() {
+  const w = find.toLowerCase().split(/\s+/).filter(Boolean);
+  return songs.filter(s => {
+    if (w.length && !w.every(x => `${s.artist} ${s.name} ${s.k}`.toLowerCase().includes(x))) return false;
+    if (view === "look") return s.why.some(x => !SOFT.has(x));
+    if (view === "nostyle") return !s.f.style;
+    if (view === "checked") return !!s.fix?.checked;
+    if (view === "hand") return !!s.fix;
+    return true;
+  }).sort((a, b) => view === "look" ? b.why.length - a.why.length || a.artist.localeCompare(b.artist) : a.artist.localeCompare(b.artist) || a.name.localeCompare(b.name));
+}
+function drawPage() {
+  songs = rows.map(songOf);
+  for (const s of songs) s.why = reasons(s);
+  const look = songs.filter(s => s.why.some(x => !SOFT.has(x))).length;
+  const re = songs.filter(s => s.f.steady != null).length;
+  $("tc").innerHTML = `
+  <div>
+    <h1>Track Check</h1>
+    <p class="muted">${songs.length.toLocaleString("en-IE")} songs measured · ${re.toLocaleString("en-IE")} by the new scan · ${look.toLocaleString("en-IE")} need a look · ${fixes.size} fixed by hand. <a href="/members/sounds/">Back to the jukebox</a> · <button class="linkbtn" id="stylesb" type="button">Styles list</button></p>
+    <div class="bar"><span class="seg" role="group" aria-label="Show">${[["look", "Need a look"], ["nostyle", "No style set"], ["hand", "Fixed by hand"], ["checked", "Checked"], ["all", "All"]].map(([v, l]) => `<button type="button" data-view="${v}" aria-pressed="${v === view}">${l}</button>`).join("")}</span>
+      <input type="search" id="find" placeholder="Artist or title" value="${esc(find)}" aria-label="Find a song"></div>
+    <div class="bulk" id="bulk" hidden></div>
+    <ul class="tl" id="tl"></ul>
+  </div>
+  <aside class="panel" id="panel"><p class="muted">Pick a song to check it: listen with a click on every beat, fix the BPM, the first downbeat, the key, energy and style, and try a blend into what the DJ would play next.</p>
+  <p class="muted">Songs scanned before the new scan show as <i>artist|title</i> without spaces until the new scan reaches them (it measures again overnight), and only songs with names can be played here.</p></aside>`;
+  drawList();
+}
+function drawList() {
+  const list = filtered(), part = list.slice(0, shown);
+  $("tl").innerHTML = part.map(s => {
+    const st = DJ.styleOf(s), si = DJ.styleInfo(st);
+    return `<li data-k="${esc(s.k)}"${cur?.k === s.k ? ` class="on"` : ""}><input type="checkbox" aria-label="Select ${esc(s.name)}" data-pick="${esc(s.k)}"${picked.has(s.k) ? " checked" : ""}>
+      <span class="nm"><b>${esc(s.name)}</b><small>${esc(s.artist)}${s.genres.length ? ` · ${esc(s.genres.join(", "))}` : ""}</small><br>${s.why.map(w => `<span class="why${SOFT.has(w) ? " soft" : ""}">${esc(w)}</span>`).join("")}${s.fix?.checked ? `<span class="why ok">checked</span>` : ""}</span>
+      <span class="facts">${s.f.bpm ? s.f.bpm.toFixed(1) : "–"} BPM · ${esc(s.f.mkey || "?")}${DJ.keyKnown(s.f) ? "" : "?"} · E${s.f.e10 ?? "–"}<br><span class="${s.f.style ? "" : "guess"}">${esc(si?.name || "no style")}</span></span></li>`;
+  }).join("") + (list.length > shown ? `<li><button class="sm" id="more" type="button">Show more (${(list.length - shown).toLocaleString("en-IE")} left)</button></li>` : "")
+    + (!list.length ? `<li><span></span><span class="muted">Nothing here.</span></li>` : "");
+  drawBulk();
+}
+function drawBulk() {
+  const b = $("bulk"); if (!b) return;
+  b.hidden = !picked.size;
+  if (!picked.size) return;
+  b.innerHTML = `<b>${picked.size} selected</b>
+    <label>Style <select id="bst"><option value="">…</option>${DJ.styles().map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("")}</select></label>
+    <button class="sm gold" id="bsave" type="button">Set style</button><button class="sm" id="bcheck" type="button">Mark checked</button>
+    <button class="sm" id="ball" type="button">Select all shown</button><button class="sm" id="bnone" type="button">Clear</button><span class="msg" id="bm"></span>`;
+}
+
+document.addEventListener("click", async e => {
+  const t = e.target;
+  if (t.matches("[data-view]")) { view = t.dataset.view; shown = 150; drawPage(); return; }
+  if (t.id === "more") { shown += 300; drawList(); return; }
+  if (t.id === "stylesb") { drawStyles(); $("stylesc").scrollIntoView({ behavior: "smooth" }); return; }
+  if (t.matches("[data-pick]")) { t.checked ? picked.add(t.dataset.pick) : picked.delete(t.dataset.pick); drawBulk(); return; }
+  if (t.id === "ball") { filtered().slice(0, shown).forEach(s => picked.add(s.k)); drawList(); return; }
+  if (t.id === "bnone") { picked.clear(); drawList(); return; }
+  if (t.id === "bsave" || t.id === "bcheck") {
+    const fix = t.id === "bsave" ? { style: $("bst").value || null } : { checked: true };
+    if (t.id === "bsave" && !fix.style) return say($("bm"), "Pick a style first.", true);
+    say($("bm"), "Saving…");
+    try {
+      const keys = [...picked];
+      await call("track-fix", { keys, fix });
+      for (const k of keys) fixes.set(k, { ...(fixes.get(k) || { k }), ...fix });
+      picked.clear(); drawPage();
+    } catch (err) { say($("bm"), err.message, true); }
+    return;
+  }
+  const li = t.closest(".tl li[data-k]");
+  if (li && !t.matches("input")) { const s = songs.find(x => x.k === li.dataset.k); if (s) openSong(s); }
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "find") { find = e.target.value; shown = 150; clearTimeout(drawList.t); drawList.t = setTimeout(drawList, 200); }
+});
+
+// ── one song ──
+const A = $("pa"), B = $("pb");
+let ctx = null, mixer = null, clickOn = true, clickTimer = 0, nextClick = 0, waveCache = new Map(), taps = [];
+function audioCtx() {
+  if (ctx) return ctx;
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  mixer = makeMixer({ ctx: () => ctx, out: () => ctx.destination, decks: [A, B] });
+  mixer.channel(A); mixer.channel(B);
+  return ctx;
+}
+async function itemFor(s) {
+  if (s.id) return s.id;
+  if (!s.named) return null;
+  const words = s.name.replace(/[^\p{L}\p{N}' ]+/gu, " ").trim().split(/\s+/).slice(0, 5).join(" ");
+  const r = await jf.api(`/Items?${q({ userId: jf.session.userId, ParentId: lib(), Recursive: "true", IncludeItemTypes: "Audio", SearchTerm: words, Limit: 60, Fields: "Genres" })}`);
+  const hit = (r.Items || []).map(track).filter(t => songKey(t) === s.k).sort((a, b) => Math.abs(a.secs - s.secs) - Math.abs(b.secs - s.secs))[0];
+  s.id = hit?.id || null;
+  return s.id;
+}
+const streamUrl = (id, dev = "") => `${jf.session.server}/Audio/${encodeURIComponent(id)}/universal?${q({
+  UserId: jf.session.userId, DeviceId: jf.deviceId() + "-check" + dev, MaxStreamingBitrate: "320000",
+  Container: "opus,webm|opus,mp3,aac,m4a|aac,m4b|aac,flac,webma,webm|webma,wav,ogg",
+  TranscodingContainer: "mp3", TranscodingProtocol: "http", AudioCodec: "mp3", ApiKey: jf.session.token })}`;
+
+function openSong(s) {
+  cur = s; stopAll();
+  document.querySelectorAll(".tl li.on").forEach(x => x.classList.remove("on"));
+  document.querySelector(`.tl li[data-k="${CSS.escape(s.k)}"]`)?.classList.add("on");
+  const f = s.f, x = s.fix || {};
+  const stOpts = (v, none) => `<option value="">${none}</option>` + DJ.styles().map(st => `<option value="${esc(st.id)}"${v === st.id ? " selected" : ""}>${esc(st.name)}</option>`).join("");
+  const guess = DJ.guessStyle(s.genres);
+  $("panel").innerHTML = `
+    <h2>${esc(s.name)}</h2><p class="sub">${esc(s.artist)} · ${mins(s.secs)}${s.genres.length ? ` · ${esc(s.genres.join(", "))}` : ""}</p>
+    <canvas class="wave" id="wv" width="900" height="110" aria-label="Track picture with the beat grid: click to jump there"></canvas>
+    <div class="ctl"><button class="sm big gold" id="play" type="button">▶ Play</button><button class="sm" id="click" type="button" aria-pressed="${clickOn}">Click on beats</button>
+      <span class="muted" id="ppos">0:00</span><span class="msg" id="pm"></span></div>
+    <div class="grid2">
+      <span>BPM</span><div class="ctl"><input type="number" id="bpm" step="0.01" min="40" max="250" value="${f.bpm ? +f.bpm.toFixed(2) : ""}"><button class="sm" data-bpm="2" type="button">×2</button><button class="sm" data-bpm="0.5" type="button">÷2</button><button class="sm" id="tap" type="button">Tap</button><span class="muted" id="tapm">scan: ${s.scan.bpm ? s.scan.bpm.toFixed(2) : "–"}${s.scan.bpm_conf != null ? ` (sure ${Math.round(s.scan.bpm_conf * 100)}%)` : ""}</span></div>
+      <span>First downbeat</span><div class="ctl"><button class="sm" data-nudge="-beat" type="button">−1 beat</button><button class="sm" data-nudge="-0.01" type="button">−10 ms</button><input type="number" id="bar" step="0.001" min="0" value="${f.bar != null ? f.bar.toFixed(3) : ""}"><button class="sm" data-nudge="0.01" type="button">+10 ms</button><button class="sm" data-nudge="beat" type="button">+1 beat</button></div>
+      <span>Key</span><div class="ctl"><select id="key"><option value="">scan: ${esc(s.scan.mkey || "?")} (${Math.round((s.scan.key_conf || 0) * 100)}% sure${s.scan.kf === "np" ? ", old scan" : ""})</option><option value="?"${x.mkey === "?" ? " selected" : ""}>Unknown (blend short)</option>${KEYS.map(k => `<option${x.mkey === k ? " selected" : ""}>${k}</option>`).join("")}</select></div>
+      <span>Energy</span><div class="ctl"><input type="range" id="en" min="1" max="10" step="1" value="${f.e10 ?? 5}" aria-label="Energy 1 to 10"><b id="env">${f.e10 ?? "–"}</b><span class="muted">scan: ${s.scan.e10 ?? "–"}</span></div>
+      <span>Style</span><div class="ctl"><select id="st">${stOpts(x.style, guess ? `guess: ${DJ.styleInfo(guess)?.name}` : "none")}</select><select id="st2" aria-label="Second style (a bridge between two styles)">${stOpts(x.style2, "no second style")}</select></div>
+      <span>Beat</span><div class="ctl"><select id="stdy"><option value="">scan: ${s.scan.steady == null ? "not checked yet" : s.scan.steady ? `steady (${s.scan.wander} ms)` : `drifts (${s.scan.wander} ms)`}</option><option value="1"${x.steady === true ? " selected" : ""}>Steady (beat-match it)</option><option value="0"${x.steady === false ? " selected" : ""}>Drifts (never beat-match)</option></select></div>
+      <span>Mix cues (bars)</span><div class="ctl"><label>in <input type="number" id="cin" min="0" step="1" value="${x.cue_in ?? ""}" placeholder="intro"></label><label>out <input type="number" id="cout" min="0" step="1" value="${x.cue_out ?? ""}" placeholder="outro"></label></div>
+      <span></span><div class="ctl"><label><input type="checkbox" id="skip"${x.skip ? " checked" : ""}> The DJ never plays this</label></div>
+    </div>
+    <div class="ctl"><button class="sm big gold" id="save" type="button">Save and mark checked</button><button class="sm" id="save2" type="button">Save</button><button class="sm" id="clear" type="button">Back to the scan's values</button><span class="msg" id="sm"></span></div>
+    <div class="ctl"><button class="sm big" id="blend" type="button">▶ Test blend into the DJ's next pick</button><span class="muted" id="bmx"></span></div>`;
+  drawWave();
+  if (s.named) { itemFor(s).catch(() => {}); }
+}
+const val = id => $(id)?.value;
+function current() {
+  // the panel's values as the song would play with them (for the click and the picture)
+  const s = cur; if (!s) return null;
+  const bpm = +val("bpm") || s.scan.bpm, bar = val("bar") !== "" ? +val("bar") : s.scan.bar;
+  return { bpm, bar };
+}
+async function waveOf(s) {
+  if (waveCache.has(s.k)) return waveCache.get(s.k);
+  try { const r = await call("music-wave", { k: s.k, len: s.secs }); waveCache.set(s.k, r.wave || null); return r.wave || null; }
+  catch { return null; }
+}
+async function drawWave() {
+  const s = cur, cv = $("wv"); if (!s || !cv) return;
+  const wv = await waveOf(s); if (cur !== s) return;
+  const g = cv.getContext("2d"), W = cv.width, H = cv.height, len = s.secs || 1;
+  g.clearRect(0, 0, W, H);
+  const B36 = "0123456789abcdefghijklmnopqrstuvwxyz";
+  if (wv) {
+    const n = wv.length >> 1, bw = W / n;
+    for (let i = 0; i < n; i++) {
+      const l = B36.indexOf(wv[2 * i]) / 35, b = B36.indexOf(wv[2 * i + 1]) / 35;
+      g.fillStyle = "#7a4a2a"; g.fillRect(i * bw, H * (1 - l), bw - 0.5, H * l);
+      g.fillStyle = "#d6aa52"; g.fillRect(i * bw, H * (1 - b * l), bw - 0.5, H * b * l);
+    }
+  }
+  const c = current();
+  if (c?.bpm && c.bar != null) {
+    const barLen = 240 / c.bpm;
+    let n = Math.ceil(-c.bar / barLen);
+    for (let t = c.bar + n * barLen; t < len; t += barLen, n++) {
+      const x = t / len * W;
+      g.fillStyle = n === 0 ? "#7fe0a0" : n % 16 === 0 ? "#ffffffcc" : n % 8 === 0 ? "#ffffff77" : "#ffffff22";
+      g.fillRect(x, 0, n % 8 === 0 ? 2 : 1, H);
+    }
+    // the mix cues set by hand: in (blue), out (red)
+    for (const [id, col] of [["cin", "#4fc3f7"], ["cout", "#ff5a5a"]]) {
+      if (val(id) === "" || val(id) == null) continue;
+      g.fillStyle = col; g.fillRect((c.bar + +val(id) * barLen) / len * W, 0, 3, H);
+    }
+  }
+  if (!A.paused || A.currentTime) { g.fillStyle = "#fff"; g.fillRect(A.currentTime / len * W, 0, 2, H); }
+}
+
+// play with a click: soft on every beat, louder on the "1" of each bar (scheduled on the audio clock)
+function scheduleClicks() {
+  const c = current(); if (!c?.bpm || c.bar == null || A.paused || !clickOn) return;
+  const beat = 60 / c.bpm, now = A.currentTime, ahead = 0.25;
+  if (!nextClick || nextClick < now - 0.05 || nextClick > now + 2) nextClick = c.bar + Math.ceil((now - c.bar) / beat) * beat;
+  while (nextClick < now + ahead) {
+    const when = ctx.currentTime + (nextClick - now) / (A.playbackRate || 1);
+    const n = Math.round((nextClick - c.bar) / beat), one = ((n % 4) + 4) % 4 === 0;
+    const o = ctx.createOscillator(), gn = ctx.createGain();
+    o.frequency.value = one ? 1760 : 1100; gn.gain.setValueAtTime(one ? 0.5 : 0.18, when); gn.gain.exponentialRampToValueAtTime(0.001, when + 0.05);
+    o.connect(gn); gn.connect(ctx.destination); o.start(when); o.stop(when + 0.06);
+    nextClick += beat;
+  }
+}
+function stopAll() {
+  clearInterval(clickTimer); clickTimer = 0; nextClick = 0;
+  for (const d of [A, B]) { d.pause(); }
+  if (mixer) { mixer.reset(A); mixer.reset(B); mixer.setX(0); }
+  if ($("play")) $("play").textContent = "▶ Play";
+}
+async function play(at = null) {
+  const s = cur; if (!s) return;
+  if (!s.named) return say($("pm"), "This song's name arrives with the new scan: try again after it has been rescanned.", true);
+  audioCtx(); if (ctx.state === "suspended") await ctx.resume();
+  if (!A.paused && at == null) { stopAll(); return; }
+  say($("pm"), "Finding the song…");
+  const id = await itemFor(s).catch(() => null);
+  if (!id) return say($("pm"), "Couldn't find this song in the library.", true);
+  say($("pm"), "");
+  mixer.on = true; mixer.setX(0); mixer.reset(A);
+  if (A.dataset.id !== id) { A.src = streamUrl(id); A.dataset.id = id; }
+  if (at != null) { try { A.currentTime = at; } catch {} }
+  nextClick = 0;
+  await A.play().catch(err => say($("pm"), "Couldn't play: " + err.message, true));
+  $("play").textContent = "❚❚ Pause";
+  clearInterval(clickTimer);
+  clickTimer = setInterval(() => { scheduleClicks(); if ($("ppos")) $("ppos").textContent = mins(A.currentTime); drawWave(); }, 60);
+}
+
+document.addEventListener("click", async e => {
+  const t = e.target, s = cur;
+  if (!s) return;
+  if (t.id === "play") return play();
+  if (t.id === "click") { clickOn = !clickOn; t.setAttribute("aria-pressed", String(clickOn)); nextClick = 0; return; }
+  if (t.id === "wv") { const r = t.getBoundingClientRect(); return play((e.clientX - r.left) / r.width * s.secs); }
+  if (t.dataset.bpm) { const v = +val("bpm") * +t.dataset.bpm; if (v) $("bpm").value = +v.toFixed(2); nextClick = 0; drawWave(); return; }
+  if (t.dataset.nudge) {
+    const c = current(), step = t.dataset.nudge.endsWith("beat") ? 60 / c.bpm * (t.dataset.nudge[0] === "-" ? -1 : 1) : +t.dataset.nudge;
+    $("bar").value = Math.max(0, (c.bar || 0) + step).toFixed(3); nextClick = 0; drawWave(); return;
+  }
+  if (t.id === "tap") {
+    const now = performance.now();
+    if (taps.length && now - taps[taps.length - 1] > 2000) taps = [];
+    taps.push(now);
+    if (taps.length >= 2) {
+      const gaps = taps.slice(1).map((v, i) => v - taps[i]).sort((a, b) => a - b);
+      const bpm = DJ.normBpm(60000 / gaps[gaps.length >> 1]);
+      $("tapm").textContent = `tapped ${bpm.toFixed(1)} (${taps.length} taps${taps.length < 8 ? `: ${8 - taps.length} more` : ""})`;
+      if (taps.length >= 8) { $("bpm").value = bpm.toFixed(2); taps = []; nextClick = 0; drawWave(); }
+    } else $("tapm").textContent = "tap along: 8 taps";
+    return;
+  }
+  if (t.id === "save" || t.id === "save2" || t.id === "clear") {
+    say($("sm"), "Saving…");
+    try {
+      if (t.id === "clear") {
+        await call("track-fix", { k: s.k, clear: true });
+        fixes.delete(s.k);
+      } else {
+        const num = (id, scan) => { const v = val(id); return v === "" || (scan != null && Math.abs(+v - scan) < 1e-6) ? null : +v; };
+        const fix = {
+          bpm: num("bpm", s.scan.bpm), bar: num("bar", s.scan.bar), mkey: val("key") || null, energy: +val("en") !== s.scan.e10 ? +val("en") : null,
+          style: val("st") || null, style2: val("st2") || null, cue_in: val("cin") === "" ? null : +val("cin"), cue_out: val("cout") === "" ? null : +val("cout"),
+          steady: val("stdy") === "" ? null : val("stdy") === "1", skip: $("skip").checked, checked: t.id === "save" ? true : !!s.fix?.checked,
+        };
+        const r = await call("track-fix", { k: s.k, fix });
+        fixes.set(s.k, r.fix || { k: s.k, ...fix });
+      }
+      const i = rows.findIndex(r => r[0] === s.k);
+      const k = s.k;
+      songs = rows.map(songOf); for (const x of songs) x.why = reasons(x);
+      say($("sm"), t.id === "clear" ? "Back to the scan's values." : "Saved. The DJ uses it from the next song it looks at.");
+      cur = songs.find(x => x.k === k) || cur; cur.id = s.id;
+      drawList();
+      if (t.id === "save") {
+        // on to the next song that needs a look
+        const list = filtered(), nx = list.find(x => x.k !== k);
+        if (view === "look" && nx && i >= 0) setTimeout(() => openSong(nx), 700);
+      }
+    } catch (err) { say($("sm"), err.message, true); }
+    return;
+  }
+  if (t.id === "blend") return testBlend();
+});
+document.addEventListener("input", e => {
+  if (["bpm", "bar", "cin", "cout"].includes(e.target.id)) { nextClick = 0; drawWave(); }
+  if (e.target.id === "en") $("env").textContent = e.target.value;
+});
+
+// Test blend: 16 bars from this song into the song the DJ would most likely pick next, as the decks do it
+async function testBlend() {
+  const s = cur;
+  stopAll();
+  const say2 = (m, bad) => say($("bmx"), m, bad);
+  if (!s.named) return say2("This song's name arrives with the new scan.", true);
+  // this song as the panel has it
+  const a = { ...s, f: { ...s.f, bpm: current().bpm, bar: current().bar, beat: current().bar, mkey: val("key") && val("key") !== "?" ? val("key") : s.f.mkey, keyHand: !!val("key"), e10: +val("en"), style: val("st") || s.f.style, steady: val("stdy") === "" ? s.f.steady : val("stdy") === "1" } };
+  const cands = songs.filter(x => x.k !== s.k && x.named && x.f.bpm);
+  const r = DJ.pick(a, cands, { energy: DJ.energyOf(a), tempo: a.f.bpm, played: [], off: new Set(), untagged, songKey: x => x.k, artistKey: x => x.artist.toLowerCase().replace(/[^a-z0-9]/g, "") });
+  if (!r) return say2("No song in the library fits after this one.", true);
+  const b = r.c, pl = DJ.plan(a, b, { jumpOk: true });
+  say2(`Finding ${b.name} (${b.artist})…`);
+  const [ia, ib] = await Promise.all([itemFor(s), itemFor(b)]).catch(() => []);
+  if (!ia || !ib) return say2("Couldn't find one of the songs in the library.", true);
+  audioCtx(); if (ctx.state === "suspended") await ctx.resume();
+  mixer.on = true; mixer.reset(A); mixer.reset(B); mixer.setX(0);
+  const barA = 240 / a.f.bpm, first = a.f.bar ?? 0;
+  // the blend starts 4 bars into what's heard, on a 16-bar phrase near the end
+  const end = s.secs - 1, bars = pl.type === "blend" ? Math.min(16, pl.bars) : 0;
+  let k = Math.floor((end - bars * barA - first) / barA / 16) * 16; if (k < 4) k = Math.max(4, Math.floor((end - bars * barA - first) / barA));
+  const mixAt = first + k * barA, startA = Math.max(0, mixAt - 4 * barA);
+  const startB = b.f.cue_in != null ? (b.f.bar ?? 0) + b.f.cue_in * 240 / b.f.bpm : Math.max(0, b.f.bar ?? 0);
+  A.src = streamUrl(ia); A.dataset.id = ia; B.src = streamUrl(ib, "b"); B.dataset.id = ib;
+  await Promise.all([A, B].map(d => new Promise(res => { d.addEventListener("loadedmetadata", res, { once: true }); setTimeout(res, 8000); })));
+  try { A.currentTime = startA; B.currentTime = startB; } catch {}
+  B.preservesPitch = true; B.playbackRate = pl.type === "blend" ? pl.rate : 1;
+  if (pl.type === "blend") mixer.step(A, B, 0, { style: bars >= 16 ? "spec" : pl.move }); else mixer.setX(0);
+  await A.play();
+  $("play").textContent = "❚❚ Pause";
+  const kind = pl.type === "blend" ? `a ${bars}-bar blend (${pl.why})` : `${{ nolap: "no overlap", echo: "an echo-out", cut: "a cut" }[pl.type] || pl.type}: ${pl.why}`;
+  say2(`Next pick: ${b.name} (${b.artist}), score ${r.score.toFixed(2)}. Playing ${kind}. The mix starts in 4 bars.`);
+  const t0 = mixAt;
+  clickTimer = setInterval(() => {
+    const p = A.currentTime;
+    if ($("ppos")) $("ppos").textContent = mins(p);
+    if (B.paused && p >= t0 - 0.02) {
+      if (pl.type !== "blend") { mixer.pre(A, 1, "echo", barA / 4); B.play(); mixer.settle(A, B); mixer.toward(B); setTimeout(() => A.pause(), 1500); return; }
+      B.play();
+    }
+    if (!B.paused && pl.type === "blend") {
+      const k = Math.min(1, (p - t0) / (bars * barA));
+      // keep the beats together (as the decks do)
+      const e = B.currentTime - (startB + pl.rate * (p - t0));
+      B.playbackRate = pl.rate * (Math.abs(e) > 0.01 ? 1 - Math.max(-0.02, Math.min(0.02, e / barA)) : 1);
+      mixer.step(A, B, k, { style: bars >= 16 ? "spec" : pl.move });
+      if (k >= 1) { mixer.settle(A, B); A.pause(); clearInterval(clickTimer); say2(`Blend done: now ${b.name}.`); }
+    }
+  }, 50);
+}
+
+// ── the styles list ──
+function drawStyles() {
+  const c = $("stylesc"); c.hidden = false;
+  const list = DJ.styles();
+  c.innerHTML = `<h2>Styles</h2>
+  <p class="muted">Every song gets one style (and can have a second one, which makes it a bridge between two styles). Neighbours blend straight into each other; between styles that aren't neighbours the DJ plays a bridge song first, or echoes out. Half-time styles may mix at half or double tempo with each other. "Genre words" fill in a style for songs nobody has set one for yet, from their genre tags.</p>
+  <table><thead><tr><th>Name</th><th>Neighbours</th><th>Half</th><th>BPM</th><th>Energy</th><th>Genre words (split with |)</th><th></th></tr></thead><tbody>
+  ${list.map((s, i) => `<tr data-i="${i}"><td><input data-f="name" value="${esc(s.name)}"><small class="muted">${esc(s.id)}</small></td>
+    <td><div class="nb">${list.filter(o => o.id !== s.id).map(o => `<label><input type="checkbox" data-near="${esc(o.id)}"${(s.near || []).includes(o.id) ? " checked" : ""}> ${esc(o.name)}</label>`).join("")}</div></td>
+    <td><input type="checkbox" data-f="half"${s.half ? " checked" : ""}></td>
+    <td><input class="n" type="number" data-f="lo" value="${s.bpm?.[0] ?? 60}">–<input class="n" type="number" data-f="hi" value="${s.bpm?.[1] ?? 180}"></td>
+    <td><input class="n" type="number" min="1" max="10" data-f="e" value="${s.e ?? 5}"></td>
+    <td><input data-f="g" value="${esc(s.g || "")}"></td><td><button class="sm" data-del="${i}" type="button">Remove</button></td></tr>`).join("")}
+  </tbody></table>
+  <div class="ctl"><input id="newst" placeholder="New style name"><button class="sm" id="addst" type="button">Add style</button></div>
+  <div class="ctl"><label>Songs with no style: <select id="untag"><option value="guess"${untagged === "guess" ? " selected" : ""}>Use a style guessed from the genre; played only when nothing tagged fits</option><option value="play"${untagged === "play" ? " selected" : ""}>Play them like any other song</option><option value="skip"${untagged === "skip" ? " selected" : ""}>Never play them (the spec's rule)</option></select></label></div>
+  <div class="ctl"><button class="sm big gold" id="savest" type="button">Save styles</button><button class="sm" id="resetst" type="button">Back to the starter list</button><span class="msg" id="stm"></span></div>`;
+}
+function readStyles() {
+  const list = DJ.styles();
+  return [...document.querySelectorAll("#stylesc tbody tr")].map(tr => {
+    const s = list[+tr.dataset.i], f = n => tr.querySelector(`[data-f="${n}"]`);
+    return { id: s.id, name: f("name").value.trim() || s.name, near: [...tr.querySelectorAll("[data-near]:checked")].map(x => x.dataset.near),
+      half: f("half").checked, bpm: [+f("lo").value || 60, +f("hi").value || 180], e: +f("e").value || 5, g: f("g").value.trim() };
+  });
+}
+document.addEventListener("click", async e => {
+  const t = e.target;
+  if (t.dataset.del != null && t.closest("#stylesc")) { const l = readStyles(); l.splice(+t.dataset.del, 1); DJ.setStyles(l); drawStyles(); return; }
+  if (t.id === "addst") {
+    const name = val("newst").trim(); if (!name) return;
+    const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+    const l = readStyles(); if (!id || l.some(s => s.id === id)) return say($("stm"), "That style is there already.", true);
+    l.push({ id, name, near: [], half: false, bpm: [60, 180], e: 5, g: name.toLowerCase() }); DJ.setStyles(l); drawStyles(); return;
+  }
+  if (t.id === "savest" || t.id === "resetst") {
+    say($("stm"), "Saving…");
+    try {
+      const r = await call("styles-save", t.id === "resetst" ? { reset: true } : { styles: readStyles(), untagged: val("untag") });
+      DJ.setStyles(r.styles); untagged = r.untagged; drawStyles(); drawPage();
+      say($("stm"), "Saved. The DJ uses the new list from its next pick.");
+    } catch (err) { say($("stm"), err.message, true); }
+  }
+});
+
+startRoom({
+  room: "sounds",
+  loading: "Getting the track list…",
+  draw(d) {
+    data = d;
+    if (!d.admin) { $("tc").innerHTML = `<p>Track Check is for the Picture House's admins.</p>`; return; }
+    if (!jf.ok) { $("tc").innerHTML = `<p>Connect the player on the <a href="/members/sounds/">Sounds page</a> first, then come back.</p>`; return; }
+    if (!rows.length) loadAll().catch(err => { $("tc").innerHTML = `<p class="msg bad">${esc(/unknown action/i.test(err.message) ? "The members' function hasn't been updated for Track Check yet." : err.message)}</p>`; });
+  },
+});
+</script>
+</body>
+</html>

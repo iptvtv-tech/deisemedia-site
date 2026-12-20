@@ -34,6 +34,9 @@ export function makeMixer({ ctx, out, decks }) {
   const ui = decks.map(() => ({ gain: 0, lo: 0, mid: 0, hi: 0, filt: 0, fader: 1 }));
   const ov = decks.map(() => ({}));   // what an Auto mix is doing to the knobs right now
   let x = 0, on = false, crv = "smooth";
+  // during the Auto DJ's spec blends both crossfader sides stay open and the channel faders do the
+  // fading (equal power), as the spec's bar-by-bar table describes; settle() closes it again
+  let open = false;
   const assign = decks.map((_, s) => s === 0 ? "A" : "B");
   try {
     const saved = JSON.parse(localStorage.getItem("deise-mixer-set") || "null");
@@ -75,6 +78,14 @@ export function makeMixer({ ctx, out, decks }) {
     o.hp.type = "highpass"; o.hp.frequency.value = 10; o.hp.Q.value = 1.1;
     last.connect(o.lp); o.lp.connect(o.hp); o.hp.connect(o.fader);
     o.fader.connect(o.xf); o.xf.connect(bus().gain);
+    // the echo (for the Auto DJ's echo-out): a send from before the fader into a 1-beat delay that feeds
+    // back on itself, returned straight to the master so its tail rings on after the fader is down
+    o.send = c.createGain(); o.send.gain.value = 0;
+    o.delay = c.createDelay(4); o.delay.delayTime.value = 0.5;
+    o.fb = c.createGain(); o.fb.gain.value = 0.55;
+    o.wet = c.createGain(); o.wet.gain.value = 0.8;
+    o.hp.connect(o.send); o.send.connect(o.delay); o.delay.connect(o.fb); o.fb.connect(o.delay);
+    o.delay.connect(o.wet); o.wet.connect(bus().gain);
     // the channel's level meter listens after its fader (before the crossfader), like a real mixer
     o.meter = c.createAnalyser(); o.meter.fftSize = 512; o.buf = new Float32Array(512);
     o.fader.connect(o.meter);
@@ -84,7 +95,7 @@ export function makeMixer({ ctx, out, decks }) {
   }
   // how open a channel's crossfader side is
   function xGain(s) {
-    if (!on) return 1;
+    if (!on || open) return 1;
     const a = assign[s];
     if (a === "THRU") return 1;
     return curve(crv, a === "A" ? x : 1 - x);
@@ -122,7 +133,26 @@ export function makeMixer({ ctx, out, decks }) {
     knob(s, k, v) { ui[s][k] = v; ov[s] = {}; apply(decks[s]); },
     knobs: s => ({ ...ui[s], ...ov[s] }),
     // flat EQ and filter and an open fader for a deck that's about to take a new song (gain stays)
-    reset(d) { const s = side(d); if (s < 0) return; Object.assign(ui[s], { lo: 0, mid: 0, hi: 0, filt: 0, fader: 1 }); ov[s] = {}; apply(d); },
+    reset(d) { const s = side(d); if (s < 0) return; Object.assign(ui[s], { lo: 0, mid: 0, hi: 0, filt: 0, fader: 1 }); ov[s] = {}; apply(d); this.echo(d, false); },
+    // the echo on a deck: on = send into the 1-beat delay (beat in seconds), off = stop sending (the
+    // echoes already in the delay fade away by themselves over about 2 bars)
+    echo(d, on, beat = 0.5) {
+      const o = ch.get(d); if (!o) return;
+      if (on) { const c = ctx(); o.delay.delayTime.setValueAtTime(Math.min(3.9, Math.max(0.05, beat)), c.currentTime); }
+      ramp(o.send.gain, on ? 1 : 0, on ? 0.01 : 0.05);
+    },
+    // a move on the old record only, before the new one starts (the spec's moves without an overlap),
+    // k from 0 to 1:  echo – echo on as its fader drops;  sweep – high-pass rises until only the hats are
+    // left;  breakdown – a fade in its breakdown
+    pre(from, k, kind, beat) {
+      const a = side(from); if (a < 0) return;
+      const lin = (k0, k1) => Math.min(1, Math.max(0, (k - k0) / (k1 - k0)));
+      if (kind === "echo") {
+        if (k < 0.9) this.echo(from, true, beat); else this.echo(from, false);
+        apply(from, { fader: ui[a].fader * Math.cos(lin(0, 0.9) * Math.PI / 2) });
+      } else if (kind === "sweep") apply(from, { filt: 0.95 * lin(0, 1), lo: k > 0.5 ? KILL : 0, fader: ui[a].fader * (k < 0.995 ? 1 : 0) });
+      else if (kind === "breakdown") apply(from, { fader: ui[a].fader * Math.cos(lin(0, 1) * Math.PI / 2) });
+    },
     // one step of an Auto mix, k from 0 to 1, in the style the jukebox chose:
     //  long  – a club EQ blend: the new record comes in with its bass cut and mids low (its highs first),
     //          the basses swap on a bar, then the old record's mids and highs roll away (and a filter sweep
@@ -133,10 +163,35 @@ export function makeMixer({ ctx, out, decks }) {
     //  drop  – the old record closes down under a low-pass, the new one slams in on the 1
     //  mid   – the mids swap halfway (vocals never clash), the basses later
     //  cut   – straight over on the 1
+    //  spec   – the spec's 32-bar table (16 bars at double speed), both crossfader sides open:
+    //           bars 1-8 the new record fades up to 70% with its bass cut and highs -6 dB;
+    //           9-16 the new one to full, its highs back, the old one's highs ease to -3 dB;
+    //           bar 17 the bass swap (one bass line at a time); 18-32 the old one fades out, mids down from 25
+    //  short8 – 8 bars: the new record's bass cut until the swap, a rising filter on the old one
+    //  half8  – 8 bars for half/double time: the new record's drums (lows and highs) out until the swap
     step(from, to, k, mix) {
       const { style = "short", swap = 0.5, sweep = false } = typeof mix === "number" ? { swap: mix } : (mix || {});
       const a = side(from), b = side(to);
       const lin = (k0, k1) => Math.min(1, Math.max(0, (k - k0) / (k1 - k0)));
+      if (style === "spec" || style === "short8" || style === "half8") {
+        open = k < 1;
+        x = b === 0 ? 1 - k : k;
+        const up = style === "spec" ? (k < 0.25 ? 0.7 * Math.sin(lin(0, 0.25) * Math.PI / 2) : 0.7 + 0.3 * lin(0.25, 0.5))
+          : Math.sin(lin(0, 0.5) * Math.PI / 2);
+        const down = Math.cos(lin(0.5, 1) * Math.PI / 2);
+        const swapped = k >= 0.5;
+        if (style === "spec") {
+          apply(to, { lo: swapped ? 0 : KILL, hi: -6 + 6 * lin(0.25, 0.5), fader: ui[b].fader * up });
+          apply(from, { lo: swapped ? KILL : 0, hi: -3 * lin(0.25, 0.5), mid: -14 * lin(0.75, 1), fader: ui[a].fader * down });
+        } else if (style === "short8") {
+          apply(to, { lo: swapped ? 0 : KILL, fader: ui[b].fader * up });
+          apply(from, { lo: swapped ? KILL : 0, filt: 0.6 * lin(0, 1), fader: ui[a].fader * down });
+        } else {
+          apply(to, { lo: swapped ? 0 : KILL, hi: swapped ? 0 : KILL, fader: ui[b].fader * up });
+          apply(from, { lo: swapped ? KILL : 0, hi: swapped ? KILL : 0, fader: ui[a].fader * down });
+        }
+        return swapped;
+      }
       // the crossfader: the curve the DJ picked does the rest
       // (in the EQ blends the crossfader goes to the middle, so both records play while the knobs
       // hand the bands over, and only moves fully across at the end)
@@ -186,7 +241,13 @@ export function makeMixer({ ctx, out, decks }) {
       return swapped;
     },
     // the end of an Auto mix: the new record's knobs as the DJ left them, the old one's put back flat
-    settle(from, to) { ov[side(to)] = {}; apply(to); const s = side(from); if (s >= 0) { ov[s] = {}; apply(from); } },
+    settle(from, to) {
+      if (open) { open = false; const t = side(to); if (t >= 0 && assign[t] !== "THRU") x = assign[t] === "A" ? 0 : 1; }
+      ov[side(to)] = {}; apply(to); const s = side(from); if (s >= 0) { ov[s] = {}; apply(from); }
+    },
+    get open() { return open; },
+    // a mix taken over by hand: the crossfader counts again
+    unopen() { if (open) { open = false; all(); } },
     // the channel's loudest moment just now, 0 to 1 (over 1 = clipping), and the master after the limiter
     level(s) { const o = ch.get(decks[s]); return o?.meter ? peakOf(o.meter, o.buf) : 0; },
     masterLevel() { return master ? peakOf(master.meter, master.buf) : 0; },
