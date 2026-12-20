@@ -20,6 +20,7 @@ try{var t=localStorage.getItem("deise-members");if(t)window.deiseHome=fetch("htt
 <link rel="modulepreload" href="/members/sounds/mixer.js">
 <link rel="modulepreload" href="/members/sounds/engine.js">
 <link rel="modulepreload" href="/members/sounds/dj.js">
+<link rel="modulepreload" href="/members/sounds/songlist.js">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700;800&display=swap">
 <link rel="stylesheet" href="/members/members.css">
 <style>
@@ -805,12 +806,13 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
 <audio id="audio2" preload="auto"></audio>
 
 <script type="module">
-import { startRoom, state, jf, $, esc, say, call, reload, fmtDate } from "/members/members.js";
+import { startRoom, state, jf, $, esc, say, call, reload, fmtDate, API } from "/members/members.js";
 import { startRadio } from "/members/sounds/radio.js";
 import { startParty } from "/members/sounds/party.js";
 import { makeMixer } from "/members/sounds/mixer.js";
 import { makeEngine, track, choose, songKey, history, playedAt, TEMPOS, tempoGap, keyFits } from "/members/sounds/engine.js";
 import * as DJ from "/members/sounds/dj.js";
+import { makeSongList } from "/members/sounds/songlist.js";
 
 // The Jellyfin "Music" library (used until the function sends its own id)
 const MUSIC_LIBRARY = "7e64e319657a9516ec78490da03edccb";
@@ -879,7 +881,14 @@ async function loadStyles() {
 // styles the listener turned off (the decks' Styles button)
 let djOff = new Set();
 try { djOff = new Set(JSON.parse(localStorage.getItem("deise-dj-off") || "[]")); } catch {}
-const engine = makeEngine({ api: p => jf.api(p), uid, lib: () => lib(), q, facts: async keys => {
+// The whole library as one list, made by the server overnight and kept in this browser (songlist.js)
+const songList = makeSongList({ fetchList: async ver => {
+  const res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "music-list", token: state.token, ver }) });
+  if (!res.ok) throw new Error(`music list ${res.status}`);
+  return /octet-stream/.test(res.headers.get("content-type") || "") ? res.arrayBuffer() : res.json();
+} });
+window.deiseSongs = songList;
+const engine = makeEngine({ api: p => jf.api(p), uid, lib: () => lib(), q, local: () => songList.ready ? songList : null, facts: async keys => {
   if (factsOff || Date.now() < factsWait) return null;
   try {
     const r = await call("music-facts", { keys });
@@ -1069,7 +1078,9 @@ const VIEWS = {
   async album(v) {
     // show what the album list already knows straight away; the tracks fill in when Jellyfin answers
     const quick = albumIndex?.find(x => x.Id === v.id);
-    if (quick) $("view").innerHTML = backBtn() + albumHtml(quick, null);
+    // with the song list here, the tracks show at once too (hearts fill in when Jellyfin answers)
+    const localTr = songList.albumSongs(v.id);
+    if (quick) $("view").innerHTML = backBtn() + albumHtml(quick, localTr?.length ? localTr.map(track) : null);
     else busy("Opening…");
     const [a, tr] = await Promise.all([
       memo(`al:${v.id}`, () => jf.api(`/Items?${q({ userId: uid(), Ids: v.id, Fields: "ProductionYear,Genres,Overview,Studios", EnableUserData: "true" })}`)),
@@ -1150,6 +1161,7 @@ const unslim = ([Id, Name, AlbumArtist, year, img, aa]) => {
   return a;
 };
 function loadAlbumIndex() {
+  if (songList.albums?.length) return Promise.resolve(albumIndex = songList.albums);
   if (albumIndex) return Promise.resolve(albumIndex);
   if (albumIndexP) return albumIndexP;
   try {
@@ -1181,6 +1193,13 @@ function findSongs(term, haveTop) {
   const show = html => { const box = $("songhits"); if (box && gen === renderGen && !ctl.signal.aborted) box.innerHTML = html; };
   const none = () => haveTop ? "" : `<p class="muted">Nothing found for "${esc(term)}". Ask for the artist in Add music below.</p>`;
   if (fold(term).trim().length < 3) return setTimeout(() => show(none()), 0);
+  // the song list in this browser answers at once; Jellyfin is asked only when it has nothing
+  // (a song added since last night)
+  const here = songList.searchSongs(term, 30);
+  if (here?.length) {
+    const songs = here.map(track);
+    return setTimeout(() => { show(`<h3>Songs</h3>${trackList("found", songs, true)}`); markNow(); }, 0);
+  }
   setTimeout(async () => {
     if (ctl.signal.aborted) return;
     try {
@@ -2346,6 +2365,12 @@ $("mxq").addEventListener("input", () => {
   const term = $("mxq").value.trim();
   brTab = "find";
   if (term.length < 3) { brFound = null; return drawBrowser(true); }
+  const here = songList.searchSongs(term, 40);
+  if (here?.length) {
+    brFound = here.map(track); drawBrowser(true);
+    brTimer = setTimeout(async () => { await withFacts(brFound); if ($("mxq").value.trim() === term) drawBrowser(true); }, 250);
+    return;
+  }
   brTimer = setTimeout(async () => {
     const ctl = brCtl = new AbortController();
     try {
@@ -2973,6 +2998,8 @@ startRoom({
   loading: "Warming up the jukebox…",
   draw(d) {
     data = d;
+    // the night's song list: from this browser's copy, or downloaded once when there's a newer one
+    songList.load(d.music?.listVer ?? null, lib()).then(l => { if (l?.albums?.length) { albumIndex = l.albums; decadeCount = null; } });
     drawConnect(); drawRecord(); drawAsk(); drawAdmin();
     party.days = d.partyDays; party.admin = !!d.admin;
     if (first && !calm) { $("jb").classList.add("warm"); setTimeout(() => $("jb").classList.remove("warm"), 2200); }

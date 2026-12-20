@@ -256,15 +256,21 @@ export function choose(cands, seeds, n, { exclude = new Set(), rand = Math.rando
 // api(path) -> Jellyfin JSON; q(obj) -> query string
 // facts(keys) -> the scan's rows for those song keys (or null when the function can't say)
 // dj(): the Auto DJ's options when it should pick ({ off, untagged }), or null (the jukebox's own picks)
-export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => null }) {
-  const items = async extra => (await api(`/Items?${q({ userId: uid(), ParentId: lib(), Recursive: "true", IncludeItemTypes: "Audio", Fields: FIELDS, EnableUserData: "true", EnableTotalRecordCount: "false", ...extra })}`)).Items.map(track);
+// local(): the night's song list (songlist.js) when this browser has it: random picks, decades,
+// artists and genres are then answered here at once instead of by Jellyfin
+export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => null, local = () => null }) {
+  const items = async extra => {
+    const here = local()?.items(extra);
+    if (here) return here.map(track);
+    return (await api(`/Items?${q({ userId: uid(), ParentId: lib(), Recursive: "true", IncludeItemTypes: "Audio", Fields: FIELDS, EnableUserData: "true", EnableTotalRecordCount: "false", ...extra })}`)).Items.map(track);
+  };
   // Jellyfin on the seedbox takes about 60 ms per song it returns, so a big random pick can take
   // 10-20 s. quickSeed asks for a handful (about half a second) so the first song can play while
   // the full pick is gathered behind it.
   // want(t): only a song that passes (e.g. measured, in the chosen speed): then a few more are asked
   // for and their measurements fetched, still far quicker than the full pick
   const quickSeed = async (extra, onSeed, want = null) => {
-    let few = await items({ SortBy: "Random", Limit: want ? 24 : 6, ...extra }).catch(() => []);
+    let few = await items({ SortBy: "Random", Limit: want ? (local() ? 80 : 24) : 6, ...extra }).catch(() => []);
     if (want) { await fillFacts(few).catch(() => {}); few = few.filter(want); }
     if (few.length) onSeed([few[0]]);
     return few.slice(0, 1);
@@ -275,6 +281,7 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
   // (Jellyfin fills those from MusicBrainz/AudioDB) so "more like this" still works.
   const artistGenres = new Map();
   async function fillGenres(list) {
+    if (local()) return list;   // the song list already gave each song its album's or artists' genres
     const need = [...new Set(list.filter(t => !t.genres.length).flatMap(t => t.artistIds))].filter(id => !artistGenres.has(id));
     for (let i = 0; i < need.length; i += 40) {
       const ids = need.slice(i, i + 40);
@@ -346,7 +353,11 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
     if (dj()) jobs.push(stylePool(seeds));
     // with a set tempo, a bigger random pick from the whole library, so enough songs fit the tempo
     if (withTempo) jobs.push(items({ SortBy: "Random", Limit: 300 }));
-    for (const s of seeds.slice(-2)) jobs.push(api(`/Items/${encodeURIComponent(s.id)}/InstantMix?${q({ userId: uid(), Limit: 80, Fields: FIELDS, EnableUserData: "true" })}`).then(r => r.Items.map(track)));
+    // Jellyfin's Instant Mix takes 10-30 s on the busy seedbox; with the song list here, songs of
+    // the seeds' own genres stand in for it
+    const seedGenres = [...new Set(seeds.slice(-2).flatMap(s => s.genres))];
+    if (local() && seedGenres.length) jobs.push(items({ Genres: seedGenres.join("|"), SortBy: "Random", Limit: 160 }));
+    else for (const s of seeds.slice(-2)) jobs.push(api(`/Items/${encodeURIComponent(s.id)}/InstantMix?${q({ userId: uid(), Limit: 80, Fields: FIELDS, EnableUserData: "true" })}`).then(r => r.Items.map(track)));
     const ids = [...new Set(seeds.flatMap(s => s.artistIds))].slice(0, 3);
     if (ids.length) jobs.push(items({ ArtistIds: ids.join(","), SortBy: "Random", Limit: 40 }));
     const yr = seeds.map(s => s.year).find(Boolean);
