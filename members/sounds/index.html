@@ -2263,7 +2263,7 @@ $("kmix").hidden = !canMix();
 $("kmix").addEventListener("click", () => openMixer(!mixer.on));
 $("mxback").addEventListener("click", () => openMixer(false));
 for (const [a, b] of [["mxprev", "kprev"], ["mxplay", "kplay"], ["mxnext", "knext"]]) $(a).addEventListener("click", () => $(b).click());
-document.querySelectorAll("[data-mxmode]").forEach(b => b.addEventListener("click", () => b.dataset.mxmode === "manual" ? setManual() : toAuto()));
+document.querySelectorAll("[data-mxmode]").forEach(b => b.addEventListener("click", () => b.dataset.mxmode === "manual" ? setManual(true) : toAuto()));
 $("mixer").addEventListener("input", e => {
   const inp = e.target;
   if (inp.id === "mxx") { setManual(); mixer.setX(inp.value / 1000); return; }
@@ -2473,9 +2473,15 @@ function freeDeck() {
   const pool = idle.length ? idle : [0, 1];
   return pool.sort((a, b) => weightOf(a) - weightOf(b))[0];
 }
-function setManual() {
+// `finish` (the Manual button): an Auto mix that's halfway through plays out to the end by itself, so the
+// old record leaves its deck and that deck is free for the next one. (Before, the mix froze halfway: both
+// decks stayed loud and neither would take a record until the old one ended, 20 Dec.) Touching a control
+// mid-mix (crossfader, fader, START…) still hands the mix over to you there and then.
+function setManual(finish = false) {
   if (mixMode === "manual") return;
-  grab(); noBeat();
+  const finishing = finish && !!fading?.timer;
+  if (!finishing) grab();
+  noBeat();
   mixMode = "manual";
   // the record waiting on the free deck stays there, cued at its first beat
   decks.forEach(d => { if (d.dataset.tid && d.paused) { d._cue = firstOne(trackOn(d)); d.volume = vv(d); } d._base = d.playbackRate || 1; });
@@ -2484,6 +2490,10 @@ function setManual() {
   // the next record in the playlist waits on the empty deck, as Auto had shown it
   const o = other();
   if (!o.dataset.tid && queue[at + 1] && now()) mLoad(decks.indexOf(o), queue[at + 1]);
+  if (finishing) {
+    const left = Math.max(1, Math.round((fading.until - performance.now()) / 1000)), gone = AB(decks.indexOf(fading.from));
+    mxNote(`Finishing the Auto mix (${left} s), then deck ${gone} is free. Load the next record with ${gone} in the list below.`);
+  }
 }
 function toAuto() {
   if (mixMode === "auto") return;
@@ -2592,6 +2602,8 @@ function bend(s, dir, on) {
 }
 // whichever deck is louder is "the song" for the rest of the page
 function follow() {
+  // (an Auto mix still finishing after the switch to Manual decides which deck is on air itself)
+  if (fading?.timer) return;
   const playing = [0, 1].filter(s => decks[s].src && !decks[s].paused);
   if (!playing.length) return;
   const loud = playing.sort((a, b) => weightOf(b) - weightOf(a))[0], d = decks[loud], t = trackOn(d);
