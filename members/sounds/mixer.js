@@ -93,8 +93,9 @@ export function makeMixer({ ctx, out, decks }) {
     if (ch.has(d)) return ch.get(d);
     const c = ctx();
     const src = c.createMediaElementSource(d);
-    const o = { src, trim: c.createGain(), fader: c.createGain(), xf: c.createGain(), lp: c.createBiquadFilter(), hp: c.createBiquadFilter() };
-    src.connect(o.trim);
+    const o = { src, vol: c.createGain(), trim: c.createGain(), fader: c.createGain(), xf: c.createGain(), lp: c.createBiquadFilter(), hp: c.createBiquadFilter() };
+    // vol = the element's own volume, for phones whose audio elements ignore .volume (iPhone)
+    src.connect(o.vol); o.vol.connect(o.trim);
     let last = o.trim;
     for (const [k, type, f] of BANDS) {
       const b = c.createBiquadFilter();
@@ -349,6 +350,36 @@ export function makeMixer({ ctx, out, decks }) {
       if (sinkId) await q.el.play().catch(() => {}); else q.el.pause();
     },
     get cueSink() { return cue?.sink || ""; },
+    // a deck's own volume (0-1) through the sound graph, for iPhones (see index.html phoneBlend)
+    elVol(d, v) { const o = ch.get(d); if (o) o.vol.gain.setTargetAtTime(Math.max(0, Math.min(1, v)), ctx().currentTime, 0.01); },
+    // split headphones (one pair, no second output): the cue in the left ear and the master in the
+    // right, both in mono, on the computer's own output. The speakers get the same, so it's for
+    // practising with headphones on, as on a laptop with one headphone socket.
+    split(onOff) {
+      const q = cueBus(), b = bus(), c = ctx();
+      if (!!onOff === !!q.split) return;
+      if (onOff) {
+        const mono = () => { const g = c.createGain(); g.channelCount = 1; g.channelCountMode = "explicit"; g.channelInterpretation = "speakers"; return g; };
+        const sp = { m: c.createChannelMerger(2), l: mono(), r: mono() };
+        q.vol.connect(sp.l); b.lim.connect(sp.r);
+        sp.l.connect(sp.m, 0, 0); sp.r.connect(sp.m, 0, 1);
+        try { b.lim.disconnect(out()); } catch {}
+        sp.m.connect(out());
+        // a level meter on each ear (the tests read it)
+        sp.al = c.createAnalyser(); sp.ar = c.createAnalyser(); sp.l.connect(sp.al); sp.r.connect(sp.ar);
+        q.split = sp;
+      } else {
+        const sp = q.split;
+        b.lim.connect(out());
+        try { sp.m.disconnect(); q.vol.disconnect(sp.l); b.lim.disconnect(sp.r); } catch {}
+        q.split = null;
+      }
+    },
+    get splitOn() { return !!cue?.split; },
+    splitLevels() {
+      const sp = cue?.split; if (!sp) return null;
+      return [sp.al, sp.ar].map(a => { const v = new Float32Array(a.fftSize); a.getFloatTimeDomainData(v); let m = 0; for (const x of v) m = Math.max(m, Math.abs(x)); return m; });
+    },
     // recording: the master after the limiter, as a stream for MediaRecorder
     recStream,
     get open() { return open; },
