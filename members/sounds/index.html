@@ -385,6 +385,15 @@ body.djon .tojb{display:none}
 .mx-tr button{min-width:44px;min-height:40px;border-radius:8px;border:1px solid #444;background:#2c2c32;color:#eee;font-size:16px;font-weight:800;cursor:pointer}
 .mx-tr button.red{background:#8e1621;border-color:#b02a35}
 .mx-tr button.w{font-size:13px;padding:0 12px}
+/* the Options drop-down (owner, 21 Dec) */
+.mx-opt{position:relative;display:inline-flex}
+.mx-optm{position:absolute;top:calc(100% + 4px);right:0;z-index:40;display:flex;flex-direction:column;gap:4px;min-width:170px;padding:6px;border-radius:10px;background:#18181c;border:1px solid #444;box-shadow:0 10px 24px #000a}
+.mx-optm[hidden]{display:none}
+.mx-optm button{text-align:left;width:100%}
+#mxoptb.rec{background:#8e1621;border-color:#b02a35}
+/* full screen: the track list stays in view at the bottom */
+#mixer:fullscreen .mx-br{position:sticky;bottom:0;z-index:30;box-shadow:0 -8px 20px #000c}
+#mixer:fullscreen .mx-brl{max-height:26vh;overflow:auto}
 .pfm{position:fixed;z-index:60;min-width:210px;padding:8px;border-radius:12px;background:#1a0509f7;border:1px solid var(--gold);box-shadow:0 12px 30px #000a;display:grid;gap:4px}
 .pfm[hidden]{display:none}
 .pfm p{margin:2px 6px 4px;font:800 11px system-ui;letter-spacing:.14em;text-transform:uppercase;color:var(--gold2)}
@@ -694,7 +703,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
       <clipPath id="ttLbl"><circle cx="160" cy="150" r="40"/></clipPath>
     </defs></svg>
     <div class="mx-top"><h2>DÉISE DJ</h2>
-      <div class="mx-tr"><button type="button" id="mxprev" aria-label="Previous track">⏮</button><button type="button" id="mxplay" class="red" aria-label="Play">▶</button><button type="button" id="mxnext" aria-label="Next track">⏭</button><button type="button" id="mxpick" class="w">Pick for me</button><button type="button" id="mxsty" class="w" aria-expanded="false" aria-controls="mxstyles">Styles</button><button type="button" id="mxhear" class="w" title="Jump to just before the next planned mix, to hear it now">Hear next mix</button><button type="button" id="mxmidi" class="w" aria-expanded="false" aria-controls="mxmidip" title="Use a USB DJ controller">MIDI</button><button type="button" id="mxrec" class="w" title="Record the mix (the master output) to a file, with a tracklist">● Rec</button><button type="button" id="mxlogb" class="w" aria-expanded="false" aria-controls="mxlog">Set &amp; log</button><button type="button" id="mxsetb" class="w" aria-expanded="false" aria-controls="mxset">Settings</button><button type="button" id="mxfull" class="w" aria-pressed="false" title="Fill the screen with the decks (Esc to leave)">⛶ Full screen</button><button type="button" id="mxback" class="w">✕ Close decks</button></div>
+      <div class="mx-tr"><button type="button" id="mxprev" aria-label="Previous track">⏮</button><button type="button" id="mxplay" class="red" aria-label="Play">▶</button><button type="button" id="mxnext" aria-label="Next track">⏭</button><button type="button" id="mxpick" class="w">Pick for me</button><span class="mx-opt"><button type="button" id="mxoptb" class="w" aria-haspopup="true" aria-expanded="false" aria-controls="mxoptm">Options ▾</button><span class="mx-optm" id="mxoptm" role="menu" hidden><button type="button" id="mxsty" class="w" role="menuitem" aria-expanded="false" aria-controls="mxstyles">Styles</button><button type="button" id="mxhear" class="w" role="menuitem" title="Jump to just before the next planned mix, to hear it now">Hear next mix</button><button type="button" id="mxmidi" class="w" role="menuitem" aria-expanded="false" aria-controls="mxmidip" title="Use a USB DJ controller">MIDI</button><button type="button" id="mxrec" class="w" role="menuitem" title="Record the mix (the master output) to a file, with a tracklist">● Rec</button><button type="button" id="mxlogb" class="w" role="menuitem" aria-expanded="false" aria-controls="mxlog">Set &amp; log</button><button type="button" id="mxsetb" class="w" role="menuitem" aria-expanded="false" aria-controls="mxset">Settings</button></span></span><button type="button" id="mxfull" class="w" aria-pressed="false" title="Fill the screen with the decks (Esc to leave)">⛶ Full screen</button><button type="button" id="mxback" class="w">✕ Close decks</button></div>
       <div class="mx-styles mx-set" id="mxset" hidden></div>
       <div class="mx-styles mx-log" id="mxlog" hidden>
         <p>The set so far and what's coming: BPM (line) and energy (bars), the song playing now in gold.</p>
@@ -1727,6 +1736,7 @@ function beatPlan() {
     free = freePoints(a, b, { len, bars, style, barA, barB, first, end, rate, startB, from: pos() + 4 + (fading?.until ? Math.max(0, (fading.until - performance.now()) / 1000) * (audio.playbackRate || 1) : 0) });
     if (free) { k = free.k; startB = free.startB; }
   }
+  if (inPick?.id === b.id) startB = inPick.at;
   Object.assign(plan, { ok: true, at: first + k * barA, barA, end, len, bars, startB, rate, style, free, sweep: style === "long" && (fa.energy ?? 0.5) >= (fb.energy ?? 0.5) - 0.1 });
   return plan;
 }
@@ -1750,7 +1760,8 @@ function specPlan(a, b) {
   const marks = djs("marks");
   // (else your hot cue 1 on the new record, else its first "1")
   const hot1 = hotOf(b)[0];
-  const startB = marks && DJ.synced(fb) && fb.cue_in != null ? (fb.bar ?? fb.beat ?? 0) + fb.cue_in * 240 / fb.bpm
+  // (where you dragged the waiting record's waveform to beats everything)
+  const startB = inPick?.id === b.id ? inPick.at : marks && DJ.synced(fb) && fb.cue_in != null ? (fb.bar ?? fb.beat ?? 0) + fb.cue_in * 240 / fb.bpm
     : hot1 != null && DJ.synced(fb) ? hot1 : firstOne(b);
   if (pl.type === "blend") {
     // how long: the listener's fixed length (Custom), else the DJ's, fitted to the records like djay does:
@@ -2855,13 +2866,25 @@ document.querySelectorAll("[data-wvz]").forEach(b => b.addEventListener("click",
 // Scrub on the big waveforms (owner, 21 Dec): drag a record left or right to move through it (the picture
 // follows your hand, the record jumps when you let go), or click a spot to jump there. The jump is in whole
 // beats, so a record that was in time with the other deck stays in time.
+// The deck waiting with the next record (Auto) moves too (owner, 21 Dec: "both wavebars should move the
+// track's position"): dragging it picks where the next record comes in, on a bar, and the next mix is
+// planned from there. The up-next record shown on an empty deck can be dragged the same way.
+var inPick = null;   // { id, at }: where you chose the next record comes in (seconds)
+const waitingOn = s => {
+  const d = decks[s];
+  if (!mixer.on || handMix() || d === audio || fading) return null;
+  const n = queue[at + 1]; if (!n) return null;
+  if (d.dataset.tid && d.dataset.tid !== n.id) return null;
+  if (d.dataset.tid && !d.paused) return null;
+  return n;
+};
 [0, 1].forEach(s => {
   const cv = $("wv" + s); if (!cv) return;
   let x0 = 0, moved = false, drag = false;
   const per = () => wvZoom * (decks[s].playbackRate || 1) / (cv.clientWidth || 1);
   const beatOf = () => { const f = trackOn(decks[s])?.f; return f?.bpm && DJ.synced(f) ? 60 / f.bpm : 0; };
   const snap = dt => { const b = beatOf(); return b ? Math.round(dt / b) * b : dt; };
-  cv.addEventListener("pointerdown", e => { if (!decks[s].dataset.tid) return; drag = true; moved = false; x0 = e.clientX; cv.setPointerCapture(e.pointerId); cv.classList.add("drag"); });
+  cv.addEventListener("pointerdown", e => { if (!decks[s].dataset.tid && !waitingOn(s)) return; drag = true; moved = false; x0 = e.clientX; cv.setPointerCapture(e.pointerId); cv.classList.add("drag"); });
   cv.addEventListener("pointermove", e => { if (!drag) return; const dx = e.clientX - x0; if (Math.abs(dx) > 3) moved = true; decks[s]._scrub = -dx * per(); });
   const done = e => {
     if (!drag) return; drag = false; cv.classList.remove("drag");
@@ -2869,6 +2892,19 @@ document.querySelectorAll("[data-wvz]").forEach(b => b.addEventListener("click",
     const dt = moved ? -(e.clientX - x0) * per() : (e.clientX - r.left - r.width / 2) * per();
     d._scrub = 0;
     if (e.type === "pointercancel" || Math.abs(dt) < 0.05) return;
+    const n = waitingOn(s);
+    if (n) {
+      // the next record's way in: from where it's shown now, to the nearest bar of its own grid
+      const f = n.f, base = d.dataset.tid === n.id ? pos(d) : plan?.b === n.id && plan.ok ? plan.startB : inPick?.id === n.id ? inPick.at : 0;
+      let x = Math.max(0, base + dt);
+      if (f?.bpm && DJ.synced(f)) { const bar = 240 / f.bpm, f0 = f.bar ?? f.beat ?? 0; x = Math.max(f0, f0 + Math.round((x - f0) / bar) * bar); }
+      x = Math.min(x, Math.max(0, (n.secs || x + 30) - 30));
+      inPick = { id: n.id, at: Math.round(x * 100) / 100 };
+      plan = null;
+      if (d.dataset.tid === n.id) { const c = inCopy(d, inPick.at); if (c != null) d.currentTime = c; else { d.volume = 0; loadDeck(d, n, inPick.at); d.load(); } }
+      flash(`Deck ${AB(s)}: the next record comes in at ${mins(inPick.at)}.`);
+      return;
+    }
     seekDeck(d, pos(d) + snap(dt));
   };
   cv.addEventListener("pointerup", done); cv.addEventListener("pointercancel", done);
@@ -2884,7 +2920,7 @@ function drawBig(d, s, t) {
   const label = (txt, col) => { g.font = "800 11px system-ui"; g.fillStyle = "#0d0d11cc"; g.fillRect(2, 3, g.measureText(txt).width + 8, 15); g.fillStyle = col; g.fillText(txt, 6, 14); };
   if (!t) { label(`${AB(s)} · empty`, "#666"); g.fillStyle = "#ffffff30"; g.fillRect(cx, 0, 1, h); return; }
   const f = t.f, len = (d.dataset.tid === t.id ? deckLen(d) : 0) || f?.len || t.secs || 0;
-  const here = (d.dataset.tid === t.id ? pos(d) : (plan?.b === t.id && plan.ok ? plan.startB : 0)) + (d._scrub || 0);
+  const here = (d.dataset.tid === t.id ? pos(d) : (plan?.b === t.id && plan.ok ? plan.startB : inPick?.id === t.id ? inPick.at : 0)) + (d._scrub || 0);
   const rate = d.playbackRate || 1, span = wvZoom * rate, per = span / w; // song seconds per pixel
   const T = x => here + (x - cx) * per, X = sec => cx + (sec - here) / per;
   const wave = waveFor(t), w3 = w3For(t);
@@ -3384,6 +3420,14 @@ $("phsplit").addEventListener("click", async () => {
   if (on && ![0, 1].some(s => mixer.cueOn(s))) { mixer.cueSet(0, true); document.querySelector('#mixer [data-pfl="0"]').setAttribute("aria-pressed", "true"); }
   flash(on ? "Split on: the cued deck in your LEFT ear, the main mix in your RIGHT. Press CUE A or CUE B to choose the deck." : "Split off: normal stereo again.");
 });
+// the Options drop-down: opens under its button, closes on a choice, a tap elsewhere or Esc
+const optOpen = on => { $("mxoptm").hidden = !on; $("mxoptb").setAttribute("aria-expanded", String(on)); };
+$("mxoptb").addEventListener("click", e => { e.stopPropagation(); optOpen($("mxoptm").hidden); });
+$("mxoptm").addEventListener("click", e => { if (e.target.closest("button")) setTimeout(() => optOpen(false), 0); });
+document.addEventListener("click", e => { if (!$("mxoptm").hidden && !e.target.closest(".mx-opt")) optOpen(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("mxoptm").hidden) optOpen(false); });
+// (while recording, the Options button shows it)
+new MutationObserver(() => { const on = $("mxrec").classList.contains("on"); $("mxoptb").classList.toggle("rec", on); $("mxoptb").textContent = on ? "● REC · Options ▾" : "Options ▾"; }).observe($("mxrec"), { attributes: true, attributeFilter: ["class"] });
 // full screen: the decks fill the screen (Esc or the button again to leave)
 $("mxfull").addEventListener("click", () => {
   const m = $("mixer");
@@ -3513,10 +3557,10 @@ if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = {
   seek: (s, secs) => seekDeck(decks[s], secs), next: () => goTo(at + 1),
   hot: (s, n) => hotPress(s, n), hotClear: (s, n) => hotClear(s, n), loop: (s, bars) => loopPress(s, bars), jump: (s, dir) => jumpPress(s, dir), hear: () => $("mxhear").click(),
   log: () => mixLog, openLog: () => $("mxlogb").click(), vote: (i, v) => document.querySelector(`#mxll [data-vote="${i}"][data-v="${v}"]`)?.click(),
-  rec: () => $("mxrec").click(), recOut: () => $("mxrecout").innerHTML, recList: () => recList, cue: s => document.querySelector(`#mixer [data-pfl="${s}"]`).click(), cueOn: s => mixer.cueOn(s), mixerOn: () => mixer.on, reloadAt: secs => { loadDeck(audio, now(), secs); audio.play().catch(() => {}); }, seekTo: secs => seekTo(secs), pos: () => pos(), dur: () => dur(), canFade: () => canFade, hooked: () => decks.map(d => hooked.has(d)), vol: s => decks[s].volume, split: () => $("phsplit").click(), splitOn: () => mixer.splitOn, splitLevels: () => mixer.splitLevels(), fader: (s, v) => { const f = document.querySelector(`#mixer input[data-k="fader"][data-s="${s}"]`); if (f) { f.value = v; f.dispatchEvent(new Event("input", { bubbles: true })); } return !!f; }, full: () => document.fullscreenElement?.id || "",
+  rec: () => $("mxrec").click(), recOut: () => $("mxrecout").innerHTML, recList: () => recList, cue: s => document.querySelector(`#mixer [data-pfl="${s}"]`).click(), cueOn: s => mixer.cueOn(s), inPick: () => inPick, waiting: s => !!waitingOn(s), mixerOn: () => mixer.on, reloadAt: secs => { loadDeck(audio, now(), secs); audio.play().catch(() => {}); }, seekTo: secs => seekTo(secs), pos: () => pos(), dur: () => dur(), canFade: () => canFade, hooked: () => decks.map(d => hooked.has(d)), vol: s => decks[s].volume, split: () => $("phsplit").click(), splitOn: () => mixer.splitOn, splitLevels: () => mixer.splitLevels(), fader: (s, v) => { const f = document.querySelector(`#mixer input[data-k="fader"][data-s="${s}"]`); if (f) { f.value = v; f.dispatchEvent(new Event("input", { bubbles: true })); } return !!f; }, full: () => document.fullscreenElement?.id || "",
   midiMap: () => midiMap, openMidi: () => $("mxmidi").click(), learn: () => $("mxlearn").click(),
   mode: () => mixMode, hotcues: s => hotOf(trackOn(decks[s])), loopOf: s => decks[s]._loop || null,
-  info: () => ({ at, onAir: decks.indexOf(audio), fading: !!fading, plan: plan && { ok: plan.ok, at: plan.at, len: plan.len, bars: plan.bars, style: plan.style, loop: plan.loop, riser: plan.riser, over: plan.over }, lastMove, lastWhy, curve: mixer.curveNow, x: mixer.x,
+  info: () => ({ at, onAir: decks.indexOf(audio), fading: !!fading, plan: plan && { ok: plan.ok, at: plan.at, startB: plan.startB, len: plan.len, bars: plan.bars, style: plan.style, loop: plan.loop, riser: plan.riser, over: plan.over }, lastMove, lastWhy, curve: mixer.curveNow, x: mixer.x,
     decks: decks.map(d => ({ tid: d.dataset.tid || null, pos: pos(d), paused: d.paused, rate: d.playbackRate })), note: $("mxnote").textContent, msg: $("mxmsg").hidden ? "" : $("mxmsg").textContent }),
 };
 $("mxflat").addEventListener("click", () => decks.forEach((d, s) => ["lo", "mid", "hi", "filt"].forEach(k => mixer.knob(s, k, 0))));
