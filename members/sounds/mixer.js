@@ -16,6 +16,10 @@ const KILL = -26;       // EQ knob fully down = that band cut out
 const BANDS = [["hi", "highshelf", 4000], ["mid", "peaking", 1000], ["lo", "lowshelf", 200]];
 const db = v => v <= KILL ? -40 : v;
 const CURVES = ["smooth", "linear", "sharp", "club"];
+// the crossfader curve an Auto mix uses for its move (owner said go, 21 Dec: curve chosen per move); the
+// switch on the desk is what you get by hand. EQ blends sit in the middle with both sides at full (club),
+// the filter and bass-swap blends glide (smooth, no dip in loudness), cuts and drops snap (sharp)
+const MOVE_CURVE = { long: "club", eq3: "club", mid: "club", filter: "smooth", short: "smooth", bass: "smooth", cut: "sharp", drop: "sharp" };
 // one side's level for a crossfader position (0 = all the way to this side, 1 = all the way away)
 function curve(c, away) {
   away = Math.min(1, Math.max(0, away));
@@ -36,9 +40,11 @@ export function makeMixer({ ctx, out, decks }) {
   const ui = decks.map(() => ({ gain: 0, lo: 0, mid: 0, hi: 0, filt: 0, fader: 1 }));
   const ov = decks.map(() => ({}));   // what an Auto mix is doing to the knobs right now
   let x = 0, on = false, crv = "smooth";
+  let mcrv = null;   // the curve the running Auto mix chose (null = the desk's switch)
   // during the Auto DJ's spec blends both crossfader sides stay open and the channel faders do the
   // fading (equal power), as the spec's bar-by-bar table describes; settle() closes it again
   let open = false;
+  let rz = null;     // the Riser's noise source, made the first time it's needed
   const assign = decks.map((_, s) => s === 0 ? "A" : "B");
   try {
     const saved = JSON.parse(localStorage.getItem("deise-mixer-set") || "null");
@@ -100,7 +106,7 @@ export function makeMixer({ ctx, out, decks }) {
     if (!on || open) return 1;
     const a = assign[s];
     if (a === "THRU") return 1;
-    return curve(crv, a === "A" ? x : 1 - x);
+    return curve(mcrv || crv, a === "A" ? x : 1 - x);
   }
   // put a deck's knob and fader settings (or flat, with the mixer closed) on its chain
   function apply(d, override = null) {
@@ -125,7 +131,9 @@ export function makeMixer({ ctx, out, decks }) {
     get x() { return x; },
     setX(v) { x = Math.min(1, Math.max(0, v)); all(); },
     get curve() { return crv; },
-    setCurve(c) { if (CURVES.includes(c)) { crv = c; save(); all(); } },
+    setCurve(c) { if (CURVES.includes(c)) { crv = c; mcrv = null; save(); all(); } },
+    // the curve in use right now (an Auto mix's own, else the switch)
+    get curveNow() { return mcrv || crv; },
     assign: s => assign[s],
     setAssign(s, a) { if (["A", "THRU", "B"].includes(a)) { assign[s] = a; save(); all(); } },
     // crossfader all the way to this deck (a deck on THRU leaves it where it is)
@@ -229,7 +237,8 @@ export function makeMixer({ ctx, out, decks }) {
         }
         return swapped;
       }
-      // the crossfader: the curve the DJ picked does the rest
+      // the crossfader: the curve for this move (MOVE_CURVE) does the rest
+      mcrv = MOVE_CURVE[style] || null;
       // (in the EQ blends the crossfader goes to the middle, so both records play while the knobs
       // hand the bands over, and only moves fully across at the end)
       const mid2 = (a0, a1, b0) => 0.5 * lin(a0, a1) + 0.5 * lin(b0, 1);
@@ -279,9 +288,29 @@ export function makeMixer({ ctx, out, decks }) {
     },
     // the end of an Auto mix: the new record's knobs as the DJ left them, the old one's put back flat
     settle(from, to) {
+      mcrv = null; this.riser(0);
       if (open) { open = false; const t = side(to); if (t >= 0 && assign[t] !== "THRU") x = assign[t] === "A" ? 0 : 1; }
       ov[side(to)] = {}; apply(to); const s = side(from); if (s >= 0) { ov[s] = {}; apply(from); }
       this.echo(from, false);
+    },
+    // the Riser: a noise sweep on the master that builds up to the drop (p from 0 to 1; 0 = off).
+    // White noise through a band-pass that climbs from 300 Hz to about 12 kHz, getting louder as it goes,
+    // and cut dead on the drop
+    riser(p) {
+      if (!p) { if (rz) { ramp(rz.g.gain, 0, 0.01); } return; }
+      const c = ctx(); if (!c) return;
+      if (!rz) {
+        const len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), ch0 = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) ch0[i] = Math.random() * 2 - 1;
+        const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+        const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.2;
+        const g = c.createGain(); g.gain.value = 0;
+        src.connect(bp); bp.connect(g); g.connect(bus().gain); src.start();
+        rz = { src, bp, g };
+      }
+      p = Math.min(1, Math.max(0, p));
+      ramp(rz.bp.frequency, 300 * Math.pow(40, p), 0.05);
+      ramp(rz.g.gain, 0.16 * p * p, 0.05);
     },
     get open() { return open; },
     // a mix taken over by hand: the crossfader counts again

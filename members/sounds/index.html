@@ -489,7 +489,8 @@ body.djon.hasbar{padding-bottom:0}
 .cm-asg .asg{margin:0}
 /* both records' waveforms, scrolling past a playhead in the middle (like the big displays on club decks) */
 .mx-wv{position:relative;margin:0 0 10px;padding:6px 6px 4px;background:#08080a;border:2px solid #000;border-radius:8px;box-shadow:inset 0 0 0 1px #ffffff10}
-.mx-wv canvas{display:block;width:100%;height:66px}
+.mx-wv canvas{display:block;width:100%;height:66px;cursor:grab;touch-action:none}
+.mx-wv canvas.drag{cursor:grabbing}
 .mx-wv canvas+canvas{margin-top:4px}
 .wv-zoom{position:absolute;right:8px;bottom:5px;display:flex;gap:3px}
 .wv-zoom button{width:24px;height:22px;border:1px solid #000;border-radius:4px;background:#2a2a2fcc;color:#ddd;font:800 13px system-ui;cursor:pointer;padding:0}
@@ -1536,6 +1537,21 @@ function bassLine(t) {
   if (med < 0.15) return null;      // no clear bass line to go by
   return { bass, n, dt: len / n, on: i => bass[i] >= med * 0.6 };
 }
+// how loud a stretch of a record is (s0-s1, seconds) compared with the middle of the record, 0-1, from its
+// track picture (null = not known); the outro loop uses it to skip a fade-out
+function waveLevel(t) {
+  const wv = waveFor(t), len = t?.f?.len;
+  if (!wv || !len) return () => null;
+  const n = wv.length >> 1, lv = [];
+  for (let i = 0; i < n; i++) lv.push(B36.indexOf(wv[2 * i]) / 35);
+  const body = lv.slice(Math.floor(n * 0.2), Math.ceil(n * 0.8)).sort((x, y) => x - y), med = body[body.length >> 1] || 0;
+  if (med < 0.1) return () => null;
+  return (s0, s1) => {
+    const i0 = Math.max(0, Math.floor(s0 / len * n)), i1 = Math.min(n, Math.max(i0 + 1, Math.ceil(s1 / len * n)));
+    let m = 0; for (let i = i0; i < i1; i++) m += lv[i];
+    return Math.min(1, m / (i1 - i0) / med);
+  };
+}
 // Free mix points (dance records only): leave the old record where its bass drops away for good and
 // bring the new one in a few bars before its own bass arrives, so the new bass lands on the bar where
 // the move hands the bass over. Always on the bar grid (on an 8-bar phrase of the old record when it
@@ -1678,20 +1694,29 @@ function specPlan(a, b) {
       }
     }
     let k = (marks ? fa.cue_out : null) ?? sec?.o ?? null;
-    if (k != null) {
+    // an outro too short for the blend: two dance records on a steady grid loop the old record's last clean
+    // 8 bars instead of cutting the blend short (owner said go, 21 Dec). Only on a copy the deck can jump
+    // about in (not a converted stream)
+    let loop = null;
+    if (k != null && k >= 2 && syncA && DJ.isFloor(a) && DJ.isFloor(b) && !live(audio) && barAt(k) + bars * barA > end) {
+      const lv = waveLevel(a);
+      loop = DJ.outroLoop({ first, barA, start: barAt(k), bars, end, level: lv });
+    }
+    if (k != null && !loop) {
       // a fixed length longer than the outro starts earlier, so it still ends with the record
       if (fixed && barAt(k) + bars * barA > end) { const k2 = Math.floor(Math.floor((end - first) / barA - bars) / 8) * 8; if (k2 >= 2) k = k2; }
       while (bars > 8 && barAt(k) + bars * barA > end) bars /= 2;
       if (barAt(k) + bars * barA > end || k < 2) k = null;
     }
-    if (k == null) {
+    if (k == null && !loop) {
       const last = Math.floor((end - bars * barA - first) / barA);
       k = last >= 16 ? Math.floor(last / 16) * 16 : last >= 8 ? Math.floor(last / 8) * 8 : last;
     }
     if (k < 2) return null;
     // tempos 4-8% apart: the old record eases toward the new one (never past 3%) over the phrase before
     const ease = pl.ease && djs("tempo") !== "sync" ? Math.min(1.03, Math.max(0.97, fb.bpm * pl.m / fa.bpm)) : 0;
-    const why = fixed ? `${pl.why}, ${bars} bars as set` : fitted ? `${pl.why}, fitted to the intro and outro` : bars < pl.bars ? `${pl.why}, shortened to fit the end of the record` : pl.why;
+    let why = fixed ? `${pl.why}, ${bars} bars as set` : fitted ? `${pl.why}, fitted to the intro and outro` : bars < pl.bars ? `${pl.why}, shortened to fit the end of the record` : pl.why;
+    if (loop) why += `, the old record's last ${loop.len} bars looped`;
     const move = pl.move === "drums" ? "drums" : bars >= 16 ? "spec" : pl.move === "spec" ? "short8" : pl.move;
     // the bass hand-over: a fast drop on the new record's drop, or a slow fade when both basslines roll
     const atA = barAt(k), lenA = bars * barA;
@@ -1701,7 +1726,9 @@ function specPlan(a, b) {
     const bass = DJ.bassMove({ bars, move, keyKind: pl.key?.kind, lift: pl.lift, half: pl.m !== 1,
       dropsB: (fb.sec?.d || []).map(n => (n - startBarB) / bars),
       aBass: s => onAt(LA, atA + s * lenA), bBass: s => onAt(LB, startB + s * bars * barB) });
-    Object.assign(plan, { ok: true, spec: pl, at: atA, barA, end, len: lenA, bars, startB, rate: pl.rate, style: move, ease, why, bass });
+    // a Riser up to the drop (only before a bass drop, never two mixes running)
+    const riser = DJ.riserFor({ bars, bass, last: lastRiser });
+    Object.assign(plan, { ok: true, spec: pl, at: atA, barA, end, len: lenA, bars, startB, rate: pl.rate, style: move, ease, why, bass, riser, loop, over: loop ? loop.over : 0 });
     return plan;
   }
   // no overlap: pick the move (never the same one twice running, when there's a choice)
@@ -1762,7 +1789,7 @@ function specTick(p, at0) {
     const o = other(), ready = o.dataset.tid === queue[at + 1]?.id && (live(o) || o.readyState >= 3);
     if (!ready) {
       p.waited = true;
-      if (p.at + 16 * p.barA + p.len <= p.end) { p.at += 16 * p.barA; lastWhy = "next record still loading: one more phrase"; }
+      if (p.at + 16 * p.barA + p.len - (p.over || 0) <= p.end) { p.at += 16 * p.barA; lastWhy = "next record still loading: one more phrase"; }
       else Object.assign(p, { nolap: "echo", pre: p.barA, len: 0, bars: 0, rate: 1, style: "cut", why: "next record still loading" });
     }
   }
@@ -1786,7 +1813,7 @@ function specTick(p, at0) {
 }
 // The Auto DJ's five moves on the decks, and how many bars each one takes
 const MOVE_BARS = { eq3: 32, bass: 16, filter: 16, drop: 8, mid: 16, long: 32, short: 16, clash: 8, cut: 1 };
-let lastMove = "", sinceDrop = 9, sinceFx = 2;
+let lastMove = "", sinceDrop = 9, sinceFx = 2, lastRiser = false;
 // energy is a rank across the library (0-100), so a jump of 30 is a real lift; and a drop is a treat,
 // not a habit: at most one in every four mixes (it's the shortest move, the new record slams in at the end)
 const DROP_LIFT = 30, DROP_EVERY = 4;
@@ -1848,6 +1875,7 @@ function loadDeck(d, t, start = 0) {
 }
 function seekTo(secs) {
   const t = now(); if (!t) return;
+  autoSeek(audio);
   secs = Math.max(0, secs);
   noBeat();
   if (!live() && audio.seekable?.length) { audio.currentTime = secs; return; }
@@ -1858,6 +1886,7 @@ function seekTo(secs) {
 // Move one deck's record (the DJ decks): the other deck is left alone
 function seekDeck(d, secs) {
   const t = trackOn(d); if (!t) return;
+  autoSeek(d);
   secs = Math.max(0, Math.min(secs, (deckLen(d) || secs + 1) - 0.5));
   if (d === audio) noBeat();
   if (!live(d) && d.seekable?.length) { d.currentTime = secs; return; }
@@ -1868,6 +1897,35 @@ function seekDeck(d, secs) {
   if (was) d.play().catch(() => {});
   d.addEventListener("playing", () => { d._seeking = false; }, { once: true });
   setTimeout(() => { d._seeking = false; }, 8000);
+}
+// A seek on a deck while the Auto DJ is in charge (owner, 21 Dec: skipping or scrubbing through a record
+// in Auto caused problems: the running mix carried on by the clock, its beat lock saw the jump as drift and
+// echoed a record out, and an old plan stayed in place):
+//  - during a mix, on the new record: the mix finishes in about a second and the new record plays on
+//  - during a mix, on the old record: the mix is called off: the old record is on air again, the new one
+//    goes back to wait on the spare deck at its start point
+//  - otherwise the next mix is planned again from the new place
+function autoSeek(d) {
+  if (!mixer.on || handMix()) return;
+  noBeat();
+  if (fading?.timer && !fading.manual) {
+    mixer.riser(0);
+    if (d === audio) { if (!fading.hurry) fading.hurry = { k: fading.k || 0, t: performance.now(), ms: 1000 }; return; }
+    if (d === fading.from) return callOffMix();
+  }
+  if (!fading) plan = null;
+}
+function callOffMix() {
+  const old = fading.from, nu = audio, p = plan;
+  clearInterval(fading.timer); fading = null;
+  mixer.settle(nu, old); mixer.reset(nu); mixer.toward(old);
+  audio = old; at = Math.max(0, at - 1);
+  nu.pause();
+  if (p?.b === nu.dataset.tid && p.startB != null && !live(nu)) nu.currentTime = p.startB;
+  rampRate(old);
+  lastWhy = "mix called off (the old record was moved)";
+  plan = null;
+  drawStrips(); drawBar(); drawQueue(); markNow();
 }
 // Play after a pause. A converted stream that sat paused may have been closed by the server,
 // so it restarts from where it stopped instead of hanging.
@@ -1897,6 +1955,7 @@ function endFade() {
   clearInterval(fading.timer); clearDeck(gone); fading = null;
   audio.volume = vv();
   if (mixOn()) { mixer.settle(gone, audio); mixer.reset(gone); mixer.setX(mixer.x); }
+  mixer.riser(0);
 }
 // Start the next song on the spare deck and blend into it over `secs` seconds
 function blendTo(i, secs, p = null, fromStart = false, manual = false) {
@@ -1934,16 +1993,31 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
       // bars and the old record's beat (s, at its speed) for the spread bass swap and the echo-out
       const beatA = p?.barA ? p.barA / 4 / (from.playbackRate || 1) : 0;
       const mix = { style, swap, sweep: p?.sweep ?? style === "long", bars: p?.bars || 0, beat: beatA, fx: false, bw: p?.bass && p.bars ? p.bass.bars / p.bars : null };
+      const rz = p?.spec && mixOn() ? p.riser : null;
+      lastRiser = !!rz;
+      // the outro loop: when the old record reaches the loop's end it jumps back by the loop's length, so
+      // it stays on the beat (shift = how far it has jumped back, for the beat lock)
+      const lp = p?.loop && !live(from) ? p.loop : null;
+      if (p) p.shift = 0;
       // effects now and then, not on every mix (owner, 21 Dec): a long dance-floor blend gets the echo-out and
       // sweep when the last two long blends had none
       if (p?.spec && p.bars >= 16 && (DJ.isFloor(trackOn(from)) || DJ.isFloor(trackOn(d)))) { mix.fx = sinceFx >= 2; sinceFx = mix.fx ? 0 : sinceFx + 1; }
-      fading = { from, until: performance.now() + secs * 1000, timer: setInterval(() => {
-        const k = Math.min(1, (performance.now() - t0) / (secs * 1000));
-        if (mixOn()) mixer.step(from, audio, k, mix);
-        else {
+      fading = { from, to: d, until: performance.now() + secs * 1000, hurry: null, timer: setInterval(() => {
+        // (a seek on the new record during the mix: the rest of the mix is done in about a second)
+        const h = fading?.hurry, tn = performance.now();
+        const k = h ? Math.min(1, h.k + (1 - h.k) * (tn - h.t) / h.ms) : Math.min(1, (tn - t0) / (secs * 1000));
+        if (fading && !h) fading.k = k;
+        if (mixOn()) {
+          mixer.step(from, audio, k, mix);
+          if (rz) mixer.riser(k >= rz.from && k < rz.to ? (k - rz.from) / (rz.to - rz.from) : 0);
+        } else {
           // equal-power curve: the overall loudness stays level through the blend
           from.volume = vv(from) * Math.cos(k * Math.PI / 2);
           audio.volume = vv(audio) * Math.sin(k * Math.PI / 2);
+        }
+        if (lp && k < 1 && pos(from) >= lp.b - 0.02) {
+          const back = lp.b - lp.a;
+          from.currentTime = Math.max(0, from.currentTime - back); p.shift += back;
         }
         if (k >= 1) endFade();
       }, 50) };
@@ -1961,7 +2035,7 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
       const lock = setInterval(() => {
         if (audio !== d || !fading || fading.from !== from || from.paused || !from.src || d.dataset.hand) return clearInterval(lock);
         const base = p.rate * p.k;
-        const e = pos(d) - (p.startB + p.rate * (pos(from) - p.at));
+        const e = pos(d) - (p.startB + p.rate * (pos(from) + (p.shift || 0) - p.at));
         const tnow = performance.now();
         if (tnow - t0 < 2000) {
           if (Math.abs(e) >= 0.015 && Math.abs(e) <= 1) { d.playbackRate = Math.min(1.1 * p.k, Math.max(0.9 * p.k, base * (1 - e / 0.6))); nudgeEnd = tnow + 500; }
@@ -2191,7 +2265,7 @@ function watchEnd(from) {
 function grab() {
   if (!fading?.timer) return;
   clearInterval(fading.timer); fading.timer = null; fading.manual = true;
-  mixer.unopen(); mixer.setX(mixer.x);
+  mixer.riser(0); mixer.unopen(); mixer.setX(mixer.x);
   watchEnd(fading.from);
   $("mxnote").textContent = "You've got this mix: move the crossfader over when you're ready.";
 }
@@ -2616,6 +2690,27 @@ document.querySelectorAll("[data-wvz]").forEach(b => b.addEventListener("click",
   const i = Math.max(0, Math.min(WVZ.length - 1, WVZ.indexOf(wvZoom) - +b.dataset.wvz));
   wvZoom = WVZ[i]; try { localStorage.setItem("deise-wvzoom", String(wvZoom)); } catch {}
 }));
+// Scrub on the big waveforms (owner, 21 Dec): drag a record left or right to move through it (the picture
+// follows your hand, the record jumps when you let go), or click a spot to jump there. The jump is in whole
+// beats, so a record that was in time with the other deck stays in time.
+[0, 1].forEach(s => {
+  const cv = $("wv" + s); if (!cv) return;
+  let x0 = 0, moved = false, drag = false;
+  const per = () => wvZoom * (decks[s].playbackRate || 1) / (cv.clientWidth || 1);
+  const beatOf = () => { const f = trackOn(decks[s])?.f; return f?.bpm && DJ.synced(f) ? 60 / f.bpm : 0; };
+  const snap = dt => { const b = beatOf(); return b ? Math.round(dt / b) * b : dt; };
+  cv.addEventListener("pointerdown", e => { if (!decks[s].dataset.tid) return; drag = true; moved = false; x0 = e.clientX; cv.setPointerCapture(e.pointerId); cv.classList.add("drag"); });
+  cv.addEventListener("pointermove", e => { if (!drag) return; const dx = e.clientX - x0; if (Math.abs(dx) > 3) moved = true; decks[s]._scrub = -dx * per(); });
+  const done = e => {
+    if (!drag) return; drag = false; cv.classList.remove("drag");
+    const d = decks[s], r = cv.getBoundingClientRect();
+    const dt = moved ? -(e.clientX - x0) * per() : (e.clientX - r.left - r.width / 2) * per();
+    d._scrub = 0;
+    if (e.type === "pointercancel" || Math.abs(dt) < 0.05) return;
+    seekDeck(d, pos(d) + snap(dt));
+  };
+  cv.addEventListener("pointerup", done); cv.addEventListener("pointercancel", done);
+});
 function drawBig(d, s, t) {
   const cv = $("wv" + s); if (!cv) return;
   const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
@@ -2627,7 +2722,7 @@ function drawBig(d, s, t) {
   const label = (txt, col) => { g.font = "800 11px system-ui"; g.fillStyle = "#0d0d11cc"; g.fillRect(2, 3, g.measureText(txt).width + 8, 15); g.fillStyle = col; g.fillText(txt, 6, 14); };
   if (!t) { label(`${AB(s)} · empty`, "#666"); g.fillStyle = "#ffffff30"; g.fillRect(cx, 0, 1, h); return; }
   const f = t.f, len = (d.dataset.tid === t.id ? deckLen(d) : 0) || f?.len || t.secs || 0;
-  const here = d.dataset.tid === t.id ? pos(d) : (plan?.b === t.id && plan.ok ? plan.startB : 0);
+  const here = (d.dataset.tid === t.id ? pos(d) : (plan?.b === t.id && plan.ok ? plan.startB : 0)) + (d._scrub || 0);
   const rate = d.playbackRate || 1, span = wvZoom * rate, per = span / w; // song seconds per pixel
   const T = x => here + (x - cx) * per, X = sec => cx + (sec - here) / per;
   const wave = waveFor(t);
@@ -2674,6 +2769,8 @@ function drawBig(d, s, t) {
       const a = X(plan.at), b = X(plan.at + (plan.len || 0));
       if (b > 0 && a < w) { g.fillStyle = "#ff9b3b22"; g.fillRect(a, 0, Math.max(2, b - a), h); }
       if (a >= 0 && a <= w) { g.fillStyle = "#ff9b3b"; g.fillRect(a - 1, 0, 3, h); }
+      // the outro loop (cyan): the bars the old record repeats until the blend is done
+      if (plan.loop) { const la = X(plan.loop.a), lb = X(plan.loop.b); if (lb > 0 && la < w) { g.fillStyle = "#3fd0ff26"; g.fillRect(la, 0, lb - la, h); g.fillStyle = "#3fd0ff"; g.fillRect(la, 0, 2, h); g.fillRect(lb - 2, 0, 2, h); } }
     }
     if (plan.b === t.id) { const x = X(plan.startB); if (x >= 0 && x <= w) { g.fillStyle = "#3fe07a"; g.fillRect(x - 1, 0, 3, h); } }
   }
@@ -2908,6 +3005,13 @@ const djSurface = Object.freeze({
   state: () => ({ mode: mixMode, x: mixer.x, decks: decks.map((d, s) => ({ track: trackOn(d)?.name || null, playing: !d.paused, pos: pos(d), rate: d.playbackRate, knobs: mixer.knobs(s) })) }),
 });
 window.deiseDJ = djSurface;
+// test hook for the simulations in members/sounds/test/sim (only with ?djtest in the address)
+if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = {
+  play: items => playList(items.map(track), 0), open: () => { mixMode = "auto"; openMixer(true); },
+  seek: (s, secs) => seekDeck(decks[s], secs), next: () => goTo(at + 1),
+  info: () => ({ at, onAir: decks.indexOf(audio), fading: !!fading, plan: plan && { ok: plan.ok, at: plan.at, len: plan.len, bars: plan.bars, style: plan.style, loop: plan.loop, riser: plan.riser, over: plan.over }, lastMove, lastWhy, curve: mixer.curveNow, x: mixer.x,
+    decks: decks.map(d => ({ tid: d.dataset.tid || null, pos: pos(d), paused: d.paused, rate: d.playbackRate })), note: $("mxnote").textContent }),
+};
 $("mxflat").addEventListener("click", () => decks.forEach((d, s) => ["lo", "mid", "hi", "filt"].forEach(k => mixer.knob(s, k, 0))));
 if (mixMode !== "off" && canMix()) addEventListener("pointerdown", () => { if (!mixer.on) openMixer(true); }, { once: true });
 
@@ -3006,7 +3110,7 @@ onDeck("timeupdate", () => {
   // near the end: load the next song, then start the blend so the music never stops
   const len = dur(), at0 = pos(), left = len - at0;
   // (a plan that runs past the real end, e.g. a different copy of the song, isn't used)
-  const p0 = beatPlan(), p = p0 && p0.at + p0.len <= len + 1.5 ? p0 : null, f = now()?.f;
+  const p0 = beatPlan(), p = p0 && p0.at + p0.len - (p0.over || 0) <= len + 1.5 ? p0 : null, f = now()?.f;
   if (len && !handMix() && left < (p ? len - p.at : blendSecs()) + 25) preloadNext();
   // on the decks, say what the Auto DJ is going to do next (and fetch both track pictures early)
   if (mixer.on && !handMix() && at + 1 < queue.length) {
@@ -3015,7 +3119,7 @@ onDeck("timeupdate", () => {
     const why = { spec: "a blend", drums: "a drums-led blend", short8: "a short blend (bass cut, filter)", half8: "a half-time blend", echo: "an echo-out", sweep: "a filter sweep", breakdown: "a breakdown drop",
       fade: "a plain fade", eq3: "a three-band blend", bass: "a bass swap", filter: "a filter fade (the keys clash)", drop: "a filter drop (more energy next)", mid: "a mid swap", long: "a long club blend", short: "a blend", clash: "a short blend (the keys clash)", cut: "a cut on the 1" };
     const txt = p?.nolap ? `Next mix: ${why[p.nolap] || "a cut on the 1"} at ${mins(p.at)} (${p.why}).`
-      : p?.spec ? `Next mix: ${why[p.style] || "a blend"}, ${p.bars} bars (${Math.round(p.len)} s), from ${mins(p.at)}: ${p.why}${p.bass ? `; ${p.bass.why}` : ""}.`
+      : p?.spec ? `Next mix: ${why[p.style] || "a blend"}, ${p.bars} bars (${Math.round(p.len)} s), from ${mins(p.at)}: ${p.why}${p.bass ? `; ${p.bass.why}` : ""}${p.riser ? `, with a ${p.riser.bars}-bar riser` : ""}.`
       : p ? `Next mix: ${why[p.style] || "a blend"}, ${p.bars} bar${p.bars === 1 ? "" : "s"} (${Math.round(p.len)} s), from ${mins(p.at)}${p.free?.inLate > 4 ? `, new song in at ${mins(p.startB)}` : ""}.`
       : `Next mix: a${/^(8|11|18)/.test(String(Math.round(blendSecs()))) ? "n" : ""} ${Math.round(blendSecs())} s fade (${mixer.on && djs("mode") === "whole" ? "whole songs, as set" : fadeWhy(now(), queue[at + 1])}).`;
     const shown = fading && !fading.manual && lastMove ? `Mixing now: ${why[lastMove] || "a blend"}${lastMove === "fade" && lastWhy ? ` (${lastWhy})` : ""}.` : txt;
@@ -3027,11 +3131,11 @@ onDeck("timeupdate", () => {
   // still fits, so the mix never falls back to the plain fade at the very end
   if (p && free && !beatTimer && at0 >= p.at + 0.3 && p.barA) {
     const n = Math.ceil((at0 + 2 - p.at) / p.barA), at1 = p.at + n * p.barA, end = p.end || len;
-    if (at1 + p.len <= end + 0.3) { lastWhy = `start moved ${n} bar${n === 1 ? "" : "s"} on`; p.at = at1; }
+    if (at1 + p.len - (p.over || 0) <= end + 0.3) { lastWhy = `start moved ${n} bar${n === 1 ? "" : "s"} on`; p.at = at1; }
     else {
       // not enough song left for the whole move: a shorter one in whole phrases (16, 8 or 4 bars)
       const fit = [16, 8, 4].find(b => b < p.bars && at1 + b * p.barA <= end + 0.3);
-      if (fit) { lastWhy = `shortened to ${fit} bars`; p.at = at1; p.bars = fit; p.len = fit * p.barA; }
+      if (fit) { lastWhy = `shortened to ${fit} bars`; p.at = at1; p.bars = fit; p.len = fit * p.barA; p.loop = null; p.over = 0; p.riser = null; }
     }
   }
   if (p && at0 < p.at + 0.3) {

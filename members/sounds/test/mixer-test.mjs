@@ -1,0 +1,23 @@
+// The mixer with a stand-in Web Audio: the crossfader curve each Auto move uses, and the Riser.  node members/sounds/test/mixer-test.mjs
+import { makeMixer } from "../mixer.js";
+globalThis.localStorage = { getItem: () => null, setItem() {} };
+const P = v => ({ value: v, setTargetAtTime(x) { this.value = x; }, setValueAtTime(x) { this.value = x; } });
+const node = extra => ({ connect() {}, disconnect() {}, ...extra });
+const ctx = { currentTime: 0, sampleRate: 8000,
+  createGain: () => node({ gain: P(1) }), createBiquadFilter: () => node({ type: "", frequency: P(1000), Q: P(1), gain: P(0) }),
+  createDynamicsCompressor: () => node({ threshold: P(0), knee: P(0), ratio: P(1), attack: P(0), release: P(0), reduction: 0 }),
+  createAnalyser: () => node({ fftSize: 0, getFloatTimeDomainData() {} }), createDelay: () => node({ delayTime: P(0) }),
+  createMediaElementSource: () => node({}), createBuffer: (c, n) => ({ getChannelData: () => new Float32Array(n) }),
+  createBufferSource: () => node({ buffer: null, loop: false, start() {} }) };
+const A = {}, B = {};
+const m = makeMixer({ ctx: () => ctx, out: () => node({}), decks: [A, B] });
+m.channel?.(A); m.channel?.(B); m.on = true;
+const assert = (c, msg) => { if (!c) { console.error("FAIL", msg); process.exit(1); } };
+assert(m.curveNow === "smooth", "default");
+m.step(A, B, 0.5, { style: "eq3" }); assert(m.curveNow === "club", "eq3 club");
+assert(Math.abs(m.weight(0) - 1) < 1e-9 && Math.abs(m.weight(1) - 1) < 1e-9, "club: both full in the middle " + m.weight(0));
+m.step(A, B, 0.5, { style: "drop" }); assert(m.curveNow === "sharp", "drop sharp");
+m.settle(A, B); assert(m.curveNow === "smooth", "settle back to switch");
+m.riser(0.5); m.riser(1); m.riser(0); console.log("riser ran");
+m.step(A, B, 0.3, { style: "filter" }); m.setCurve("linear"); assert(m.curveNow === "linear", "hand switch wins");
+console.log("mixer: curve per move + riser OK");
