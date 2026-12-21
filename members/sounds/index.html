@@ -1945,9 +1945,15 @@ function specPlan(a, b) {
   let atS, pre;
   if (kind === "breakdown") { atS = barAt(bk + 2); pre = 2 * barA; }
   else {
-    atS = syncA ? barAt(Math.max(1, Math.floor((end - first) / barA / 8) * 8 - (kind === "cut" ? 0 : 0))) : end - 0.5;
-    if (syncA && atS > end - 0.2) atS -= 8 * barA;
     pre = kind === "sweep" ? 8 * barA : kind === "echo" ? (syncA ? barA : 2) : 0;
+    // where: at the start of the old record's outro when it has one (a DJ leaves as the outro starts, not on
+    // its last beat: owner, 21 Dec, "fade out at the very end"), else 16 bars from the end, else the last
+    // 8-bar phrase that's still ahead; a record with no clear beat goes 12 s before its end
+    const lastK = Math.floor((end - first) / barA / 8) * 8;
+    const cands = syncA ? [sec?.o > 0 && sec.o < lastK ? sec.o : null, lastK - 16, lastK - 8, lastK].filter(k => k != null && k >= 1) : [];
+    const ok = k => barAt(k) - pre >= from && barAt(k) <= end - 0.2;
+    if (syncA) { const k = cands.find(ok); atS = barAt(k ?? Math.max(1, lastK)); if (k == null && atS > end - 0.2) atS -= 8 * barA; }
+    else atS = end - 12 - pre >= from ? end - 12 : end - 0.5;
   }
   if (atS - pre < 1) { planWhy = `no room for the ${kind}`; return null; }
   planWhy = "";

@@ -35,6 +35,10 @@ const SETS = {
     Object.assign(mk(8, { secs: 399 }), { Name: "Billie Jean (Daft Punk Remix)" }, { fact: { len: 399, bpm: 127.08, bpm_conf: 1, beat: 0.554, bar: 1.026, lufs: -14.1, lead_in: 0, outro: 397.45, ends: 397.85, mkey: "11A", key_conf: 0.78, energy: 49, e10: 6, steady: false, sec: { b: [144], d: [152, 200], i: 8, n: 210 }, kf: "ess" } }),
     Object.assign(mk(9, { secs: 244 }), { Name: "Fresh" }, { fact: { len: 244, bpm: 126.36, bpm_conf: 1, beat: 0.979, bar: 2.403, lufs: -9.5, lead_in: 1, outro: 224.8, ends: 240.35, mkey: "7B", key_conf: 0.29, energy: 41, e10: 7, steady: null, sec: null, kf: null } }),
     mk(10)],
+  // live drums (the scan says the beat drifts) on funk records
+  drift: [1, 2, 3].map(n => { const t = mk(10 + n); t.Genres = ["Funk"]; t.fact = { ...t.fact, steady: false }; return t; }),
+  // tempos 9% apart: a change with no overlap
+  gap9: [mk(14), (() => { const t = mk(15); t.audio = { ...t.audio, bpm: 140 }; t.fact = { ...t.fact, bpm: 140 }; return t; })(), mk(16)],
   // converted streams (FLAC on the real server): no length, no jumping about, reloaded part-way in
   live: [mk(5, { live: true, secs: 240 }), mk(6, { live: true }), mk(7, { live: true })],
 };
@@ -64,7 +68,7 @@ async function page(browser, set, opts = {}) {
       case "home": return ok({ name: "Sim", server: JF, admin: false, music: { library: "lib" }, games: {}, kids: { open: false } });
       case "music-facts": return ok({ facts: (body.keys || []).filter(k => facts.has(k)).map(k => ({ k, ...facts.get(k) })), fixes: [] });
       case "music-wave": { const t = set.find(x => songKey({ artist: x.Artists[0], name: x.Name }) === body.k); return ok({ wave: "zz".repeat(200), w3: opts.w3 && t ? w3Of(t) : null }); }
-      case "music-styles": return ok({ styles: [{ id: "house", name: "House", near: [], g: "house", bpm: [118, 135], e: 7 }], artists: {}, albums: {}, untagged: "guess" });
+      case "music-styles": return ok({ styles: [{ id: "house", name: "House", near: [], g: "house", bpm: [118, 135], e: 7 }, { id: "funk", name: "Funk", near: [], g: "funk", bpm: [90, 130], e: 6 }], artists: {}, albums: {}, untagged: "guess" });
       default: return ok({});
     }
   });
@@ -277,6 +281,22 @@ const SCENARIOS = {
     const i1 = await until(s, i => i.at === 1, 20000, "the next record");
     if (process.env.LOG) console.log(JSON.stringify(i0.plan) + "\n" + log.join("\n"));
     check(i1.lastMove !== "fade", `the planned move, not a plain fade (${i1.lastMove}: ${i1.lastWhy})\n${log.slice(0, 8).join("\n")}`, i1);
+    return s;
+  },
+  // owner, 21 Dec: "most of these were fade out at the very end". Live drums get a short loose blend
+  // (not a change at the very end); a change with no overlap starts where the outro starts
+  async notAtEnd(b) {
+    let s = await page(b, SETS.drift);
+    let i = await until(s, i => i.plan?.ok, 15000, "a plan (drift)");
+    check(i.plan.style === "short8" && i.plan.bars === 8 && /loose/.test(i.plan.why), `live drums: a short loose blend (${JSON.stringify(i.plan)})`, i);
+    const i1 = await toMix(s);
+    const i2 = await until(s, i => !i.fading, 40000, "the loose blend to finish");
+    check(i2.at === 1 && i2.lastMove !== "fade", `blended (${i2.lastMove}: ${i2.lastWhy})`, i2);
+    await s.ctx.close();
+    s = await page(b, SETS.gap9);
+    i = await until(s, i => i.plan?.ok, 15000, "a plan (gap)");
+    const n = Math.floor((150 - FIRST) / BAR), o = n - 16;
+    check(Math.abs(i.plan.at - (FIRST + o * BAR)) < 0.05, `a no-overlap change starts at the outro (${i.plan.at.toFixed(1)} vs ${(FIRST + o * BAR).toFixed(1)} of 150)`, i);
     return s;
   },
   // the Auto DJ uses hot cue 4 on the old record (mix out) and hot cue 1 on the new one (mix in)

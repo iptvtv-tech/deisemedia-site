@@ -88,6 +88,7 @@ for (let run = 0; run < 1000; run++) {
       // the transition tables
       if (p.type === "blend") {
         counts.blend++; counts.bars[p.bars]++;
+        if (p.loose) { check(!(DJ.steadyFor(seq[i - 1]) && DJ.steadyFor(t)) && p.bars === 8 && p.gap <= 0.08, "a loose blend: drifting beats only, 8 bars, within 8%"); continue; }
         check(DJ.steadyFor(seq[i - 1]) && DJ.steadyFor(t), "blend with a drifting beat");
         check(p.gap <= 0.08, "blend over 8% apart");
         check(p.key.s > 0 || p.move === "drums", "a blend with clashing keys must be drums-led");
@@ -104,7 +105,7 @@ for (let run = 0; run < 1000; run++) {
       } else {
         counts[p.type === "nolap" ? "nolap" : p.type]++;
         if (p.type === "cut") check(p.jump && Math.abs(p.lift) >= 2, "a cut only for a big jump in energy");
-        check((p.key.s === 0 && p.m !== 1) || p.gap > 0.08 || p.style === 0 || !DJ.steadyFor(seq[i - 1]) || !DJ.steadyFor(t), "no-overlap transition without a reason");
+        check((p.key.s === 0 && p.m !== 1) || p.gap > 0.08 || p.style === 0, "no-overlap transition without a reason");
       }
     }
   }
