@@ -158,10 +158,14 @@ export function plan(A, B, opts = {}) {
   };
   const unsynced = (f, which) => !f?.bpm ? `${which} song not measured` : `the beat in the ${which} song is too unclear to match`;
   if (!synced(fa) || !synced(fb)) return nolap(!synced(fa) ? unsynced(fa, "old") : unsynced(fb, "new"));
-  if (!steadyFor(A) || !steadyFor(B)) return nolap("a drifting beat (live drums) can't be matched");
+  const drifts = !steadyFor(A) || !steadyFor(B);
   if (tg.gap > 0.15) return nolap(`tempos ${Math.round(tg.gap * 100)}% apart`, true);
   if (sr === 0) return nolap("styles too far apart", true);
   if (tg.gap > 0.08) return nolap(`tempos ${Math.round(tg.gap * 100)}% apart`);
+  // a drifting beat (live drums): a short, loose 8-bar blend (bass cut, filter) instead of a change with no
+  // overlap at the very end of the record (owner, 21 Dec: "most of these were fade out at the very end").
+  // The beat lock still pulls it together; if the beats really slide apart it echoes out early
+  if (drifts) return { ...base, type: "blend", bars: 8, move: tg.m !== 1 ? "half8" : "short8", loose: true, rate: (fa.bpm * tg.m) / fb.bpm, ease: tg.gap > 0.04, why: "a drifting beat (live drums): a short loose blend" };
   // keys that clash (21 Dec, step 3): no longer a change with no overlap. The drums carry the mix: the old
   // record's chords and vocals (mids, then highs) go first while the new one comes in on its hats alone,
   // the basses swap halfway, and only then do the new record's mids come up, so two keys never sound together
