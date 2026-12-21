@@ -377,6 +377,8 @@ body.hasbar .tojb{--barh:104px}
 .mixer[hidden]{display:none}
 .lounge.dj .stage{display:none}
 .lounge.dj .mixer{margin-top:0}
+/* the DJ booth (/members/sounds/dj/, idea 1): the decks on their own, the jukebox shelves never load */
+body.djpage #browse,body.djpage #browse ~ section.band{display:none}
 body.djon .tojb{display:none}
 .key.dj{background:linear-gradient(#2c2c32,#141417);color:#ffd25e;box-shadow:0 4px 0 #000,inset 0 -2px 0 #0006;letter-spacing:.12em}
 .mx-tr{display:flex;gap:6px}
@@ -505,6 +507,12 @@ body.djon.hasbar{padding-bottom:0}
 .mvu i:nth-child(n+12).on{background:#ff4b4b}
 .lim{font:900 8px system-ui;padding:2px 4px;border-radius:3px;color:#555;background:#1a1a1d}
 .lim.on{color:#2a0a0e;background:#ff9b3b}
+.phones{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid #2a2a30}
+.ph-c{display:flex;gap:4px}
+.ph-c button,.ph-out{min-height:26px;border-radius:5px;border:1px solid #000;background:#1d1d22;color:#bbb;font:800 9px system-ui;letter-spacing:.06em;padding:0 8px;cursor:pointer}
+.ph-c button[aria-pressed="true"]{background:#3a2a0a;color:#ffd25e;box-shadow:inset 0 0 0 1px #ffd25e88}
+.ph-out.set{color:#3fe07a}
+#mxrec.on{background:#7a0f1a;color:#fff}
 .xcv{display:flex;align-items:center;justify-content:center;gap:3px;margin-top:10px;font:800 9px system-ui;letter-spacing:.12em;color:#999}
 .xcv span{margin-right:4px}
 .mx-x{margin-top:6px;display:flex;align-items:center;gap:8px;font:900 12px system-ui;color:#ffd25e;padding:8px;background:#0b0b0d;border-radius:6px}
@@ -515,6 +523,12 @@ body.djon.hasbar{padding-bottom:0}
 .tt-ctl [data-cue]{color:#ffb84d}
 .tt-ctl [data-dsync]{color:#7fd3ff}
 .mixer:not(.manual) .tt-ctl [data-bend]{opacity:.55}
+.tt-pads{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px}
+.tt-pads span{font:900 8px system-ui;letter-spacing:.12em;color:#888;margin:0 2px 0 4px}
+.tt-pads button{min-width:28px;min-height:28px;flex:1;border-radius:5px;border:1px solid #000;background:#1d1d22;color:#bbb;font:800 11px system-ui;cursor:pointer;touch-action:none;user-select:none}
+.tt-pads [data-hot].set{background:#3a2a0a;color:#ffd25e;box-shadow:inset 0 0 0 1px #ffd25e88}
+.tt-pads [data-loop][aria-pressed="true"]{background:#0b3346;color:#3fd0ff;box-shadow:inset 0 0 0 1px #3fd0ff}
+.mixer.manual #mxhear{display:none}
 .mixer.manual #mxprev,.mixer.manual #mxplay,.mixer.manual #mxnext{display:none}
 .mx-br{margin-top:12px;background:#0d0d10;border:1px solid #2a2a30;border-radius:10px;padding:10px}
 .mx-brh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
@@ -560,6 +574,21 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
 .mx-styles{margin:10px 0 0;text-align:center}
 .mx-top .mx-styles{flex-basis:100%;order:9;margin:0;padding:10px;border:1px solid #444;border-radius:10px;background:#1a1a1e}
 .mx-styles p{font-size:13px;color:#aaa;margin:0 0 6px}
+.mx-recout{flex-basis:100%;order:10;text-align:center;margin:4px 0 0;font-size:13px}
+.mx-recout a{color:#ffd25e}
+.mx-log canvas{display:block;width:100%;height:120px;background:#0d0d11;border-radius:6px;margin-bottom:10px}
+.mx-log ol{list-style:none;margin:6px 0 0;padding:0;max-height:260px;overflow:auto;text-align:left}
+.mx-log li{display:flex;gap:8px;align-items:center;padding:5px 6px;border-bottom:1px solid #2a2a30;font-size:13px}
+.mx-log li .w{flex:1;min-width:0}
+.mx-log li small{display:block;color:#999}
+.mx-log li button{min-width:34px;min-height:30px;border-radius:6px;border:1px solid #444;background:#222;cursor:pointer}
+.mx-log li button[aria-pressed="true"]{background:#3a2a0a;border-color:#ffd25e}
+.mxl-tools{display:flex;gap:6px;justify-content:center}
+.mx-midi ol{list-style:none;margin:6px 0 0;padding:0;max-height:200px;overflow:auto;text-align:left;font-size:12px;color:#bbb}
+#mxlearn[aria-pressed="true"]{background:#3a2a0a;border-color:#ffd25e;color:#ffd25e}
+.mixer.learning input,.mixer.learning button,.mixer.learning canvas{outline:1px dashed #ffd25e55}
+.mixer .armed,.mixer.learning .armed{outline:2px solid #ffd25e !important;outline-offset:2px}
+.mxl-tools button{min-height:30px;border-radius:6px;border:1px solid #444;background:#222;color:#ddd;padding:0 12px;cursor:pointer}
 .mx-styles .chip{margin:3px;padding:5px 11px;border-radius:999px;border:1px solid #555;background:#222;color:#eee;font:inherit;font-size:13px;cursor:pointer}
 .mx-styles .chip[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
 .mx-set .row2{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 8px;margin:6px 0}
@@ -662,8 +691,23 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
       <clipPath id="ttLbl"><circle cx="160" cy="150" r="40"/></clipPath>
     </defs></svg>
     <div class="mx-top"><h2>DÉISE DJ</h2>
-      <div class="mx-tr"><button type="button" id="mxprev" aria-label="Previous track">⏮</button><button type="button" id="mxplay" class="red" aria-label="Play">▶</button><button type="button" id="mxnext" aria-label="Next track">⏭</button><button type="button" id="mxpick" class="w">Pick for me</button><button type="button" id="mxsty" class="w" aria-expanded="false" aria-controls="mxstyles">Styles</button><button type="button" id="mxsetb" class="w" aria-expanded="false" aria-controls="mxset">Settings</button><button type="button" id="mxback" class="w">✕ Close decks</button></div>
+      <div class="mx-tr"><button type="button" id="mxprev" aria-label="Previous track">⏮</button><button type="button" id="mxplay" class="red" aria-label="Play">▶</button><button type="button" id="mxnext" aria-label="Next track">⏭</button><button type="button" id="mxpick" class="w">Pick for me</button><button type="button" id="mxsty" class="w" aria-expanded="false" aria-controls="mxstyles">Styles</button><button type="button" id="mxhear" class="w" title="Jump to just before the next planned mix, to hear it now">Hear next mix</button><button type="button" id="mxmidi" class="w" aria-expanded="false" aria-controls="mxmidip" title="Use a USB DJ controller">MIDI</button><button type="button" id="mxrec" class="w" title="Record the mix (the master output) to a file, with a tracklist">● Rec</button><button type="button" id="mxlogb" class="w" aria-expanded="false" aria-controls="mxlog">Set &amp; log</button><button type="button" id="mxsetb" class="w" aria-expanded="false" aria-controls="mxset">Settings</button><button type="button" id="mxback" class="w">✕ Close decks</button></div>
       <div class="mx-styles mx-set" id="mxset" hidden></div>
+      <div class="mx-styles mx-log" id="mxlog" hidden>
+        <p>The set so far and what's coming: BPM (line) and energy (bars), the song playing now in gold.</p>
+        <canvas id="mxtl" aria-label="Set timeline: tempo and energy of each song"></canvas>
+        <p>Every mix the Auto DJ made, newest first. Mark the good ones 👍 and the bad ones 👎, so the DJ can be tuned from real mixes.</p>
+        <div class="mxl-tools"><button type="button" id="mxlcopy">Copy the log</button><button type="button" id="mxlclear">Clear</button></div>
+        <ol id="mxll"></ol>
+      </div>
+      <div class="mx-styles mx-midi" id="mxmidip" hidden>
+        <p id="mxmidis">Plug in a USB DJ controller, then press Learn.</p>
+        <p>Learn: click a control on the screen (a knob, fader, button or a waveform for a jog wheel), then move or press the one on your controller. Repeat for each control; press Learn again when done.</p>
+        <div class="mxl-tools"><button type="button" id="mxlearn" aria-pressed="false">Learn</button><button type="button" id="mxmclear">Forget all</button></div>
+        <ol id="mxmlist"></ol>
+      </div>
+      <p class="mx-recout" id="mxrecout" hidden></p>
+      <p class="mx-recout" id="mxmsg" role="status" hidden></p>
       <div class="mx-styles" id="mxstyles" hidden><p>The Auto DJ plays these styles. Tap one to leave it out.</p><div id="mxstylel"></div></div>
       <div class="seg" role="group" aria-label="Who mixes"><button type="button" data-mxmode="auto" aria-pressed="true">Auto</button><button type="button" data-mxmode="manual" aria-pressed="false">Manual</button></div></div>
     <div class="mx-wv" id="mxwv" aria-label="Both records' waveforms, scrolling past the playhead">
@@ -700,7 +744,9 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
           <div class="mx-beats"><i></i><i></i><i></i><i></i></div>
           <div class="dseek"><span class="c">0:00</span><div class="strip" title="Blue: intro · purple: breakdown · gold line: drop · red: outro"><canvas aria-hidden="true"></canvas><i class="done"></i><i class="head"></i><input type="range" min="0" max="1000" value="0" data-sk="0" aria-label="Position in deck A's track"></div><span class="e">0:00</span></div>
           <div class="upn" hidden>Then on this deck: <b></b></div>
-          <div class="tt-ctl"><button type="button" data-cue="0">CUE</button><button type="button" data-dsync="0" title="Match the other deck's tempo and beat">SYNC</button><button type="button" data-bend="0" data-dir="-1" title="Hold to slow this deck a touch">◀ BEND</button><button type="button" data-bend="0" data-dir="1" title="Hold to push this deck on a touch">BEND ▶</button></div></div>
+          <div class="tt-ctl"><button type="button" data-cue="0">CUE</button><button type="button" data-dsync="0" title="Match the other deck's tempo and beat">SYNC</button><button type="button" data-bend="0" data-dir="-1" title="Hold to slow this deck a touch">◀ BEND</button><button type="button" data-bend="0" data-dir="1" title="Hold to push this deck on a touch">BEND ▶</button></div>
+          <div class="tt-pads" role="group" aria-label="Deck A hot cues and loops"><span>HOT</span><button type="button" data-hot="0" data-n="0" title="Hot cue 1 (also where the Auto DJ brings this record in). Press to set, press again to jump, hold to clear">1</button><button type="button" data-hot="0" data-n="1" title="Hot cue 2. Press to set, press again to jump, hold to clear">2</button><button type="button" data-hot="0" data-n="2" title="Hot cue 3. Press to set, press again to jump, hold to clear">3</button><button type="button" data-hot="0" data-n="3" title="Hot cue 4 (also where the Auto DJ mixes this record out). Press to set, press again to jump, hold to clear">4</button>
+            <span>LOOP</span><button type="button" data-jump="0" data-dir="-1" title="Jump back by the loop size">◀</button><button type="button" data-loop="0" data-bars="1">1</button><button type="button" data-loop="0" data-bars="2">2</button><button type="button" data-loop="0" data-bars="4">4</button><button type="button" data-loop="0" data-bars="8">8</button><button type="button" data-jump="0" data-dir="1" title="Jump on by the loop size">▶</button></div></div>
       </div>
       <div class="desk">
         <p class="desk-name">DÉISE MIX</p>
@@ -710,7 +756,12 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
             <div class="bfx" role="group" aria-label="Beat FX: echo"><span class="cm-h">BEAT FX</span><span class="bfx-n">ECHO</span>
               <span class="bfx-b"><button type="button" data-fxb="1/4" aria-pressed="false">1/4</button><button type="button" data-fxb="1/2" aria-pressed="true">1/2</button><button type="button" data-fxb="3/4" aria-pressed="false">3/4</button><button type="button" data-fxb="1" aria-pressed="false">1</button></span>
               <span class="bfx-c"><button type="button" data-fxc="A" aria-pressed="false">A</button><button type="button" data-fxc="B" aria-pressed="false">B</button><button type="button" data-fxc="M" aria-pressed="true">MST</button></span>
-              <button type="button" class="bfx-on" id="fxon" aria-pressed="false">ON</button></div></div>
+              <button type="button" class="bfx-on" id="fxon" aria-pressed="false">ON</button></div>
+            <div class="phones" role="group" aria-label="Headphones"><span class="cm-h">PHONES</span>
+              <span class="ph-c"><button type="button" data-pfl="0" aria-pressed="false" title="Hear deck A in the headphones">CUE A</button><button type="button" data-pfl="1" aria-pressed="false" title="Hear deck B in the headphones">CUE B</button></span>
+              <label class="mvol">CUE ◂▸ MST<input type="range" id="phmix" min="0" max="100" step="1" value="0" aria-label="Headphones: cue or master"></label>
+              <label class="mvol">VOL<input type="range" id="phvol" min="0" max="100" step="1" value="80" aria-label="Headphone level"></label>
+              <button type="button" id="phout" class="ph-out">Choose headphones</button></div></div>
           <div class="ch"><span class="nm">B<i class="clip" id="clip1" title="Clipping: turn the gain down"></i></span><label class="kn sm">TRIM<span class="dial"></span><input class="sr" type="range" min="-12" max="12" step="1" value="0" data-s="1" data-k="gain" aria-label="Deck B gain"><output>0</output></label><label class="kn">HI<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="hi" aria-label="Deck B treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="mid" aria-label="Deck B mid"><output>0</output></label><label class="kn">LOW<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="lo" aria-label="Deck B bass"><output>0</output></label><label class="kn sm">COLOR FX<span class="dial"></span><input class="sr" type="range" min="-100" max="100" step="2" value="0" data-s="1" data-k="filt" aria-label="Deck B filter"><output>0</output></label></div>
         </div>
         <div class="cm-fd"><div class="vu" id="vu0" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="0" data-k="fader" aria-label="Deck A volume">CH A</label><span class="cm-sp"></span><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="1" data-k="fader" aria-label="Deck B volume">CH B</label><div class="vu" id="vu1" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
@@ -747,7 +798,9 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
           <div class="mx-beats"><i></i><i></i><i></i><i></i></div>
           <div class="dseek"><span class="c">0:00</span><div class="strip" title="Blue: intro · purple: breakdown · gold line: drop · red: outro"><canvas aria-hidden="true"></canvas><i class="done"></i><i class="head"></i><input type="range" min="0" max="1000" value="0" data-sk="1" aria-label="Position in deck B's track"></div><span class="e">0:00</span></div>
           <div class="upn" hidden>Then on this deck: <b></b></div>
-          <div class="tt-ctl"><button type="button" data-cue="1">CUE</button><button type="button" data-dsync="1" title="Match the other deck's tempo and beat">SYNC</button><button type="button" data-bend="1" data-dir="-1" title="Hold to slow this deck a touch">◀ BEND</button><button type="button" data-bend="1" data-dir="1" title="Hold to push this deck on a touch">BEND ▶</button></div></div>
+          <div class="tt-ctl"><button type="button" data-cue="1">CUE</button><button type="button" data-dsync="1" title="Match the other deck's tempo and beat">SYNC</button><button type="button" data-bend="1" data-dir="-1" title="Hold to slow this deck a touch">◀ BEND</button><button type="button" data-bend="1" data-dir="1" title="Hold to push this deck on a touch">BEND ▶</button></div>
+          <div class="tt-pads" role="group" aria-label="Deck B hot cues and loops"><span>HOT</span><button type="button" data-hot="1" data-n="0" title="Hot cue 1 (also where the Auto DJ brings this record in). Press to set, press again to jump, hold to clear">1</button><button type="button" data-hot="1" data-n="1" title="Hot cue 2. Press to set, press again to jump, hold to clear">2</button><button type="button" data-hot="1" data-n="2" title="Hot cue 3. Press to set, press again to jump, hold to clear">3</button><button type="button" data-hot="1" data-n="3" title="Hot cue 4 (also where the Auto DJ mixes this record out). Press to set, press again to jump, hold to clear">4</button>
+            <span>LOOP</span><button type="button" data-jump="1" data-dir="-1" title="Jump back by the loop size">◀</button><button type="button" data-loop="1" data-bars="1">1</button><button type="button" data-loop="1" data-bars="2">2</button><button type="button" data-loop="1" data-bars="4">4</button><button type="button" data-loop="1" data-bars="8">8</button><button type="button" data-jump="1" data-dir="1" title="Jump on by the loop size">▶</button></div></div>
       </div>
     </div>
     <div class="mx-br" id="mxbr">
@@ -1677,7 +1730,10 @@ function specPlan(a, b) {
   const sec = fa?.sec;
   // the new record: its mix-in cue, or the first bar of its intro
   const marks = djs("marks");
-  const startB = marks && DJ.synced(fb) && fb.cue_in != null ? (fb.bar ?? fb.beat ?? 0) + fb.cue_in * 240 / fb.bpm : firstOne(b);
+  // (else your hot cue 1 on the new record, else its first "1")
+  const hot1 = hotOf(b)[0];
+  const startB = marks && DJ.synced(fb) && fb.cue_in != null ? (fb.bar ?? fb.beat ?? 0) + fb.cue_in * 240 / fb.bpm
+    : hot1 != null && DJ.synced(fb) ? hot1 : firstOne(b);
   if (pl.type === "blend") {
     // how long: the listener's fixed length (Custom), else the DJ's, fitted to the records like djay does:
     // as long as the old record's outro or the new one's intro (whichever is shorter), in whole phrases,
@@ -1693,7 +1749,9 @@ function specPlan(a, b) {
         if (fit < bars) { bars = fit; fitted = true; }
       }
     }
-    let k = (marks ? fa.cue_out : null) ?? sec?.o ?? null;
+    // where the old record mixes out: Track Check's mark, else your hot cue 4 (on the bar nearest it), else its outro
+    const hot4 = hotOf(a)[3];
+    let k = (marks ? fa.cue_out : null) ?? (hot4 != null && syncA ? Math.max(2, Math.round((hot4 - first) / barA)) : null) ?? sec?.o ?? null;
     // an outro too short for the blend: two dance records on a steady grid loop the old record's last clean
     // 8 bars instead of cutting the blend short (owner said go, 21 Dec). Only on a copy the deck can jump
     // about in (not a converted stream)
@@ -1971,6 +2029,7 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
   // with the mixer on, the crossfader does the blend (the decks stay at full volume)
   d.volume = secs > 0 && !mixOn() ? 0 : vv(d);
   const from = audio;
+  if (!manual && mixer.on && !handMix() && (secs > 0 || p?.nolap) && trackOn(from)) logMix(trackOn(from), t, p, secs);
   endFade();
   audio = d; // the new deck is now the one that's playing (its events count from here)
   blending = true;
@@ -2079,6 +2138,9 @@ async function goTo(i, how = "jump") {
   const before = now();
   at = i;
   const t = now();
+  if (setPlayed[setPlayed.length - 1] !== t) { setPlayed.push(t); if (setPlayed.length > 50) setPlayed.shift(); }
+  recNote(t);
+  setTimeout(drawTimeline, 1500);
   swapRecord(t, !before || before.albumId !== t.albumId);
   if (actx?.state === "suspended") actx.resume().catch(() => {});
   // The next song from the spare deck: blended at the end of a song, straight in when skipping
@@ -2394,7 +2456,9 @@ function mixLoop() {
   const tick = ts => {
     const dt = Math.min(0.1, Math.max(0, ((ts || performance.now()) - mixT) / 1000)); mixT = ts || performance.now();
     decks.forEach((d, s) => {
+      loopTick(d);
       const box = $("mxd" + s), loaded = d.dataset.tid ? trackOn(d) : null;
+      if (box.dataset.pads !== (d.dataset.tid || "")) { box.dataset.pads = d.dataset.tid || ""; drawPads(); }
       // Auto: a free deck with nothing on it shows the song that's up next, as the jukebox does
       const ghost = !handMix() && !loaded && d !== audio && !d.dataset.tid ? queue[at + 1] || null : null, t = loaded || ghost, f = t?.f;
       const playing = !!d.src && !d.paused;
@@ -2472,7 +2536,11 @@ function mixLoop() {
 }
 $("kmix").hidden = !canMix();
 $("kmix").addEventListener("click", () => openMixer(!mixer.on));
-$("mxback").addEventListener("click", () => openMixer(false));
+// the DJ booth page (/members/sounds/dj/): the decks open by themselves, "Close decks" goes to the jukebox
+const DJ_PAGE = /^\/members\/sounds\/dj\/?$/.test(location.pathname);
+if (DJ_PAGE) addEventListener("pointerdown", () => { if (actx?.state === "suspended") actx.resume().catch(() => {}); }, { capture: true });
+if (DJ_PAGE) { document.body.classList.add("djpage"); document.title = "DJ booth · Déise Sounds"; $("mxback").textContent = "♪ Jukebox"; }
+$("mxback").addEventListener("click", () => { if (DJ_PAGE) location.href = "/members/sounds/"; else openMixer(false); });
 for (const [a, b] of [["mxprev", "kprev"], ["mxplay", "kplay"], ["mxnext", "knext"]]) $(a).addEventListener("click", () => $(b).click());
 document.querySelectorAll("[data-mxmode]").forEach(b => b.addEventListener("click", () => b.dataset.mxmode === "manual" ? setManual(true) : toAuto()));
 $("mixer").addEventListener("input", e => {
@@ -2803,6 +2871,13 @@ function drawBig(d, s, t) {
     }
     if (plan.b === t.id) { const x = X(plan.startB); if (x >= 0 && x <= w) { g.fillStyle = "#3fe07a"; g.fillRect(x - 1, 0, 3, h); } }
   }
+  // your hot cues (gold, numbered) and a loop you've set (cyan)
+  if (d.dataset.tid === t.id) {
+    hotOf(t).forEach((c, n) => { if (c == null) return; const x = X(c); if (x < -8 || x > w + 8) return;
+      g.fillStyle = "#ffd25e"; g.fillRect(x - 1, 0, 2, h); g.beginPath(); g.moveTo(x - 6, 0); g.lineTo(x + 6, 0); g.lineTo(x, 9); g.fill();
+      g.font = "800 9px system-ui"; g.fillText(String(n + 1), x + 4, h - 4); });
+    if (d._loop) { const la = X(d._loop.a), lb = X(d._loop.b); if (lb > 0 && la < w) { g.fillStyle = "#3fd0ff2e"; g.fillRect(la, 0, lb - la, h); g.fillStyle = "#3fd0ff"; g.fillRect(la, 0, 2, h); g.fillRect(lb - 2, 0, 2, h); } }
+  }
   // playhead, deck letter, title and time left
   g.fillStyle = "#fff"; g.fillRect(cx - 1, 0, 2, h);
   label(`${AB(s)}${live ? " · ON AIR" : ""}`, live ? "#ffd25e" : "#aaa");
@@ -3012,6 +3087,297 @@ document.querySelectorAll("#mixer [data-bend]").forEach(b => {
   b.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); bend(s, dir, true); } });
   b.addEventListener("keyup", () => bend(s, dir, false));
 });
+// ── hot cues, loops and beat jumps (owner picked ideas 2 and 3, 21 Dec) ──
+// Hot cues are kept in this browser per song (songKey + length), 4 a song. Cue 1 is also where the Auto DJ
+// brings the record in, cue 4 where it mixes it out (when they sit on the beat grid). A jump keeps the
+// beat: the record lands on the cue plus however far into the beat it was, so a mix stays in time.
+const HOT_KEY = "deise-hotcues";
+var hotAll = {};
+try { hotAll = JSON.parse(localStorage.getItem(HOT_KEY) || "{}") || {}; } catch {}
+function hotId(t) { return t?.f?.len ? `${songKey(t)}|${Math.round(t.f.len)}` : t ? `${songKey(t)}|${Math.round(t.secs || 0)}` : ""; }
+function hotOf(t) { return hotAll[hotId(t)] || [null, null, null, null]; }
+function hotSave(t, cues) {
+  const id = hotId(t); if (!id) return;
+  if (cues.every(c => c == null)) delete hotAll[id]; else hotAll[id] = cues;
+  try { localStorage.setItem(HOT_KEY, JSON.stringify(hotAll)); } catch {}
+  plan = null;
+}
+const beatLen = t => (t?.f?.bpm && DJ.synced(t.f)) ? 60 / t.f.bpm : 0;
+const gridOf = t => t?.f?.bar ?? t?.f?.beat ?? 0;
+// the nearest beat to a time (or the time itself for a record with no beat grid)
+const onBeat = (t, secs) => { const b = beatLen(t); return b ? gridOf(t) + Math.round((secs - gridOf(t)) / b) * b : secs; };
+function hotPress(s, n) {
+  const d = decks[s], t = trackOn(d); if (!t) return;
+  const cues = hotOf(t).slice();
+  if (cues[n] == null) { cues[n] = +onBeat(t, pos(d)).toFixed(3); hotSave(t, cues); return drawPads(); }
+  const b = beatLen(t), into = b ? ((pos(d) - gridOf(t)) % b + b) % b : 0;
+  seekDeck(d, cues[n] + (d.paused ? 0 : into));
+}
+function hotClear(s, n) { const t = trackOn(decks[s]); if (!t) return; const cues = hotOf(t).slice(); cues[n] = null; hotSave(t, cues); drawPads(); }
+// loops: whole bars from the beat just played; pressing the lit size again lets the record run on
+function loopPress(s, bars) {
+  const d = decks[s], t = trackOn(d); if (!t || live(d)) return;
+  if (d._loop?.bars === bars) { d._loop = null; return drawPads(); }
+  if (!handMix() && (d === audio || d === fading?.from)) setManual();
+  const b = beatLen(t) || 0.5, p = pos(d), a = b ? gridOf(t) + Math.floor((p - gridOf(t)) / b) * b : p;
+  d._loop = { a, b: a + bars * 4 * b, bars };
+  drawPads();
+}
+function jumpPress(s, dir) {
+  const d = decks[s], t = trackOn(d); if (!t) return;
+  const by = (d._loop?.bars || 1) * 4 * (beatLen(t) || 0.5);
+  if (d._loop) { d._loop.a += dir * by; d._loop.b += dir * by; }
+  seekDeck(d, pos(d) + dir * by);
+}
+// called from the decks' animation loop: a record in a loop jumps back on the loop's end, on the beat
+function loopTick(d) {
+  const L = d._loop; if (!L || d.paused || live(d)) return;
+  if (!d.dataset.tid || d._loopTid && d._loopTid !== d.dataset.tid) { d._loop = null; return drawPads(); }
+  d._loopTid = d.dataset.tid;
+  const p = pos(d);
+  if (p >= L.b - 0.008) d.currentTime = Math.max(0, d.currentTime - (L.b - L.a));
+}
+function drawPads() {
+  decks.forEach((d, s) => {
+    const t = trackOn(d), cues = hotOf(t);
+    document.querySelectorAll(`#mixer [data-hot="${s}"]`).forEach(b => b.classList.toggle("set", cues[+b.dataset.n] != null));
+    document.querySelectorAll(`#mixer [data-loop="${s}"]`).forEach(b => b.setAttribute("aria-pressed", String(d._loop?.bars === +b.dataset.bars)));
+  });
+}
+document.querySelectorAll("#mixer [data-hot]").forEach(b => {
+  const s = +b.dataset.hot, n = +b.dataset.n;
+  let held = 0, cleared = false;
+  b.addEventListener("pointerdown", e => { e.preventDefault(); cleared = false; held = setTimeout(() => { cleared = true; hotClear(s, n); }, 600); });
+  b.addEventListener("pointerup", () => { clearTimeout(held); if (!cleared) hotPress(s, n); });
+  b.addEventListener("pointerleave", () => clearTimeout(held));
+  b.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); hotPress(s, n); } if (e.key === "Delete" || e.key === "Backspace") hotClear(s, n); });
+  b.addEventListener("contextmenu", e => { e.preventDefault(); hotClear(s, n); });
+});
+document.querySelectorAll("#mixer [data-loop]").forEach(b => b.addEventListener("click", () => loopPress(+b.dataset.loop, +b.dataset.bars)));
+document.querySelectorAll("#mixer [data-jump]").forEach(b => b.addEventListener("click", () => jumpPress(+b.dataset.jump, +b.dataset.dir)));
+// Hear next mix (idea 7): jump the playing record to 8 seconds before the planned mix
+$("mxhear").addEventListener("click", () => {
+  const p = beatPlan(); if (!p || fading) return;
+  const at0 = p.at - (p.pre || 0) - 8;
+  if (at0 > pos()) { seekDeck(audio, at0); lastWhy = "jumped to hear the next mix"; }
+});
+// ── the set: a timeline of tempo and energy, and a log of every Auto mix with thumbs (ideas 6 and 8) ──
+const LOG_KEY = "deise-mixlog";
+var mixLog = [];
+try { mixLog = JSON.parse(localStorage.getItem(LOG_KEY) || "[]") || []; } catch {}
+var setPlayed = [];   // songs played in this visit, in order (for the timeline)
+function logMix(a, b, p, secs) {
+  const e = { at: Date.now(), a: `${a.artist} – ${a.name}`, b: `${b.artist} – ${b.name}`,
+    move: p?.nolap || p?.style || "fade", bars: p?.bars || 0, secs: Math.round(p?.len || secs || 0),
+    bass: p?.bass?.kind || "", riser: !!p?.riser, loop: !!p?.loop, why: p?.why || fadeWhy(a, b),
+    bpm: [a.f?.bpm || 0, b.f?.bpm || 0].map(v => Math.round(v * 10) / 10), key: [a.f?.mkey || "", b.f?.mkey || ""], vote: 0 };
+  mixLog.unshift(e); mixLog = mixLog.slice(0, 300);
+  saveLog();
+}
+function saveLog() { try { localStorage.setItem(LOG_KEY, JSON.stringify(mixLog)); } catch {} if (!$("mxlog").hidden) drawLog(); }
+const MOVE_NAME = { spec: "long blend", drums: "drums-led", short8: "short blend", half8: "half-time", echo: "echo-out", sweep: "filter sweep", breakdown: "breakdown", fade: "plain fade", cut: "cut" };
+function drawLog() {
+  $("mxll").innerHTML = mixLog.length ? mixLog.slice(0, 100).map((e, i) => `<li><span class="w">${esc(e.a)} → ${esc(e.b)}<small>${new Date(e.at).toLocaleTimeString("en-IE", { hour: "2-digit", minute: "2-digit" })} · ${esc(MOVE_NAME[e.move] || e.move)}${e.bars ? `, ${e.bars} bars` : ""} (${e.secs} s)${e.bass ? ` · bass ${esc(e.bass)}` : ""}${e.riser ? " · riser" : ""}${e.loop ? " · outro loop" : ""} · ${esc(e.bpm.join("→"))} BPM ${esc(e.key.join("→"))} · ${esc(e.why)}</small></span>
+    <button type="button" data-vote="${i}" data-v="1" aria-pressed="${e.vote === 1}" aria-label="Good mix">👍</button><button type="button" data-vote="${i}" data-v="-1" aria-pressed="${e.vote === -1}" aria-label="Bad mix">👎</button></li>`).join("") : `<li><span class="w">No Auto mixes yet.</span></li>`;
+  drawTimeline();
+}
+$("mxll").addEventListener("click", e => {
+  const b = e.target.closest("[data-vote]"); if (!b) return;
+  const x = mixLog[+b.dataset.vote]; if (!x) return;
+  x.vote = x.vote === +b.dataset.v ? 0 : +b.dataset.v; saveLog();
+});
+$("mxlcopy").addEventListener("click", () => {
+  const txt = mixLog.map(e => [new Date(e.at).toISOString(), e.vote > 0 ? "GOOD" : e.vote < 0 ? "BAD" : "", e.a, e.b, e.move, e.bars, e.secs, e.bass, e.riser ? "riser" : "", e.loop ? "loop" : "", e.bpm.join("->"), e.key.join("->"), e.why].join("\t")).join("\n");
+  navigator.clipboard?.writeText(txt).then(() => { $("mxlcopy").textContent = "Copied"; setTimeout(() => { $("mxlcopy").textContent = "Copy the log"; }, 1500); }, () => {});
+});
+let clearAsk = 0;
+$("mxlclear").addEventListener("click", () => {
+  if (Date.now() - clearAsk > 4000) { clearAsk = Date.now(); $("mxlclear").textContent = "Press again to clear"; return setTimeout(() => { $("mxlclear").textContent = "Clear"; }, 4000); }
+  mixLog = []; saveLog(); $("mxlclear").textContent = "Clear";
+});
+$("mxlogb").addEventListener("click", () => {
+  const box = $("mxlog"), show = box.hidden;
+  box.hidden = !show; $("mxlogb").setAttribute("aria-expanded", String(show));
+  if (show) { drawLog(); box.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+});
+// the timeline: up to 12 songs played, the one playing, and up to 8 coming
+function drawTimeline() {
+  const cv = $("mxtl"); if (!cv || $("mxlog").hidden) return;
+  const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+  const r = devicePixelRatio || 1; cv.width = Math.round(w * r); cv.height = Math.round(h * r);
+  const g = cv.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
+  const past = setPlayed.slice(-12).filter(t => t !== now()), cur = now(), next = queue.slice(at + 1, at + 9);
+  const list = [...past, ...(cur ? [cur] : []), ...next];
+  if (!list.length) return;
+  const bpms = list.map(t => t.f?.bpm ? DJ.normBpm(t.f.bpm) : null).filter(Boolean);
+  const lo = Math.min(...bpms, 100) - 4, hi = Math.max(...bpms, 130) + 4, cw = w / list.length;
+  const Y = b => 14 + (h - 30) * (1 - (b - lo) / (hi - lo));
+  g.font = "700 10px system-ui";
+  list.forEach((t, i) => {
+    const e = t.f?.e10 || 0, x = i * cw, isCur = t === cur, isNext = i > past.length + (cur ? 0 : -1);
+    g.fillStyle = isCur ? "#ffd25e66" : isNext ? "#3fd0ff33" : "#ffffff22";
+    g.fillRect(x + 3, h - 14 - e / 10 * (h - 30), cw - 6, e / 10 * (h - 30));
+    g.fillStyle = isCur ? "#ffd25e" : "#888"; g.fillText(String(i - past.length > 0 ? `+${i - past.length}` : i - past.length < 0 ? i - past.length : "now"), x + 4, h - 3);
+  });
+  g.strokeStyle = "#ff9b3b"; g.lineWidth = 2; g.beginPath(); let started = false;
+  list.forEach((t, i) => { const b = t.f?.bpm ? DJ.normBpm(t.f.bpm) : null; if (!b) return; const x = i * cw + cw / 2, y = Y(b); if (!started) { g.moveTo(x, y); started = true; } else g.lineTo(x, y); });
+  g.stroke();
+  list.forEach((t, i) => { const b = t.f?.bpm ? DJ.normBpm(t.f.bpm) : null; if (!b) return; const x = i * cw + cw / 2, y = Y(b); g.fillStyle = t === cur ? "#ffd25e" : "#ff9b3b"; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); g.fillStyle = "#ddd"; g.fillText(String(Math.round(b)), x - 8, y - 6); });
+}
+// a short message under the top bar that stays for a few seconds (the "Next mix" note is redrawn all the time)
+let flashT = 0;
+function flash(msg) { const m = $("mxmsg"); m.textContent = msg; m.hidden = false; clearTimeout(flashT); flashT = setTimeout(() => { m.hidden = true; }, 7000); }
+// ── record the mix (idea 5): the master output to a WebM (Opus) file, with a tracklist of when each
+// record came on air. Kept in this browser until you save it; nothing is uploaded.
+var recorder = null, recChunks = [], recStart = 0, recList = [], recTimer = 0;
+const hms = t => { t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0"); };
+function recNote(t) { if (recorder && t) recList.push([(performance.now() - recStart) / 1000, `${t.artist} – ${t.name}`]); }
+$("mxrec").addEventListener("click", () => {
+  if (recorder) { recorder.stop(); return; }
+  if (!window.MediaRecorder || !ensureCtx()) return flash("This browser can't record the mix.");
+  let stream;
+  try { stream = mixer.recStream(); } catch { return flash("This browser can't record the mix."); }
+  const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find(t => MediaRecorder.isTypeSupported?.(t)) || "";
+  recorder = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 192000 } : {});
+  recChunks = []; recList = []; recStart = performance.now();
+  if (now()) recNote(now());
+  recorder.ondataavailable = e => { if (e.data?.size) recChunks.push(e.data); };
+  recorder.onstop = () => {
+    clearInterval(recTimer);
+    const blob = new Blob(recChunks, { type: recorder.mimeType || "audio/webm" }), ext = /mp4/.test(blob.type) ? "m4a" : "webm";
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+    const list = recList.map(([t, n]) => `${hms(t)}  ${n}`).join("\n");
+    const out = $("mxrecout");
+    out.innerHTML = `Mix recorded (${hms((performance.now() - recStart) / 1000)}): <a href="${URL.createObjectURL(blob)}" download="deise-mix-${stamp}.${ext}">save the mix</a> · <a href="${URL.createObjectURL(new Blob([list + "\n"], { type: "text/plain" }))}" download="deise-mix-${stamp}-tracklist.txt">save the tracklist</a>`;
+    out.hidden = false;
+    recorder = null; $("mxrec").classList.remove("on"); $("mxrec").textContent = "● Rec";
+  };
+  recorder.start(1000);
+  $("mxrec").classList.add("on");
+  recTimer = setInterval(() => { $("mxrec").textContent = `■ Stop ${hms((performance.now() - recStart) / 1000)}`; }, 500);
+});
+// ── headphone cue (idea 4): CUE A / CUE B send a channel to the headphones before its fader; the
+// CUE/MST knob mixes in the master. The headphones are a second sound output (a USB headset or a DJ
+// sound card): Chrome lists them by name only after you allow the microphone once (nothing is recorded).
+let phSink = "";
+try { phSink = localStorage.getItem("deise-phones") || ""; } catch {}
+document.querySelectorAll("#mixer [data-pfl]").forEach(b => b.addEventListener("click", () => {
+  if (!ensureCtx()) return;
+  const s = +b.dataset.pfl, on = !mixer.cueOn(s);
+  mixer.cueSet(s, on); b.setAttribute("aria-pressed", String(on));
+  if (on && !mixer.cueSink) { if (phSink) mixer.cueTo(phSink).catch(() => {}); else flash("Choose your headphones first (PHONES)."); }
+}));
+$("phmix").addEventListener("input", e => { if (ensureCtx()) mixer.cueMix(+e.target.value / 100); });
+$("phvol").addEventListener("input", e => { if (ensureCtx()) mixer.cueVol(+e.target.value / 100 * 1.2); });
+async function phoneList() {
+  let outs = (await navigator.mediaDevices?.enumerateDevices?.() || []).filter(d => d.kind === "audiooutput");
+  if (outs.length && !outs.some(d => d.label)) {
+    try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach(t => t.stop()); } catch {}
+    outs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audiooutput");
+  }
+  return outs;
+}
+$("phout").addEventListener("click", async () => {
+  if (!ensureCtx()) return;
+  if (!("setSinkId" in HTMLMediaElement.prototype)) return flash("This browser can't send sound to a second output (Chrome or Edge on a computer can).");
+  const outs = await phoneList().catch(() => []);
+  const others = outs.filter(d => d.deviceId !== "default" && d.deviceId !== "communications");
+  if (!others.length) return flash("No second sound output found. Plug in the headphones (a USB headset or DJ sound card) and try again.");
+  // press again to go round the outputs: off, then each one in turn
+  const ids = ["", ...others.map(d => d.deviceId)], next = ids[(ids.indexOf(mixer.cueSink) + 1) % ids.length];
+  try { await mixer.cueTo(next); } catch { return flash("Couldn't use that output."); }
+  phSink = next; try { localStorage.setItem("deise-phones", next); } catch {}
+  const name = others.find(d => d.deviceId === next)?.label || "";
+  $("phout").textContent = next ? `🎧 ${name.slice(0, 28) || "Headphones"}` : "Choose headphones";
+  $("phout").classList.toggle("set", !!next);
+  flash(next ? `Headphones: ${name}. Press again for the next output, or to turn them off.` : "Headphones off.");
+});
+// ── USB DJ controllers (idea 9): Web MIDI with "learn", so any controller works ──
+// A mapping joins one controller message (device + type + channel + number) to one control on the screen,
+// and the controller then works that control exactly as a mouse would: a knob or fader sets the slider, a
+// button presses the button (held as long as you hold it, for BEND and the hot cues), and a jog wheel on
+// a waveform nudges the record while it plays (or moves it while stopped). Kept in this browser.
+const MIDI_KEY = "deise-midi";
+var midiMap = {};
+try { midiMap = JSON.parse(localStorage.getItem(MIDI_KEY) || "{}") || {}; } catch {}
+let midiAcc = null, learning = false, midiArmed = null;
+const saveMidi = () => { try { localStorage.setItem(MIDI_KEY, JSON.stringify(midiMap)); } catch {} drawMidi(); };
+function selFor(el) {
+  if (el.id) return "#" + el.id;
+  const attrs = [...el.attributes].filter(a => a.name.startsWith("data-") && a.name !== "data-src").map(a => `[${a.name}="${a.value}"]`).join("");
+  return attrs ? `#mixer ${el.tagName.toLowerCase()}${attrs}` : "";
+}
+const nameOf = el => el?.getAttribute("aria-label") || el?.title || el?.textContent?.trim() || el?.id || "control";
+function drawMidi() {
+  const list = Object.entries(midiMap);
+  $("mxmlist").innerHTML = list.length ? list.map(([k, sel]) => `<li>${esc(k.split("|").slice(1).join(" "))} → ${esc(nameOf(document.querySelector(sel)) || sel)}</li>`).join("") : "<li>Nothing learned yet.</li>";
+  const ins = midiAcc ? [...midiAcc.inputs.values()].map(i => i.name) : [];
+  $("mxmidis").textContent = !midiAcc ? "Plug in a USB DJ controller, then press Learn." : ins.length ? `Controllers: ${ins.join(", ")}.` : "No controller found: plug one in (it shows here by itself).";
+}
+async function midiStart() {
+  if (midiAcc) return midiAcc;
+  if (!navigator.requestMIDIAccess) { flash("This browser can't use USB controllers (Chrome or Edge on a computer can)."); return null; }
+  try { midiAcc = await navigator.requestMIDIAccess(); } catch { flash("The controller wasn't allowed. Allow MIDI for this site and try again."); return null; }
+  const hook = () => { for (const i of midiAcc.inputs.values()) i.onmidimessage = e => midiIn(i, e.data); drawMidi(); };
+  midiAcc.onstatechange = hook; hook();
+  return midiAcc;
+}
+const held = new Map();
+function midiIn(dev, data) {
+  const [st, num, val] = data, type = st & 0xf0, ch = st & 0x0f;
+  if (type !== 0x90 && type !== 0x80 && type !== 0xb0) return;
+  const kind = type === 0xb0 ? "cc" : "note", key = `${dev.name}|${kind}|ch${ch + 1}|${num}`;
+  if (learning && midiArmed) {
+    midiMap[key] = selFor(midiArmed); midiArmed.classList.remove("armed");
+    flash(`Learned: ${kind} ${num} → ${nameOf(midiArmed)}`); midiArmed = null; saveMidi(); return;
+  }
+  const sel = midiMap[key]; if (!sel) return;
+  const el = document.querySelector(sel); if (!el) return;
+  if (el.tagName === "INPUT" && el.type === "range") {
+    if (kind !== "cc") return;
+    const lo = +el.min || 0, hi = +el.max || 100;
+    el.value = String(lo + (hi - lo) * val / 127); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true }));
+  } else if (el.tagName === "CANVAS") {
+    // a jog wheel (relative: 1-63 forward, 65-127 back)
+    const s = el.id === "wv1" ? 1 : 0, d = decks[s], ticks = val < 64 ? val : val - 128;
+    if (kind !== "cc" || !ticks || !trackOn(d)) return;
+    if (d.paused) seekDeck(d, pos(d) + ticks * 0.03);
+    else { const base = d._base ?? d.playbackRate; d.playbackRate = base * (1 + Math.max(-0.08, Math.min(0.08, ticks * 0.01))); clearTimeout(d._jogT); d._jogT = setTimeout(() => { d.playbackRate = base; }, 120); }
+  } else {
+    const down = (kind === "note" && type === 0x90 && val > 0) || (kind === "cc" && val >= 64);
+    const was = held.get(key) || false; if (down === was) return; held.set(key, down);
+    const opt = { bubbles: true, pointerId: 77 };
+    if (down) el.dispatchEvent(new PointerEvent("pointerdown", opt));
+    else { el.dispatchEvent(new PointerEvent("pointerup", opt)); if (!el.matches("[data-bend],[data-hot]")) el.click(); }
+  }
+}
+$("mxmidi").addEventListener("click", async () => {
+  const box = $("mxmidip"), show = box.hidden;
+  box.hidden = !show; $("mxmidi").setAttribute("aria-expanded", String(show));
+  if (show) { await midiStart(); drawMidi(); }
+});
+$("mxlearn").addEventListener("click", async () => {
+  if (!await midiStart()) return;
+  learning = !learning; $("mxlearn").setAttribute("aria-pressed", String(learning)); $("mixer").classList.toggle("learning", learning);
+  if (!learning && midiArmed) { midiArmed.classList.remove("armed"); midiArmed = null; }
+});
+$("mxmclear").addEventListener("click", () => { midiMap = {}; saveMidi(); });
+// while learning, pressing a control picks it (and does nothing else)
+const learnTarget = t => t.closest("#mixer input[type=range], #mixer button, #mixer canvas, #mixer label.kn, #mixer label.mx-fader, #mixer label.mvol, #mixer .mx-x");
+$("mixer").addEventListener("pointerdown", e => {
+  if (!learning) return;
+  const el = learnTarget(e.target); if (!el || el.closest("#mxmidip") || el.id === "mxmidi") return;
+  e.preventDefault(); e.stopPropagation();
+  const real = el.matches("input, button, canvas") ? el : el.querySelector("input[type=range]") || el;
+  midiArmed?.classList.remove("armed"); midiArmed = real; real.classList.add("armed");
+  flash(`Now move or press the control on your controller for: ${nameOf(real)}`);
+}, true);
+$("mixer").addEventListener("click", e => {
+  if (!learning) return;
+  const el = learnTarget(e.target); if (!el || el.closest("#mxmidip") || el.id === "mxmidi") return;
+  e.preventDefault(); e.stopPropagation();
+}, true);
+for (const ev of ["pointerup", "input", "change"]) $("mixer").addEventListener(ev, e => { if (learning && learnTarget(e.target) && !e.target.closest("#mxmidip") && e.isTrusted) e.stopPropagation(); }, true);
 // ── one control surface for every way of playing the decks ──
 // The buttons above use these, and a USB DJ controller (Web MIDI, planned) will map its jog wheels,
 // faders and knobs onto the same calls, so it behaves exactly like the screen.
@@ -3038,8 +3404,13 @@ window.deiseDJ = djSurface;
 if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = {
   play: items => playList(items.map(track), 0), open: () => { mixMode = "auto"; openMixer(true); },
   seek: (s, secs) => seekDeck(decks[s], secs), next: () => goTo(at + 1),
+  hot: (s, n) => hotPress(s, n), hotClear: (s, n) => hotClear(s, n), loop: (s, bars) => loopPress(s, bars), jump: (s, dir) => jumpPress(s, dir), hear: () => $("mxhear").click(),
+  log: () => mixLog, openLog: () => $("mxlogb").click(), vote: (i, v) => document.querySelector(`#mxll [data-vote="${i}"][data-v="${v}"]`)?.click(),
+  rec: () => $("mxrec").click(), recOut: () => $("mxrecout").innerHTML, recList: () => recList, cue: s => document.querySelector(`#mixer [data-pfl="${s}"]`).click(), cueOn: s => mixer.cueOn(s),
+  midiMap: () => midiMap, openMidi: () => $("mxmidi").click(), learn: () => $("mxlearn").click(),
+  mode: () => mixMode, hotcues: s => hotOf(trackOn(decks[s])), loopOf: s => decks[s]._loop || null,
   info: () => ({ at, onAir: decks.indexOf(audio), fading: !!fading, plan: plan && { ok: plan.ok, at: plan.at, len: plan.len, bars: plan.bars, style: plan.style, loop: plan.loop, riser: plan.riser, over: plan.over }, lastMove, lastWhy, curve: mixer.curveNow, x: mixer.x,
-    decks: decks.map(d => ({ tid: d.dataset.tid || null, pos: pos(d), paused: d.paused, rate: d.playbackRate })), note: $("mxnote").textContent }),
+    decks: decks.map(d => ({ tid: d.dataset.tid || null, pos: pos(d), paused: d.paused, rate: d.playbackRate })), note: $("mxnote").textContent, msg: $("mxmsg").hidden ? "" : $("mxmsg").textContent }),
 };
 $("mxflat").addEventListener("click", () => decks.forEach((d, s) => ["lo", "mid", "hi", "filt"].forEach(k => mixer.knob(s, k, 0))));
 if (mixMode !== "off" && canMix()) addEventListener("pointerdown", () => { if (!mixer.on) openMixer(true); }, { once: true });
@@ -3401,7 +3772,8 @@ startRoom({
     drawConnect(); drawRecord(); drawAsk(); drawAdmin();
     party.days = d.partyDays; party.admin = !!d.admin;
     if (first && !calm) { $("jb").classList.add("warm"); setTimeout(() => $("jb").classList.remove("warm"), 2200); }
-    if (first && jf.ok) go({ kind: "home" }, false);
+    if (first && jf.ok && !DJ_PAGE) go({ kind: "home" }, false);
+    if (first && DJ_PAGE) { if (canMix()) { if (mixMode === "off") mixMode = "auto"; openMixer(true); } else $("browse").insertAdjacentHTML("beforebegin", `<p class="muted" style="text-align:center">The DJ booth needs a computer (Chrome, Edge or Firefox). <a href="/members/sounds/">Open the jukebox</a></p>`); }
     first = false;
   },
 });

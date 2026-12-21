@@ -43,6 +43,7 @@ function w3Of(t) {
   return w;
 }
 async function page(browser, set, opts = {}) {
+  const jfAsks = [];
   const ctx = await browser.newContext();
   const facts = new Map(set.map(t => [songKey({ artist: t.Artists[0], name: t.Name }), t.fact]));
   await ctx.route(API, async route => {
@@ -60,11 +61,18 @@ async function page(browser, set, opts = {}) {
     localStorage.setItem("deise-members", "simtoken");
     localStorage.setItem("deise-jellyfin", JSON.stringify({ server: jf, userId: "u", token: "x", name: "sim" }));
     localStorage.setItem("deise-mixer", "auto");
+    // a stand-in USB controller: window.__midi([status, number, value]) sends a message from it
+    const input = { name: "Sim DJ Controller", onmidimessage: null };
+    const access = { inputs: new Map([["sim", input]]), outputs: new Map(), onstatechange: null };
+    navigator.requestMIDIAccess = async () => access;
+    window.__midi = bytes => input.onmidimessage?.({ data: new Uint8Array(bytes) });
   }, [JF]);
   const p = await ctx.newPage();
   const errors = [];
   p.on("pageerror", e => errors.push(String(e)));
-  await p.goto(`http://localhost:${PORT}/members/sounds/?djtest`);
+  p.on("request", r => { if (r.url().includes("/jf/Items") || r.url().includes("/jf/Artists")) jfAsks.push(r.url()); });
+  await p.goto(`http://localhost:${PORT}${opts.path || "/members/sounds/"}?djtest`);
+  if (opts.bare) return { p, ctx, errors, jfAsks, info: () => p.evaluate(() => deiseTest.info()) };
   await p.waitForFunction(() => window.deiseTest, null, { timeout: 15000 });
   await p.mouse.click(5, 5);
   await p.evaluate(() => deiseTest.open());
@@ -185,6 +193,147 @@ const SCENARIOS = {
     }, i0.onAir);
     check(px.blue > 200 && px.amber > 200 && px.white > 50, `three colours drawn ${JSON.stringify(px)}`, i0);
     await s.p.locator("#mxwv").screenshot({ path: "/tmp/sim-wave3.png" }).catch(() => {});
+    return s;
+  },
+  // hot cues: set one, play on, jump back to it: lands on it, still on the beat
+  async hotCue(b) {
+    const s = await page(b, SETS.plain);
+    await sleep(1500);
+    const d = (await s.info()).onAir;
+    await s.p.evaluate(d => deiseTest.hot(d, 1), d);
+    const cue = (await s.p.evaluate(d => deiseTest.hotcues(d), d))[1];
+    const beat = 60 / BPM;
+    check(cue != null && Math.abs(((cue - FIRST) / beat) - Math.round((cue - FIRST) / beat)) < 0.01, `cue on a beat (${cue})`, await s.info());
+    await sleep(3000);
+    await s.p.evaluate(d => deiseTest.hot(d, 1), d); await sleep(300);
+    const i1 = await s.info(), p = i1.decks[d].pos;
+    check(p - cue >= 0 && p - cue < beat + 0.5, `jumped back to the cue (${p.toFixed(2)} vs ${cue})`, i1);
+    check(i1.at === 0 && !i1.fading, "no mix started", i1);
+    return s;
+  },
+  // a 1-bar loop holds the record in place, and the decks go to Manual (the Auto plan can't run on a loop)
+  async loop(b) {
+    const s = await page(b, SETS.plain);
+    await sleep(1500);
+    const d = (await s.info()).onAir;
+    await s.p.evaluate(d => deiseTest.loop(d, 1), d);
+    const L = await s.p.evaluate(d => deiseTest.loopOf(d), d);
+    let lo = 1e9, hi = 0;
+    for (let i = 0; i < 25; i++) { const p = (await s.info()).decks[d].pos; lo = Math.min(lo, p); hi = Math.max(hi, p); await sleep(200); }
+    check(lo >= L.a - 0.05 && hi <= L.b + 0.1, `stayed in the loop ${lo.toFixed(2)}-${hi.toFixed(2)} (${L.a.toFixed(2)}-${L.b.toFixed(2)})`, await s.info());
+    check(await s.p.evaluate(() => deiseTest.mode()) === "manual", "decks went to Manual", await s.info());
+    await s.p.evaluate(d => deiseTest.loop(d, 1), d); await sleep(3000);
+    check((await s.info()).decks[d].pos > L.b + 0.5, "runs on after the loop is let go", await s.info());
+    return s;
+  },
+  // beat jump: one bar on, the beat kept
+  async beatJump(b) {
+    const s = await page(b, SETS.plain);
+    await sleep(1500);
+    const d = (await s.info()).onAir, p0 = (await s.info()).decks[d].pos;
+    await s.p.evaluate(d => deiseTest.jump(d, 1), d); await sleep(150);
+    const p1 = (await s.info()).decks[d].pos;
+    check(Math.abs(p1 - p0 - BAR) < 0.35, `jumped a bar (${(p1 - p0).toFixed(2)} s)`, await s.info());
+    return s;
+  },
+  // "Hear next mix": the record jumps to 8 s before the planned mix, and the mix happens
+  async hearNext(b) {
+    const s = await page(b, SETS.plain);
+    const i0 = await until(s, i => i.plan?.ok, 15000, "a plan");
+    await s.p.evaluate(() => deiseTest.hear()); await sleep(400);
+    const i1 = await s.info();
+    check(Math.abs(i1.decks[i1.onAir].pos - (i0.plan.at - 8)) < 1, `jumped to 8 s before (${i1.decks[i1.onAir].pos.toFixed(1)} vs ${i0.plan.at})`, i1);
+    await until(s, i => i.fading, 12000, "the mix to start");
+    return s;
+  },
+  // the Auto DJ uses hot cue 4 on the old record (mix out) and hot cue 1 on the new one (mix in)
+  async autoCues(b) {
+    const s = await page(b, SETS.plain);
+    await sleep(1500);
+    const d = (await s.info()).onAir;
+    await s.p.evaluate(([d, x]) => deiseTest.seek(d, x), [d, FIRST + 40 * BAR]); await sleep(300);
+    await s.p.evaluate(d => deiseTest.hot(d, 3), d);
+    await s.p.evaluate(([d, x]) => deiseTest.seek(d, x), [d, 20]); await sleep(1500);
+    const i1 = await until(s, i => i.plan?.ok, 15000, "a plan");
+    check(Math.abs(i1.plan.at - (FIRST + 40 * BAR)) < 0.1, `mixes out at hot cue 4 (${i1.plan.at} vs ${FIRST + 40 * BAR})`, i1);
+    return s;
+  },
+  // the set panel: a mix lands in the log with its details, a thumb sticks, the timeline draws
+  async mixLog(b) {
+    const s = await page(b, SETS.plain);
+    await toMix(s);
+    await until(s, i => !i.fading, 80000, "the mix to finish");
+    await s.p.evaluate(() => deiseTest.openLog()); await sleep(300);
+    const log = await s.p.evaluate(() => deiseTest.log());
+    check(log.length === 1 && /Track 1/.test(log[0].a) && /Track 2/.test(log[0].b) && log[0].bars >= 16, "the mix is in the log", log);
+    await s.p.evaluate(() => deiseTest.vote(0, 1)); await sleep(100);
+    check((await s.p.evaluate(() => deiseTest.log()))[0].vote === 1, "thumbs up kept", log);
+    const inked = await s.p.evaluate(() => { const c = document.getElementById("mxtl"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
+    check(inked > 500, `timeline drawn (${inked} px)`, log);
+    await s.p.locator("#mxlog").screenshot({ path: "/tmp/sim-log.png" }).catch(() => {});
+    return s;
+  },
+  // record the mix: a file with sound in it, and a tracklist that follows the records
+  async record(b) {
+    const s = await page(b, SETS.plain);
+    await sleep(1000);
+    await s.p.evaluate(() => deiseTest.rec()); await sleep(3000);
+    await s.p.evaluate(() => deiseTest.next()); await sleep(3000);
+    await s.p.evaluate(() => deiseTest.rec()); await sleep(800);
+    const out = await s.p.evaluate(() => deiseTest.recOut()), list = await s.p.evaluate(() => deiseTest.recList());
+    check(/save the mix/.test(out) && /tracklist/.test(out), "download links shown", out);
+    check(list.length === 2 && /Track 1/.test(list[0][1]) && /Track 2/.test(list[1][1]) && list[1][0] > 2.5, `tracklist ${JSON.stringify(list)}`, list);
+    const size = await s.p.evaluate(async () => { const a = document.querySelector("#mxrecout a"); return (await (await fetch(a.href)).blob()).size; });
+    check(size > 20000, `the mix file has sound in it (${size} bytes)`, out);
+    return s;
+  },
+  // headphone cue: CUE A turns on and off; with no second output the page says so
+  async phones(b) {
+    const s = await page(b, SETS.plain);
+    await s.p.evaluate(() => deiseTest.cue(0)); await sleep(200);
+    check(await s.p.evaluate(() => deiseTest.cueOn(0)), "cue A on", {});
+    await s.p.click("#phout"); await sleep(800);
+    const note = (await s.info()).msg;
+    check(/second sound output|second output|Headphones/.test(note), `told what happened: ${note}`, {});
+    await s.p.evaluate(() => deiseTest.cue(0)); await sleep(200);
+    check(!(await s.p.evaluate(() => deiseTest.cueOn(0))), "cue A off", {});
+    return s;
+  },
+  // MIDI learn: map a controller knob to deck A's HI, a pad to hot cue 1, then use them
+  async midi(b) {
+    const s = await page(b, SETS.plain);
+    await sleep(1000);
+    await s.p.evaluate(() => deiseTest.openMidi()); await sleep(300);
+    await s.p.evaluate(() => deiseTest.learn()); await sleep(200);
+    await s.p.locator('#mixer label.kn:has(input[data-s="0"][data-k="hi"])').dispatchEvent("pointerdown");
+    await s.p.evaluate(() => window.__midi([0xb0, 21, 64])); await sleep(100);
+    await s.p.locator('#mixer [data-hot="0"][data-n="0"]').dispatchEvent("pointerdown");
+    await s.p.evaluate(() => window.__midi([0x90, 36, 127])); await sleep(100);
+    await s.p.evaluate(() => deiseTest.learn()); await sleep(100);
+    const map = await s.p.evaluate(() => deiseTest.midiMap());
+    check(Object.keys(map).length === 2, `two controls learned ${JSON.stringify(map)}`, map);
+    check(!(await s.p.evaluate(() => deiseTest.hotcues(0)))[0], "learning didn't set the cue", map);
+    // knob fully down -> HI at -26 (kill)
+    await s.p.evaluate(() => window.__midi([0xb0, 21, 0])); await sleep(200);
+    const k = await s.p.evaluate(() => deiseDJ.state().decks[0].knobs.hi);
+    check(k <= -25, `HI knob turned down by the controller (${k})`, map);
+    // pad: press + release sets hot cue 1
+    await s.p.evaluate(() => { window.__midi([0x90, 36, 127]); }); await sleep(50);
+    await s.p.evaluate(() => { window.__midi([0x80, 36, 0]); }); await sleep(200);
+    check((await s.p.evaluate(() => deiseTest.hotcues(0)))[0] != null, "pad set hot cue 1", map);
+    return s;
+  },
+  // the DJ booth page: the decks open by themselves, the jukebox shelves never load, a mix plays
+  async djPage(b) {
+    const s = await page(b, SETS.plain, { path: "/members/sounds/dj/", bare: true });
+    await s.p.waitForFunction(() => window.deiseTest && !document.getElementById("mixer").hidden, null, { timeout: 15000 });
+    await sleep(1500);
+    check(!(await s.p.isVisible("#browse")), "no jukebox shelves", {});
+    check(s.jfAsks.length === 0, `no shelf queries to Jellyfin (${s.jfAsks.length})`, s.jfAsks.slice(0, 3));
+    check(/Jukebox/.test(await s.p.textContent("#mxback")), "Close decks goes to the jukebox", {});
+    await s.p.mouse.click(5, 5);
+    await s.p.evaluate(items => deiseTest.play(items), SETS.plain.map(({ audio, fact, ...t }) => t));
+    await s.p.waitForFunction(() => { const i = deiseTest.info(); return i.at === 0 && !i.decks[i.onAir].paused && i.decks[i.onAir].pos > 0.5; }, null, { timeout: 15000 });
     return s;
   },
   // the skip button during a mix

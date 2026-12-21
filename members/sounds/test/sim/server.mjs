@@ -61,6 +61,8 @@ export function startServer({ port = 8765, tracks }) {
       if (/Images/.test(p)) { res.writeHead(404); return res.end(); }
       return json(res, { Items: [], TotalRecordCount: 0 });
     }
+    // as _redirects does on Cloudflare: the DJ booth is the Sounds page
+    if (/^\/members\/sounds\/dj\/?$/.test(u.pathname)) u.pathname = "/members/sounds/";
     let f = path.join(ROOT, decodeURIComponent(u.pathname));
     if (!f.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
     if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, "index.html");

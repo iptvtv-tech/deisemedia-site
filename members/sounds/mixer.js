@@ -68,6 +68,26 @@ export function makeMixer({ ctx, out, decks }) {
     return master;
   }
 
+  // the headphone cue bus: the channels you've pressed CUE on, plus as much of the master as the
+  // CUE/MASTER knob asks for, sent to a second sound output (headphones) through a hidden audio element
+  let cue = null;
+  function cueBus() {
+    if (cue) return cue;
+    const c = ctx(), b = bus();
+    cue = { input: c.createGain(), mst: c.createGain(), vol: c.createGain(), dest: c.createMediaStreamDestination(), el: null, on: new Set(), mix: 0, sink: "" };
+    cue.mst.gain.value = 0;
+    b.lim.connect(cue.mst); cue.input.connect(cue.vol); cue.mst.connect(cue.vol); cue.vol.connect(cue.dest);
+    return cue;
+  }
+  // the master as a stream, for recording a mix
+  let rec = null;
+  function recStream() {
+    if (rec) return rec.stream;
+    const c = ctx(), b = bus();
+    rec = c.createMediaStreamDestination();
+    b.lim.connect(rec);
+    return rec.stream;
+  }
   // the chain for one deck (made once; a media element can only be wired once)
   function channel(d) {
     if (ch.has(d)) return ch.get(d);
@@ -86,6 +106,9 @@ export function makeMixer({ ctx, out, decks }) {
     o.hp.type = "highpass"; o.hp.frequency.value = 10; o.hp.Q.value = 1.1;
     last.connect(o.lp); o.lp.connect(o.hp); o.hp.connect(o.fader);
     o.fader.connect(o.xf); o.xf.connect(bus().gain);
+    // headphone cue (PFL): a send from after the EQ and filter, before the fader, into the cue bus
+    o.pfl = c.createGain(); o.pfl.gain.value = 0;
+    o.hp.connect(o.pfl); o.pfl.connect(cueBus().input);
     // the echo (for the Auto DJ's echo-out): a send from before the fader into a 1-beat delay that feeds
     // back on itself, returned straight to the master so its tail rings on after the fader is down
     o.send = c.createGain(); o.send.gain.value = 0;
@@ -312,6 +335,22 @@ export function makeMixer({ ctx, out, decks }) {
       ramp(rz.bp.frequency, 300 * Math.pow(40, p), 0.05);
       ramp(rz.g.gain, 0.16 * p * p, 0.05);
     },
+    // headphone cue: which channels are cued (PFL), how much master is mixed in (0 = cue only, 1 = master
+    // only), the headphone volume, and which output the headphones are (a deviceId; "" = not chosen)
+    cueSet(s, on) { const q = cueBus(), o = ch.get(decks[s]); if (on) q.on.add(s); else q.on.delete(s); if (o) ramp(o.pfl.gain, on ? 1 : 0); },
+    cueOn: s => !!cue?.on.has(s),
+    cueMix(v) { const q = cueBus(); q.mix = Math.min(1, Math.max(0, v)); ramp(q.input.gain, Math.cos(q.mix * Math.PI / 2)); ramp(q.mst.gain, Math.sin(q.mix * Math.PI / 2)); },
+    cueVol(v) { ramp(cueBus().vol.gain, Math.max(0, Math.min(1.5, v))); },
+    async cueTo(sinkId) {
+      const q = cueBus();
+      if (!q.el) { q.el = new Audio(); q.el.srcObject = q.dest.stream; }
+      if (q.el.setSinkId) await q.el.setSinkId(sinkId || "");
+      q.sink = sinkId || "";
+      if (sinkId) await q.el.play().catch(() => {}); else q.el.pause();
+    },
+    get cueSink() { return cue?.sink || ""; },
+    // recording: the master after the limiter, as a stream for MediaRecorder
+    recStream,
     get open() { return open; },
     // a mix taken over by hand: the crossfader counts again
     unopen() { if (open) { open = false; all(); } },
