@@ -329,7 +329,8 @@ const SCENARIOS = {
   // full screen: the button fills the screen with the decks, and again leaves
   async fullScreen(b) {
     const s = await page(b, SETS.plain);
-    await s.p.setViewportSize({ width: 1366, height: 768 }); await sleep(300);
+    if (process.env.SHOT) { await s.p.setViewportSize({ width: 1366, height: 768 }); await sleep(800); await s.p.screenshot({ path: process.env.SHOT.replace(".png", "-page.png"), fullPage: true }); }
+    await s.p.setViewportSize({ width: +process.env.FSW || 1366, height: +process.env.FSH || 768 }); await sleep(300);
     await s.p.click("#mxfull"); await sleep(500);
     check((await s.p.evaluate(() => deiseTest.full())) === "mixer", "decks fill the screen", {});
     check(await s.p.evaluate(() => document.getElementById("pfm").parentElement.id === "mixer"), "speed menu carried in", {});
@@ -337,8 +338,21 @@ const SCENARIOS = {
     const fit = await s.p.evaluate(() => { const m = document.getElementById("mixer"); return { sh: m.scrollHeight, ch: m.clientHeight, fz: m.style.getPropertyValue("--fz") }; });
     if (process.env.SHOT) await s.p.screenshot({ path: process.env.SHOT });
     check(fit.sh <= fit.ch + 2, `everything fits a 1366x768 screen with no scrolling (${JSON.stringify(fit)})`, fit);
-    const br = await s.p.evaluate(() => { const r = document.getElementById("mxbr").getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: innerHeight }; });
-    check(br.top < br.h && br.bottom <= br.h + 1, `track list in view at full screen (${JSON.stringify(br)})`, br);
+    // a track list under each deck, filling down to the bottom; the decks across the whole width
+    for (const n of [0, 1]) {
+      const br = await s.p.evaluate(n => { const r = document.getElementById("mxbr" + n).getBoundingClientRect(), d = document.getElementById("mxd" + n).getBoundingClientRect(), l = document.getElementById("mxbrl" + n).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: innerHeight, left: r.left, dl: d.left, dr: d.right, right: r.right, lh: l.height, rows: document.querySelectorAll(`#mxbrl${n} button[data-ld="${n}"]`).length }; }, n);
+      check(br.top < br.h && br.bottom <= br.h + 1 && br.bottom > br.h - 70, `deck ${n}'s track list in view down to the bottom (${JSON.stringify(br)})`, br);
+      check(br.left >= br.dl - 1 && br.right <= br.dr + 1, `under its own deck (${JSON.stringify(br)})`, br);
+      check(br.lh > 100 && br.rows >= 2, `with songs to load (${JSON.stringify(br)})`, br);
+    }
+    const wide = await s.p.evaluate(() => { const g = document.querySelector("#mixer .mx-grid").getBoundingClientRect(); return { w: g.width, iw: innerWidth }; });
+    check(wide.w > wide.iw * 0.9, `stretched across the screen (${JSON.stringify(wide)})`, wide);
+    // LOAD on deck B's list puts that song on deck B (Auto: it goes next, on that deck)
+    const before = await s.info();
+    const free = 1 - before.onAir;
+    await s.p.click(`#mxbrl${free} button[data-ld="${free}"] >> nth=1`); await sleep(1500);
+    const after = await s.info();
+    check(after.decks[free].tid === "t3", `LOAD put the song on its deck (${after.decks[free].tid})`, after);
     await s.p.click("#mxoptb"); await sleep(200);
     check(await s.p.evaluate(() => !document.getElementById("mxoptm").hidden), "Options menu opens", {});
     await s.p.click("#mxsty"); await sleep(300);
