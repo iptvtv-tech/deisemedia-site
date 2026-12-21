@@ -1693,7 +1693,15 @@ function specPlan(a, b) {
     const ease = pl.ease && djs("tempo") !== "sync" ? Math.min(1.03, Math.max(0.97, fb.bpm * pl.m / fa.bpm)) : 0;
     const why = fixed ? `${pl.why}, ${bars} bars as set` : fitted ? `${pl.why}, fitted to the intro and outro` : bars < pl.bars ? `${pl.why}, shortened to fit the end of the record` : pl.why;
     const move = pl.move === "drums" ? "drums" : bars >= 16 ? "spec" : pl.move === "spec" ? "short8" : pl.move;
-    Object.assign(plan, { ok: true, spec: pl, at: barAt(k), barA, end, len: bars * barA, bars, startB, rate: pl.rate, style: move, ease, why });
+    // the bass hand-over: a fast drop on the new record's drop, or a slow fade when both basslines roll
+    const atA = barAt(k), lenA = bars * barA;
+    const barB = 240 / fb.bpm, firstB = fb.bar ?? fb.beat ?? 0, startBarB = (startB - firstB) / barB;
+    const LA = bassLine(a), LB = bassLine(b);
+    const onAt = (L, secs) => { if (!L) return null; const i = Math.floor(secs / L.dt); return i >= 0 && i < L.n ? L.on(i) : null; };
+    const bass = DJ.bassMove({ bars, move, keyKind: pl.key?.kind, lift: pl.lift, half: pl.m !== 1,
+      dropsB: (fb.sec?.d || []).map(n => (n - startBarB) / bars),
+      aBass: s => onAt(LA, atA + s * lenA), bBass: s => onAt(LB, startB + s * bars * barB) });
+    Object.assign(plan, { ok: true, spec: pl, at: atA, barA, end, len: lenA, bars, startB, rate: pl.rate, style: move, ease, why, bass });
     return plan;
   }
   // no overlap: pick the move (never the same one twice running, when there's a choice)
@@ -1922,10 +1930,10 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
       lastMove = p?.nolap || p?.style || "fade";
       sinceDrop = lastMove === "drop" ? 0 : sinceDrop + 1;
       if (p?.spec?.jump) { lastJumpAt = Date.now(); if (engine.set) engine.set.lastJump = Date.now(); }
-      const swap = p?.spec ? 0.5 : p && p.bars > 1 ? Math.max(1, Math.round(p.bars * half)) / p.bars : half;
+      const swap = p?.spec ? (p.bass?.at ?? 0.5) : p && p.bars > 1 ? Math.max(1, Math.round(p.bars * half)) / p.bars : half;
       // bars and the old record's beat (s, at its speed) for the spread bass swap and the echo-out
       const beatA = p?.barA ? p.barA / 4 / (from.playbackRate || 1) : 0;
-      const mix = { style, swap, sweep: p?.sweep ?? style === "long", bars: p?.bars || 0, beat: beatA, fx: false };
+      const mix = { style, swap, sweep: p?.sweep ?? style === "long", bars: p?.bars || 0, beat: beatA, fx: false, bw: p?.bass && p.bars ? p.bass.bars / p.bars : null };
       // effects now and then, not on every mix (owner, 21 Dec): a long dance-floor blend gets the echo-out and
       // sweep when the last two long blends had none
       if (p?.spec && p.bars >= 16 && (DJ.isFloor(trackOn(from)) || DJ.isFloor(trackOn(d)))) { mix.fx = sinceFx >= 2; sinceFx = mix.fx ? 0 : sinceFx + 1; }
@@ -3007,7 +3015,7 @@ onDeck("timeupdate", () => {
     const why = { spec: "a blend", drums: "a drums-led blend", short8: "a short blend (bass cut, filter)", half8: "a half-time blend", echo: "an echo-out", sweep: "a filter sweep", breakdown: "a breakdown drop",
       fade: "a plain fade", eq3: "a three-band blend", bass: "a bass swap", filter: "a filter fade (the keys clash)", drop: "a filter drop (more energy next)", mid: "a mid swap", long: "a long club blend", short: "a blend", clash: "a short blend (the keys clash)", cut: "a cut on the 1" };
     const txt = p?.nolap ? `Next mix: ${why[p.nolap] || "a cut on the 1"} at ${mins(p.at)} (${p.why}).`
-      : p?.spec ? `Next mix: ${why[p.style] || "a blend"}, ${p.bars} bars (${Math.round(p.len)} s), from ${mins(p.at)}: ${p.why}.`
+      : p?.spec ? `Next mix: ${why[p.style] || "a blend"}, ${p.bars} bars (${Math.round(p.len)} s), from ${mins(p.at)}: ${p.why}${p.bass ? `; ${p.bass.why}` : ""}.`
       : p ? `Next mix: ${why[p.style] || "a blend"}, ${p.bars} bar${p.bars === 1 ? "" : "s"} (${Math.round(p.len)} s), from ${mins(p.at)}${p.free?.inLate > 4 ? `, new song in at ${mins(p.startB)}` : ""}.`
       : `Next mix: a${/^(8|11|18)/.test(String(Math.round(blendSecs()))) ? "n" : ""} ${Math.round(blendSecs())} s fade (${mixer.on && djs("mode") === "whole" ? "whole songs, as set" : fadeWhy(now(), queue[at + 1])}).`;
     const shown = fading && !fading.manual && lastMove ? `Mixing now: ${why[lastMove] || "a blend"}${lastMove === "fade" && lastWhy ? ` (${lastWhy})` : ""}.` : txt;
