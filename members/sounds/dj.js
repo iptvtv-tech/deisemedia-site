@@ -264,6 +264,8 @@ export function parts(prev, c, ctx) {
   const Hm = ctx.home?.length ? styleRel(ctx.home, stylesOf(c)) : 1;
   return { K: ks.s, T, E, S, H: Hm, gap: tg.gap, de: Math.abs(energyOf(c) - ctx.energy) };
 }
+// how much the listener's lessons count against the rules (a liked pairing is worth about a key step)
+export const W_LEARN = 0.3;
 export const total = p => W.K * p.K + W.T * p.T + W.E * p.E + W.S * p.S;
 
 // a small seeded random (same seed, same set)
@@ -300,7 +302,9 @@ export function pick(prev, cands, ctx) {
     if (!st.length && off.size) continue;
     if (st.length && st.every(s => off.has(s))) continue;
     const p = parts(prev, c, ctx);
-    pool.push({ c, p, score: total(p) + (ctx.rand ? ctx.rand() * 0.004 : 0), k: ctx.songKey(c), a: ctx.artistKey(c), tagged: st.length > 0, short });
+    // what the listener taught the DJ (learn.js): -1 … 1 for this record after the last one
+    p.L = ctx.learn ? Math.max(-1, Math.min(1, ctx.learn(prev, c) || 0)) : 0;
+    pool.push({ c, p, score: total(p) + W_LEARN * p.L + (ctx.rand ? ctx.rand() * 0.004 : 0), k: ctx.songKey(c), a: ctx.artistKey(c), tagged: st.length > 0, short });
   }
   const big = x => x.p.gap > 0.15 || x.p.S === 0;
   // tiers: [song window, artist rule, least style match, energy rule, key rule, untagged allowed].
@@ -321,7 +325,9 @@ export function pick(prev, cands, ctx) {
     const [win, artistRule, styleMin, energyRule, keyRule, untaggedOk] = tiers[ti];
     const ok = pool.filter(x => !recentSong(x.k, win) && (!artistRule || !recentArtist(x.a, 30 * 60e3))
       && x.p.S >= styleMin && x.p.H >= styleMin && (ti >= 3 || x.p.gap <= 0.08) && (ti >= 5 || !x.short) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
-      && (untaggedOk || x.tagged || ctx.untagged === "play") && (jumpOk || !big(x) || ti >= 5));
+      && (untaggedOk || x.tagged || ctx.untagged === "play") && (jumpOk || !big(x) || ti >= 5)
+      // a pairing you clearly didn't like waits until only the loosest tiers are left
+      && (ti >= 4 || x.p.L > -0.6));
     if (!ok.length) continue;
     let best = ok.reduce((b, x) => x.score > b.score ? x : b);
     // two styles that aren't neighbours: a bridge first (a song that neighbours both), if there is one
