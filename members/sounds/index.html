@@ -891,7 +891,8 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
   <div class="qtools">
     <label><input type="checkbox" id="keepon" checked> Keep it going: add songs like these when the queue runs out</label>
     <div class="blend"><label for="xfade">Blend songs</label><input id="xfade" type="range" min="0" max="60" step="1" value="5"><output id="xfadev" for="xfade">5 s</output>
-      <small id="xfaden">The next song fades in as this one fades out. 0 = straight after, no gap. The DJ decks set their own blends.</small></div>
+      <small id="xfaden">The next song fades in as this one fades out. 0 = straight after, no gap. The DJ decks set their own blends.</small>
+      <label id="pbl" hidden><input type="checkbox" id="pblon"> Blend on this iPhone (try-out: the music may stop when the screen locks)</label></div>
     <div class="blend" id="bpmtools" hidden><label for="ptempo">Pick for me</label><select id="ptempo">
       <option value="">Any speed</option><option value="chill">Chilled (80 → 95 BPM)</option><option value="groove">Groove (95 → 118 BPM)</option>
       <option value="upbeat">Upbeat (118 → 135 BPM)</option><option value="fast">Fast (135 → 150 BPM)</option></select>
@@ -1534,7 +1535,12 @@ let xfade = 5;
 try { const v = parseInt(localStorage.getItem("deise-xfade"), 10); if (v >= 0 && v <= 60) xfade = v; } catch {}
 // iPhones and iPads ignore audio.volume, so a fade can't be heard there: they play straight after instead
 const appleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const canFade = !appleTouch && (() => { const a = new Audio(); try { a.volume = 0.5; } catch {} return a.volume === 0.5; })();
+// ...unless "Blend on this iPhone" is on (owner, 21 Dec: a try-out): then both decks play through the
+// page's sound graph, and a fade turns a gain down instead of the element's volume. iPhones pause the
+// sound graph when the screen locks, so it stays a choice, kept per phone.
+let phoneBlend = false;
+try { phoneBlend = appleTouch && localStorage.getItem("deise-phoneblend") === "on"; } catch {}
+const canFade = phoneBlend || !appleTouch && (() => { const a = new Audio(); try { a.volume = 0.5; } catch {} return a.volume === 0.5; })();
 // (never more than 40% of the song, so a short song isn't all blend)
 // The Blend slider is for the jukebox only: with the decks open the Auto DJ uses its own
 // lengths (whole bars for measured songs, a 15 s fade for songs the scan hasn't reached yet)
@@ -1921,7 +1927,7 @@ function rampRate(d, secs = 8) {
   }, 200);
 }
 let fading = null, blending = false; // fading: { from, timer } while two songs overlap
-const dur = (d = audio) => (isFinite(d.duration) && d.duration > 0) ? d.duration : (now()?.secs || 0);
+const dur = (d = audio) => (isFinite(d.duration) && d.duration > 0) ? (+d.dataset.off || 0) + d.duration : (now()?.secs || 0);
 // A song Jellyfin converts as it plays (FLAC, or anything over 320 kbps) comes as one long stream
 // with no length, and phones can't jump about in it: to move, the page asks Jellyfin for a new
 // stream that starts at that point, and remembers where it started (`off`).
@@ -1929,18 +1935,30 @@ const deckLen = d => (isFinite(d.duration) && d.duration > 0) ? d.duration : (tr
 const live = (d = audio) => !(isFinite(d.duration) && d.duration > 0);
 const pos = (d = audio) => (+d.dataset.off || 0) + (d.currentTime || 0);
 function loadDeck(d, t, start = 0) {
-  if (realMeters || hooked.has(d)) d.crossOrigin = "anonymous"; else d.removeAttribute("crossorigin");
+  if (realMeters || hooked.has(d) || phoneBlend) d.crossOrigin = "anonymous"; else d.removeAttribute("crossorigin");
+  if (phoneBlend) phoneHook();
   d.dataset.tid = t.id; d._t = t;
   d.dataset.off = String(start);
   d.defaultPlaybackRate = 1; d.playbackRate = 1; delete d.dataset.hand;
   d.src = streamUrl(t, d, start);
 }
+// A deck reloaded part-way in (StartTimeTicks) holds the rest of the song from `off`. Phones (Safari
+// guesses a length for the converted stream) can then report a finite length: a later seek must move
+// within that copy (secs - off), and only reload to go back before its start. If the server sent the
+// whole file instead (it ignores StartTimeTicks for files it plays as they are), the offset is dropped.
+function fixOff(d) {
+  const off = +d.dataset.off || 0, L = trackOn(d)?.secs;
+  if (off > 0 && isFinite(d.duration) && L && d.duration > L - off + 5) d.dataset.off = "0";
+}
+decks.forEach(d => d.addEventListener("loadedmetadata", () => fixOff(d)));
+const inCopy = (d, secs) => { const off = +d.dataset.off || 0; return !live(d) && d.seekable?.length && secs >= off ? secs - off : null; };
 function seekTo(secs) {
   const t = now(); if (!t) return;
   autoSeek(audio);
   secs = Math.max(0, secs);
   noBeat();
-  if (!live() && audio.seekable?.length) { audio.currentTime = secs; return; }
+  const c = inCopy(audio, secs);
+  if (c != null) { audio.currentTime = c; return; }
   endFade(); clearDeck(other());
   loadDeck(audio, t, secs);
   audio.play().catch(() => {});
@@ -1951,7 +1969,8 @@ function seekDeck(d, secs) {
   autoSeek(d);
   secs = Math.max(0, Math.min(secs, (deckLen(d) || secs + 1) - 0.5));
   if (d === audio) noBeat();
-  if (!live(d) && d.seekable?.length) { d.currentTime = secs; return; }
+  const c = inCopy(d, secs);
+  if (c != null) { d.currentTime = c; return; }
   const was = !d.paused, rate = d.playbackRate, hand = d.dataset.hand;
   d._seeking = true;
   loadDeck(d, t, secs);
@@ -2201,7 +2220,8 @@ $("keepon").addEventListener("change", () => { try { localStorage.setItem("deise
 function drawXfade() {
   $("xfade").value = xfade;
   $("xfadev").textContent = xfade ? `${xfade} s` : "No gap";
-  if (!canFade) { $("xfade").disabled = true; $("xfadev").textContent = "No gap"; $("xfaden").textContent = "On this device songs play straight after each other with no gap (blending needs a computer or Android)."; }
+  if (!canFade) { $("xfade").disabled = true; $("xfadev").textContent = "No gap"; $("xfaden").textContent = "On this device songs play straight after each other with no gap. Turn on Blend on this iPhone below to try blending."; }
+  if (appleTouch) $("pbl").hidden = false;
 }
 drawXfade();
 // the speed choice and loudness switch show once the server's scan has measured some songs
@@ -2210,6 +2230,8 @@ try { $("ptempo").value = TEMPOS[localStorage.getItem("deise-tempo")] ? localSto
 $("ptempo").addEventListener("change", () => { try { localStorage.setItem("deise-tempo", $("ptempo").value); } catch {} });
 $("evenon").checked = evenOut;
 $("evenon").addEventListener("change", () => { evenOut = $("evenon").checked; try { localStorage.setItem("deise-even", evenOut ? "on" : "off"); } catch {} if (!fading) audio.volume = vv(); });
+$("pblon").checked = phoneBlend;
+$("pblon").addEventListener("change", () => { try { localStorage.setItem("deise-phoneblend", $("pblon").checked ? "on" : "off"); } catch {} location.reload(); });
 $("xfade").addEventListener("input", () => { xfade = +$("xfade").value; drawXfade(); try { localStorage.setItem("deise-xfade", String(xfade)); } catch {} });
 // Save the queue as a Jellyfin playlist (it shows in Finamp and the Picture House too)
 $("savef").addEventListener("submit", async e => {
@@ -2314,6 +2336,22 @@ function hookAnalyser() {
 }
 // ── the DJ mixer (computers: the decks already play through the page's sound graph) ──
 const mixer = makeMixer({ ctx: () => actx, out: () => analyser, decks });
+// Blend on this iPhone: wire both decks into the sound graph (on a tap, as iPhones only start sound
+// then), and let a deck's .volume drive its gain there
+function phoneHook() {
+  if (!phoneBlend || !ensureCtx()) return;
+  if (actx.state !== "running") actx.resume().catch(() => {});
+  for (const d of decks) {
+    if (hooked.has(d) || !(d.crossOrigin || !d.src)) continue;
+    try {
+      const v = d._vol ?? 1;
+      d.crossOrigin = "anonymous"; mixer.channel(d); hooked.add(d);
+      Object.defineProperty(d, "volume", { configurable: true, get: () => d._vol ?? 1, set: x => { d._vol = x; mixer.elVol(d, x); } });
+      d.volume = v;
+    } catch {}
+  }
+}
+if (phoneBlend) ["pointerdown", "touchend", "click"].forEach(e => document.addEventListener(e, phoneHook, { capture: true, passive: true }));
 let mixMode = "off", manualPlan = null;
 try { mixMode = ["auto", "manual"].includes(localStorage.getItem("deise-mixer")) ? localStorage.getItem("deise-mixer") : "off"; } catch {}
 const mixOn = () => mixer.on;
@@ -3437,7 +3475,7 @@ if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = {
   seek: (s, secs) => seekDeck(decks[s], secs), next: () => goTo(at + 1),
   hot: (s, n) => hotPress(s, n), hotClear: (s, n) => hotClear(s, n), loop: (s, bars) => loopPress(s, bars), jump: (s, dir) => jumpPress(s, dir), hear: () => $("mxhear").click(),
   log: () => mixLog, openLog: () => $("mxlogb").click(), vote: (i, v) => document.querySelector(`#mxll [data-vote="${i}"][data-v="${v}"]`)?.click(),
-  rec: () => $("mxrec").click(), recOut: () => $("mxrecout").innerHTML, recList: () => recList, cue: s => document.querySelector(`#mixer [data-pfl="${s}"]`).click(), cueOn: s => mixer.cueOn(s), split: () => $("phsplit").click(), splitOn: () => mixer.splitOn, splitLevels: () => mixer.splitLevels(), fader: (s, v) => { const f = document.querySelector(`#mixer input[data-k="fader"][data-s="${s}"]`); if (f) { f.value = v; f.dispatchEvent(new Event("input", { bubbles: true })); } return !!f; }, full: () => document.fullscreenElement?.id || "",
+  rec: () => $("mxrec").click(), recOut: () => $("mxrecout").innerHTML, recList: () => recList, cue: s => document.querySelector(`#mixer [data-pfl="${s}"]`).click(), cueOn: s => mixer.cueOn(s), reloadAt: secs => { loadDeck(audio, now(), secs); audio.play().catch(() => {}); }, seekTo: secs => seekTo(secs), pos: () => pos(), dur: () => dur(), canFade: () => canFade, hooked: () => decks.map(d => hooked.has(d)), vol: s => decks[s].volume, split: () => $("phsplit").click(), splitOn: () => mixer.splitOn, splitLevels: () => mixer.splitLevels(), fader: (s, v) => { const f = document.querySelector(`#mixer input[data-k="fader"][data-s="${s}"]`); if (f) { f.value = v; f.dispatchEvent(new Event("input", { bubbles: true })); } return !!f; }, full: () => document.fullscreenElement?.id || "",
   midiMap: () => midiMap, openMidi: () => $("mxmidi").click(), learn: () => $("mxlearn").click(),
   mode: () => mixMode, hotcues: s => hotOf(trackOn(decks[s])), loopOf: s => decks[s]._loop || null,
   info: () => ({ at, onAir: decks.indexOf(audio), fading: !!fading, plan: plan && { ok: plan.ok, at: plan.at, len: plan.len, bars: plan.bars, style: plan.style, loop: plan.loop, riser: plan.riser, over: plan.over }, lastMove, lastWhy, curve: mixer.curveNow, x: mixer.x,

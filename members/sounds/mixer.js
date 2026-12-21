@@ -93,8 +93,9 @@ export function makeMixer({ ctx, out, decks }) {
     if (ch.has(d)) return ch.get(d);
     const c = ctx();
     const src = c.createMediaElementSource(d);
-    const o = { src, trim: c.createGain(), fader: c.createGain(), xf: c.createGain(), lp: c.createBiquadFilter(), hp: c.createBiquadFilter() };
-    src.connect(o.trim);
+    const o = { src, vol: c.createGain(), trim: c.createGain(), fader: c.createGain(), xf: c.createGain(), lp: c.createBiquadFilter(), hp: c.createBiquadFilter() };
+    // vol = the element's own volume, for phones whose audio elements ignore .volume (iPhone)
+    src.connect(o.vol); o.vol.connect(o.trim);
     let last = o.trim;
     for (const [k, type, f] of BANDS) {
       const b = c.createBiquadFilter();
@@ -349,6 +350,8 @@ export function makeMixer({ ctx, out, decks }) {
       if (sinkId) await q.el.play().catch(() => {}); else q.el.pause();
     },
     get cueSink() { return cue?.sink || ""; },
+    // a deck's own volume (0-1) through the sound graph, for iPhones (see index.html phoneBlend)
+    elVol(d, v) { const o = ch.get(d); if (o) o.vol.gain.setTargetAtTime(Math.max(0, Math.min(1, v)), ctx().currentTime, 0.01); },
     // split headphones (one pair, no second output): the cue in the left ear and the master in the
     // right, both in mono, on the computer's own output. The speakers get the same, so it's for
     // practising with headphones on, as on a laptop with one headphone socket.

@@ -44,7 +44,8 @@ function w3Of(t) {
 }
 async function page(browser, set, opts = {}) {
   const jfAsks = [];
-  const ctx = await browser.newContext();
+  const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+  const ctx = await browser.newContext(opts.phone ? { userAgent: IPHONE, hasTouch: true } : {});
   const facts = new Map(set.map(t => [songKey({ artist: t.Artists[0], name: t.Name }), t.fact]));
   await ctx.route(API, async route => {
     const body = JSON.parse(route.request().postData() || "{}");
@@ -57,10 +58,12 @@ async function page(browser, set, opts = {}) {
       default: return ok({});
     }
   });
+  if (opts.ls) await ctx.addInitScript(ls => { window.__ls = ls; }, opts.ls);
   await ctx.addInitScript(([jf]) => {
     localStorage.setItem("deise-members", "simtoken");
     localStorage.setItem("deise-jellyfin", JSON.stringify({ server: jf, userId: "u", token: "x", name: "sim" }));
     localStorage.setItem("deise-mixer", "auto");
+    for (const [k, v] of Object.entries(window.__ls || {})) localStorage.setItem(k, v);
     // a stand-in USB controller: window.__midi([status, number, value]) sends a message from it
     const input = { name: "Sim DJ Controller", onmidimessage: null };
     const access = { inputs: new Map([["sim", input]]), outputs: new Map(), onstatechange: null };
@@ -75,7 +78,7 @@ async function page(browser, set, opts = {}) {
   if (opts.bare) return { p, ctx, errors, jfAsks, info: () => p.evaluate(() => deiseTest.info()) };
   await p.waitForFunction(() => window.deiseTest, null, { timeout: 15000 });
   await p.mouse.click(5, 5);
-  await p.evaluate(() => deiseTest.open());
+  if (!opts.phone) await p.evaluate(() => deiseTest.open());
   await p.evaluate(items => deiseTest.play(items), set.map(({ audio, fact, ...t }) => t));
   await p.waitForFunction(() => { const i = deiseTest.info(); return i.at === 0 && !i.decks[i.onAir].paused && i.decks[i.onAir].pos > 0.5; }, null, { timeout: 15000 });
   return { p, ctx, errors, info: () => p.evaluate(() => deiseTest.info()) };
@@ -327,6 +330,41 @@ const SCENARIOS = {
     check(await s.p.evaluate(() => document.getElementById("pfm").parentElement.id === "mixer"), "speed menu carried in", {});
     await s.p.click("#mxfull"); await sleep(500);
     check((await s.p.evaluate(() => deiseTest.full())) === "", "left full screen", {});
+    return s;
+  },
+  // iPhone jukebox: a seek reloads the song part-way in; a second seek must land where asked (it used to
+  // add the first seek's offset again and jump far on, or to the next song)
+  async phoneSeek(b) {
+    const s = await page(b, SETS.plain, { phone: true });
+    check(!(await s.p.evaluate(() => deiseTest.canFade())), "no blend on an iPhone by default", {});
+    await s.p.evaluate(() => deiseTest.reloadAt(60)); await sleep(2500);
+    const p1 = await s.p.evaluate(() => deiseTest.pos());
+    check(Math.abs(p1 - 61.5) < 2, `reloaded part-way in (${p1.toFixed(1)})`, await s.info());
+    const d1 = await s.p.evaluate(() => deiseTest.dur());
+    check(Math.abs(d1 - 150) < 2, `the bar still shows the whole song (${d1.toFixed(1)})`, {});
+    await s.p.evaluate(() => deiseTest.seekTo(100)); await sleep(1500);
+    const p2 = await s.p.evaluate(() => deiseTest.pos()), i2 = await s.info();
+    check(i2.at === 0 && Math.abs(p2 - 101) < 2, `second seek lands at 1:40 on the same song (${p2.toFixed(1)}, song ${i2.at})`, i2);
+    await s.p.evaluate(() => deiseTest.seekTo(20)); await sleep(2500);
+    const p3 = await s.p.evaluate(() => deiseTest.pos()), i3 = await s.info();
+    check(i3.at === 0 && Math.abs(p3 - 21.5) < 2.5, `seek back before the copy's start reloads (${p3.toFixed(1)})`, i3);
+    return s;
+  },
+  // Blend on this iPhone: both decks go through the sound graph and the jukebox blends
+  async phoneBlend(b) {
+    const s = await page(b, SETS.plain, { phone: true, ls: { "deise-phoneblend": "on", "deise-xfade": "8" } });
+    check(await s.p.evaluate(() => deiseTest.canFade()), "blending on", {});
+    await s.p.tap("body").catch(() => s.p.mouse.click(5, 5)); await sleep(300);
+    check((await s.p.evaluate(() => deiseTest.hooked())).every(Boolean), "both decks in the sound graph", {});
+    await s.p.evaluate(() => deiseTest.seekTo(150 - 14)); await sleep(9000);
+    const i = await s.info();
+    const both = i.decks.filter(d => !d.paused).length;
+    const v = await s.p.evaluate(() => [deiseTest.vol(0), deiseTest.vol(1)]);
+    check(i.fading && both === 2, `two songs playing at once in the blend (${both}, fading ${i.fading})`, i);
+    check(v.every(x => x > 0.02 && x < 0.98), `both part-way in volume (${v.map(x => x.toFixed(2))})`, i);
+    await sleep(8000);
+    const j = await s.info();
+    check(j.at === 1 && !j.fading, `blend done, song 2 on (${j.at})`, j);
     return s;
   },
   // MIDI learn: map a controller knob to deck A's HI, a pad to hot cue 1, then use them
