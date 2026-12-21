@@ -1778,7 +1778,7 @@ function specTick(p, at0) {
 }
 // The Auto DJ's five moves on the decks, and how many bars each one takes
 const MOVE_BARS = { eq3: 32, bass: 16, filter: 16, drop: 8, mid: 16, long: 32, short: 16, clash: 8, cut: 1 };
-let lastMove = "", sinceDrop = 9;
+let lastMove = "", sinceDrop = 9, sinceFx = 2;
 // energy is a rank across the library (0-100), so a jump of 30 is a real lift; and a drop is a treat,
 // not a habit: at most one in every four mixes (it's the shortest move, the new record slams in at the end)
 const DROP_LIFT = 30, DROP_EVERY = 4;
@@ -1923,7 +1923,12 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
       sinceDrop = lastMove === "drop" ? 0 : sinceDrop + 1;
       if (p?.spec?.jump) { lastJumpAt = Date.now(); if (engine.set) engine.set.lastJump = Date.now(); }
       const swap = p?.spec ? 0.5 : p && p.bars > 1 ? Math.max(1, Math.round(p.bars * half)) / p.bars : half;
-      const mix = { style, swap, sweep: p?.sweep ?? style === "long" };
+      // bars and the old record's beat (s, at its speed) for the spread bass swap and the echo-out
+      const beatA = p?.barA ? p.barA / 4 / (from.playbackRate || 1) : 0;
+      const mix = { style, swap, sweep: p?.sweep ?? style === "long", bars: p?.bars || 0, beat: beatA, fx: false };
+      // effects now and then, not on every mix (owner, 21 Dec): a long dance-floor blend gets the echo-out and
+      // sweep when the last two long blends had none
+      if (p?.spec && p.bars >= 16 && (DJ.isFloor(trackOn(from)) || DJ.isFloor(trackOn(d)))) { mix.fx = sinceFx >= 2; sinceFx = mix.fx ? 0 : sinceFx + 1; }
       fading = { from, until: performance.now() + secs * 1000, timer: setInterval(() => {
         const k = Math.min(1, (performance.now() - t0) / (secs * 1000));
         if (mixOn()) mixer.step(from, audio, k, mix);

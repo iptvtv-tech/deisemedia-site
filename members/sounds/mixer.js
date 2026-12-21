@@ -175,9 +175,18 @@ export function makeMixer({ ctx, out, decks }) {
     //           while the new one comes up on its highs alone (hats, percussion); bass swap halfway; only
     //           then the new record's mids come up, as the old one fades. Two keys never play together.
     step(from, to, k, mix) {
-      const { style = "short", swap = 0.5, sweep = false } = typeof mix === "number" ? { swap: mix } : (mix || {});
+      const { style = "short", swap = 0.5, sweep = false, bars = 0, beat = 0, fx = false } = typeof mix === "number" ? { swap: mix } : (mix || {});
       const a = side(from), b = side(to);
       const lin = (k0, k1) => Math.min(1, Math.max(0, (k - k0) / (k1 - k0)));
+      // a knob turned smoothly between two settings (dB) over part of the mix
+      const glide = (v0, v1, k0, k1) => v0 + (v1 - v0) * lin(k0, k1);
+      // the bass hand-over, spread over a few bars round the swap point instead of a snap (owner, 21 Dec:
+      // "the bass switch is too fast"): an equal-power crossfade of the two low bands, 4 bars in a
+      // 32-bar blend, 2 in 16, 1 in 8
+      const bw = Math.min(0.125, Math.max(0.04, bars ? 4 / bars : 0.08));
+      const bt = lin(0.5 - bw / 2, 0.5 + bw / 2);
+      const toDb = g => g <= 0.05 ? KILL : Math.max(KILL, 20 * Math.log10(g));
+      const loIn = toDb(Math.sin(bt * Math.PI / 2)), loOut = toDb(Math.cos(bt * Math.PI / 2));
       if (style === "spec" || style === "short8" || style === "half8" || style === "drums") {
         open = k < 1;
         x = b === 0 ? 1 - k : k;
@@ -185,18 +194,36 @@ export function makeMixer({ ctx, out, decks }) {
           : Math.sin(lin(0, 0.5) * Math.PI / 2);
         const down = Math.cos(lin(0.5, 1) * Math.PI / 2);
         const swapped = k >= 0.5;
+        // fx (some long blends on the dance floor, not every one: owner, 21 Dec): a half-beat echo on the
+        // old record's last 2 bars (fed until the end, then its tail rings out) and a gentle high-pass sweep
+        const echoOut = fx && beat > 0 && bars >= 16 && k >= 1 - 2 / bars && k < 1;
         if (style === "spec") {
-          apply(to, { lo: swapped ? 0 : KILL, hi: -6 + 6 * lin(0.25, 0.5), fader: ui[b].fader * up });
-          apply(from, { lo: swapped ? KILL : 0, hi: -3 * lin(0.25, 0.5), mid: -14 * lin(0.75, 1), fader: ui[a].fader * down });
+          // three bands handed over in turn (owner, 21 Dec: use the mids and treble through the long
+          // mixes): the new record's hats first, then its mids, its bass round the middle; the old one
+          // gives up its bass there, then its mids, and its treble last, under a gentle high-pass sweep
+          apply(to, {
+            hi: k < 0.25 ? glide(-18, 0, 0, 0.25) : 0,
+            mid: k < 0.25 ? glide(-18, -8, 0, 0.25) : glide(-8, 0, 0.25, 0.5),
+            lo: loIn, fader: ui[b].fader * up,
+          });
+          apply(from, {
+            lo: loOut,
+            mid: k < 0.8 ? glide(0, -10, 0.5, 0.8) : glide(-10, -18, 0.8, 1),
+            hi: k < 0.5 ? glide(0, -4, 0.25, 0.5) : k < 0.85 ? glide(-4, -12, 0.5, 0.85) : glide(-12, KILL, 0.85, 1),
+            filt: fx ? 0.35 * lin(0.8, 1) : 0,
+            fader: ui[a].fader * down,
+          });
+          this.echo(from, echoOut, beat / 2);
         } else if (style === "drums") {
-          apply(from, { mid: KILL * lin(0, 0.25), lo: swapped ? KILL : 0, hi: -6 * lin(0.5, 1), fader: ui[a].fader * down });
-          apply(to, { mid: swapped ? KILL + (0 - KILL) * lin(0.5, 0.75) : KILL, lo: swapped ? 0 : KILL, fader: ui[b].fader * up });
+          apply(from, { mid: KILL * lin(0, 0.25), lo: loOut, hi: k < 0.5 ? 0 : glide(0, -12, 0.5, 1), fader: ui[a].fader * down });
+          apply(to, { mid: k < 0.5 ? KILL : glide(KILL, 0, 0.5, 0.75), hi: glide(-12, 0, 0, 0.5), lo: loIn, fader: ui[b].fader * up });
+          this.echo(from, echoOut, beat / 2);
         } else if (style === "short8") {
-          apply(to, { lo: swapped ? 0 : KILL, fader: ui[b].fader * up });
-          apply(from, { lo: swapped ? KILL : 0, filt: 0.6 * lin(0, 1), fader: ui[a].fader * down });
+          apply(to, { lo: loIn, fader: ui[b].fader * up });
+          apply(from, { lo: loOut, filt: 0.6 * lin(0, 1), fader: ui[a].fader * down });
         } else {
-          apply(to, { lo: swapped ? 0 : KILL, hi: swapped ? 0 : KILL, fader: ui[b].fader * up });
-          apply(from, { lo: swapped ? KILL : 0, hi: swapped ? KILL : 0, fader: ui[a].fader * down });
+          apply(to, { lo: loIn, hi: loIn, fader: ui[b].fader * up });
+          apply(from, { lo: loOut, hi: loOut, fader: ui[a].fader * down });
         }
         return swapped;
       }
@@ -252,6 +279,7 @@ export function makeMixer({ ctx, out, decks }) {
     settle(from, to) {
       if (open) { open = false; const t = side(to); if (t >= 0 && assign[t] !== "THRU") x = assign[t] === "A" ? 0 : 1; }
       ov[side(to)] = {}; apply(to); const s = side(from); if (s >= 0) { ov[s] = {}; apply(from); }
+      this.echo(from, false);
     },
     get open() { return open; },
     // a mix taken over by hand: the crossfader counts again
