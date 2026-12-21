@@ -328,6 +328,12 @@ const SCENARIOS = {
     await s.p.click("#mxfull"); await sleep(500);
     check((await s.p.evaluate(() => deiseTest.full())) === "mixer", "decks fill the screen", {});
     check(await s.p.evaluate(() => document.getElementById("pfm").parentElement.id === "mixer"), "speed menu carried in", {});
+    const br = await s.p.evaluate(() => { const r = document.getElementById("mxbr").getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: innerHeight }; });
+    check(br.top < br.h && br.bottom <= br.h + 1, `track list in view at full screen (${JSON.stringify(br)})`, br);
+    await s.p.click("#mxoptb"); await sleep(200);
+    check(await s.p.evaluate(() => !document.getElementById("mxoptm").hidden), "Options menu opens", {});
+    await s.p.click("#mxsty"); await sleep(300);
+    check(await s.p.evaluate(() => document.getElementById("mxoptm").hidden && !document.getElementById("mxstyles").hidden), "a choice closes the menu and opens Styles", {});
     await s.p.click("#mxfull"); await sleep(500);
     check((await s.p.evaluate(() => deiseTest.full())) === "", "left full screen", {});
     return s;

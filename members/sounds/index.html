@@ -385,6 +385,15 @@ body.djon .tojb{display:none}
 .mx-tr button{min-width:44px;min-height:40px;border-radius:8px;border:1px solid #444;background:#2c2c32;color:#eee;font-size:16px;font-weight:800;cursor:pointer}
 .mx-tr button.red{background:#8e1621;border-color:#b02a35}
 .mx-tr button.w{font-size:13px;padding:0 12px}
+/* the Options drop-down (owner, 21 Dec) */
+.mx-opt{position:relative;display:inline-flex}
+.mx-optm{position:absolute;top:calc(100% + 4px);right:0;z-index:40;display:flex;flex-direction:column;gap:4px;min-width:170px;padding:6px;border-radius:10px;background:#18181c;border:1px solid #444;box-shadow:0 10px 24px #000a}
+.mx-optm[hidden]{display:none}
+.mx-optm button{text-align:left;width:100%}
+#mxoptb.rec{background:#8e1621;border-color:#b02a35}
+/* full screen: the track list stays in view at the bottom */
+#mixer:fullscreen .mx-br{position:sticky;bottom:0;z-index:30;box-shadow:0 -8px 20px #000c}
+#mixer:fullscreen .mx-brl{max-height:26vh;overflow:auto}
 .pfm{position:fixed;z-index:60;min-width:210px;padding:8px;border-radius:12px;background:#1a0509f7;border:1px solid var(--gold);box-shadow:0 12px 30px #000a;display:grid;gap:4px}
 .pfm[hidden]{display:none}
 .pfm p{margin:2px 6px 4px;font:800 11px system-ui;letter-spacing:.14em;text-transform:uppercase;color:var(--gold2)}
@@ -694,7 +703,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
       <clipPath id="ttLbl"><circle cx="160" cy="150" r="40"/></clipPath>
     </defs></svg>
     <div class="mx-top"><h2>DÉISE DJ</h2>
-      <div class="mx-tr"><button type="button" id="mxprev" aria-label="Previous track">⏮</button><button type="button" id="mxplay" class="red" aria-label="Play">▶</button><button type="button" id="mxnext" aria-label="Next track">⏭</button><button type="button" id="mxpick" class="w">Pick for me</button><button type="button" id="mxsty" class="w" aria-expanded="false" aria-controls="mxstyles">Styles</button><button type="button" id="mxhear" class="w" title="Jump to just before the next planned mix, to hear it now">Hear next mix</button><button type="button" id="mxmidi" class="w" aria-expanded="false" aria-controls="mxmidip" title="Use a USB DJ controller">MIDI</button><button type="button" id="mxrec" class="w" title="Record the mix (the master output) to a file, with a tracklist">● Rec</button><button type="button" id="mxlogb" class="w" aria-expanded="false" aria-controls="mxlog">Set &amp; log</button><button type="button" id="mxsetb" class="w" aria-expanded="false" aria-controls="mxset">Settings</button><button type="button" id="mxfull" class="w" aria-pressed="false" title="Fill the screen with the decks (Esc to leave)">⛶ Full screen</button><button type="button" id="mxback" class="w">✕ Close decks</button></div>
+      <div class="mx-tr"><button type="button" id="mxprev" aria-label="Previous track">⏮</button><button type="button" id="mxplay" class="red" aria-label="Play">▶</button><button type="button" id="mxnext" aria-label="Next track">⏭</button><button type="button" id="mxpick" class="w">Pick for me</button><span class="mx-opt"><button type="button" id="mxoptb" class="w" aria-haspopup="true" aria-expanded="false" aria-controls="mxoptm">Options ▾</button><span class="mx-optm" id="mxoptm" role="menu" hidden><button type="button" id="mxsty" class="w" role="menuitem" aria-expanded="false" aria-controls="mxstyles">Styles</button><button type="button" id="mxhear" class="w" role="menuitem" title="Jump to just before the next planned mix, to hear it now">Hear next mix</button><button type="button" id="mxmidi" class="w" role="menuitem" aria-expanded="false" aria-controls="mxmidip" title="Use a USB DJ controller">MIDI</button><button type="button" id="mxrec" class="w" role="menuitem" title="Record the mix (the master output) to a file, with a tracklist">● Rec</button><button type="button" id="mxlogb" class="w" role="menuitem" aria-expanded="false" aria-controls="mxlog">Set &amp; log</button><button type="button" id="mxsetb" class="w" role="menuitem" aria-expanded="false" aria-controls="mxset">Settings</button></span></span><button type="button" id="mxfull" class="w" aria-pressed="false" title="Fill the screen with the decks (Esc to leave)">⛶ Full screen</button><button type="button" id="mxback" class="w">✕ Close decks</button></div>
       <div class="mx-styles mx-set" id="mxset" hidden></div>
       <div class="mx-styles mx-log" id="mxlog" hidden>
         <p>The set so far and what's coming: BPM (line) and energy (bars), the song playing now in gold.</p>
@@ -3411,6 +3420,14 @@ $("phsplit").addEventListener("click", async () => {
   if (on && ![0, 1].some(s => mixer.cueOn(s))) { mixer.cueSet(0, true); document.querySelector('#mixer [data-pfl="0"]').setAttribute("aria-pressed", "true"); }
   flash(on ? "Split on: the cued deck in your LEFT ear, the main mix in your RIGHT. Press CUE A or CUE B to choose the deck." : "Split off: normal stereo again.");
 });
+// the Options drop-down: opens under its button, closes on a choice, a tap elsewhere or Esc
+const optOpen = on => { $("mxoptm").hidden = !on; $("mxoptb").setAttribute("aria-expanded", String(on)); };
+$("mxoptb").addEventListener("click", e => { e.stopPropagation(); optOpen($("mxoptm").hidden); });
+$("mxoptm").addEventListener("click", e => { if (e.target.closest("button")) setTimeout(() => optOpen(false), 0); });
+document.addEventListener("click", e => { if (!$("mxoptm").hidden && !e.target.closest(".mx-opt")) optOpen(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("mxoptm").hidden) optOpen(false); });
+// (while recording, the Options button shows it)
+new MutationObserver(() => { const on = $("mxrec").classList.contains("on"); $("mxoptb").classList.toggle("rec", on); $("mxoptb").textContent = on ? "● REC · Options ▾" : "Options ▾"; }).observe($("mxrec"), { attributes: true, attributeFilter: ["class"] });
 // full screen: the decks fill the screen (Esc or the button again to leave)
 $("mxfull").addEventListener("click", () => {
   const m = $("mixer");
