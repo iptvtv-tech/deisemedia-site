@@ -4,7 +4,7 @@
 //   node members/sounds/test/sim/sim.mjs [scenario …]      (no names = all)
 // Needs Playwright (preinstalled in the Claude containers; elsewhere: npm i playwright).
 import { createRequire } from "node:module";
-import { startServer } from "./server.mjs";
+import { startServer, fault } from "./server.mjs";
 import { songKey } from "../../engine.js";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -13,11 +13,11 @@ const PORT = 8765, JF = `http://localhost:${PORT}/jf`, API = "https://gxtawdtcao
 const BPM = 128, BAR = 240 / BPM, FIRST = 0.5;
 
 // tracks: secs long, sections in bars (i intro end, o outro start, d drops); all house in 8A
-function mk(n, { secs = 150, o = null, i = 16, d = [], key = "8A" } = {}) {
+function mk(n, { secs = 150, o = null, i = 16, d = [], key = "8A", live = false } = {}) {
   const bars = Math.floor((secs - FIRST) / BAR);
   return { Id: `t${n}`, Name: `Track ${n}`, Artists: ["Sim Artist"], AlbumArtist: "Sim Artist", Album: "Sim", AlbumId: "alb", ArtistItems: [{ Id: "art" }],
     Genres: ["House"], RunTimeTicks: secs * 1e7, IndexNumber: n, ProductionYear: 2020, UserData: {},
-    audio: { bpm: BPM, secs, first: FIRST, pitch: 180 + 30 * n },
+    audio: { bpm: BPM, secs, first: FIRST, pitch: 180 + 30 * n, live },
     fact: { len: secs, ends: secs - 0.2, bpm: BPM, bpm_conf: 0.9, beat: FIRST, bar: FIRST, mkey: key, key_conf: 0.9, e10: 6, energy: 60, steady: true,
       lufs: -9, lead_in: FIRST, sec: { i, o: o ?? bars - 16, n: bars, d, b: [] } } };
 }
@@ -29,6 +29,8 @@ const SETS = {
   drop: [mk(1), mk(2, { i: 8, d: [8] }), mk(3)],
   // a 7-minute club mix (drop at bar 32) then normal records: for leaving early
   long: [mk(1, { secs: 420, d: [32] }), mk(2), mk(3)],
+  // converted streams (FLAC on the real server): no length, no jumping about, reloaded part-way in
+  live: [mk(5, { live: true, secs: 240 }), mk(6, { live: true }), mk(7, { live: true })],
 };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -428,6 +430,63 @@ const SCENARIOS = {
     await toMix(s);
     const done = await until(s, i => !i.fading, 60000, "the early mix to finish");
     check(done.at === 1 && done.decks[done.onAir].tid === "t2", "track 2 carries on", done);
+    return s;
+  },
+  // scrubbing forward through a converted stream (owner, 21 Dec: it skipped to the next record and to the
+  // other deck): the deck slider, the waveform and quick repeated moves all stay on the same record
+  async liveScrub(b) {
+    const s = await page(b, SETS.live);
+    await sleep(1500);
+    let i = await s.info(); const d = i.onAir;
+    check(i.decks[d].tid === "t5", "first record on", i);
+    check(await s.p.evaluate(d => !isFinite(document.querySelectorAll("audio")[d]?.duration ?? 0) || document.querySelectorAll("audio").length < 2, d), "a stream with no length", {});
+    const same = (i, what) => check(i.at === 0 && i.onAir === d && i.decks[d].tid === "t5" && !i.decks[d].paused, `still on the same record and deck after ${what}`, i);
+    // the deck's position slider, forward to 40%, then 60%
+    for (const v of [400, 600]) {
+      await s.p.evaluate(([d, v]) => { const sk = document.querySelector(`#mixer [data-sk="${d}"]`); sk.value = v; sk.dispatchEvent(new Event("change")); }, [d, v]);
+      await sleep(2500); i = await s.info(); same(i, `slider ${v / 10}%`);
+      check(Math.abs(i.decks[d].pos - 240 * v / 1000) < 4, `at ${v / 10}% (${i.decks[d].pos.toFixed(1)} of 240)`, i);
+    }
+    // the waveform, three quick drags forward
+    const box = await s.p.locator(`#wv${d}`).boundingBox(), y = box.y + box.height / 2, x = box.x + box.width / 2;
+    const before = i.decks[d].pos;
+    for (let n = 0; n < 3; n++) { await s.p.mouse.move(x, y); await s.p.mouse.down(); await s.p.mouse.move(x - box.width / 5, y, { steps: 4 }); await s.p.mouse.up(); await sleep(300); }
+    await sleep(3000); i = await s.info(); same(i, "three quick waveform drags");
+    check(i.decks[d].pos > before + 2, `moved forward (${before.toFixed(1)} -> ${i.decks[d].pos.toFixed(1)})`, i);
+    // and the slider back to 10% then on to 50%: plays on there
+    for (const v of [100, 500]) {
+      await s.p.evaluate(([d, v]) => { const sk = document.querySelector(`#mixer [data-sk="${d}"]`); sk.value = v; sk.dispatchEvent(new Event("change")); }, [d, v]);
+      await sleep(2500); i = await s.info(); same(i, `slider ${v / 10}%`);
+    }
+    await sleep(4000); i = await s.info(); same(i, "playing on");
+    check(Math.abs(i.decks[d].pos - 126) < 6, `playing on from 50% (${i.decks[d].pos.toFixed(1)})`, i);
+    return s;
+  },
+  // the server stumbling on a part-way-in reload (busy seedbox): a refused stream, one cut off, a slow
+  // start. The record must stay on its deck (it used to count as a broken record and skip to the next)
+  async liveFault(b) {
+    const s = await page(b, SETS.live);
+    await sleep(1500);
+    let i = await s.info(); const d = i.onAir;
+    const same = (i, what) => check(i.at === 0 && i.onAir === d && i.decks[d].tid === "t5", `still on the same record and deck after ${what}`, i);
+    const slide = v => s.p.evaluate(([d, v]) => { const sk = document.querySelector(`#mixer [data-sk="${d}"]`); sk.value = v; sk.dispatchEvent(new Event("change")); }, [d, v]);
+    fault.fail = 1; await slide(300); await sleep(5000); i = await s.info(); same(i, "a refused stream");
+    check(!i.decks[d].paused && Math.abs(i.decks[d].pos - 76) < 6, `playing from 30% (${i.decks[d].pos.toFixed(1)})`, i);
+    fault.cut = 1; await slide(500); await sleep(6000); i = await s.info(); same(i, "a stream cut off");
+    check(!i.decks[d].paused && i.decks[d].pos > 118, `playing on from 50% (${i.decks[d].pos.toFixed(1)})`, i);
+    fault.slow = 6000; await slide(650); await sleep(9000); fault.slow = 0; i = await s.info(); same(i, "a slow start");
+    check(!i.decks[d].paused && Math.abs(i.decks[d].pos - 159) < 6, `playing from 65% (${i.decks[d].pos.toFixed(1)})`, i);
+    return s;
+  },
+  // the same during a mix: the new record is moved and the server refuses once; it stays on and plays
+  async liveMixFault(b) {
+    const s = await page(b, SETS.live);
+    const i0 = await toMix(s); await sleep(3000);
+    fault.fail = 1;
+    await s.p.evaluate(d => deiseTest.seek(d, 40), i0.onAir);
+    await sleep(6000);
+    const i1 = await until(s, i => !i.fading, 4000, "the mix to finish");
+    check(i1.at === 1 && i1.decks[i1.onAir].tid === "t6" && !i1.decks[i1.onAir].paused && Math.abs(i1.decks[i1.onAir].pos - 46) < 6, "the new record plays on from the new place", i1);
     return s;
   },
   // a record skipped soon after the Auto DJ mixed it in: a skip lesson; a 👎 on a mix: a vote lesson
