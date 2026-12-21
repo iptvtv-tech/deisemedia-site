@@ -890,7 +890,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
 <div class="queue" id="queue" hidden><h3>Queue <button class="x" type="button" id="qclose" aria-label="Close the queue">✕</button></h3>
   <div class="qtools">
     <label><input type="checkbox" id="keepon" checked> Keep it going: add songs like these when the queue runs out</label>
-    <div class="blend"><label for="xfade">Blend songs</label><input id="xfade" type="range" min="0" max="60" step="1" value="5"><output id="xfadev" for="xfade">5 s</output>
+    <div class="blend"><label for="xfade">Blend songs</label><input id="xfade" type="range" min="0" max="61" step="1" value="61"><output id="xfadev" for="xfade">5 s</output>
       <small id="xfaden">The next song fades in as this one fades out. 0 = straight after, no gap. The DJ decks set their own blends.</small>
       <label id="pbl" hidden><input type="checkbox" id="pblon"> Blend on this iPhone (try-out: the music may stop when the screen locks)</label></div>
     <div class="blend" id="bpmtools" hidden><label for="ptempo">Pick for me</label><select id="ptempo">
@@ -1531,8 +1531,16 @@ function report(kind) {
 }
 // ── gapless play and blending ──
 // Blend length in seconds (0 = back to back with no gap), kept per browser.
-let xfade = 5;
-try { const v = parseInt(localStorage.getItem("deise-xfade"), 10); if (v >= 0 && v <= 60) xfade = v; } catch {}
+// The far right end of the slider is "Auto DJ" (owner, 21 Dec): the jukebox mixes as the decks' Auto DJ
+// does (its lengths, moves and beat matching), with the decks themselves kept out of sight. Auto is the
+// default, also for browsers that had a number saved before.
+const XF_AUTO = 61;
+let xfade = XF_AUTO;
+try {
+  const v = parseInt(localStorage.getItem("deise-xfade"), 10);
+  if (localStorage.getItem("deise-xfade-auto") !== "1") { localStorage.setItem("deise-xfade-auto", "1"); localStorage.setItem("deise-xfade", String(XF_AUTO)); }
+  else if (v >= 0 && v <= XF_AUTO) xfade = v;
+} catch {}
 // iPhones and iPads ignore audio.volume, so a fade can't be heard there: they play straight after instead
 const appleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 // ...unless "Blend on this iPhone" is on (owner, 21 Dec: a try-out): then both decks play through the
@@ -1556,7 +1564,7 @@ const DJSET_DEF = { custom: false, mode: "mix", fade: 8, tempo: "auto", len: "au
 let djSet = { ...DJSET_DEF };
 try { djSet = { ...DJSET_DEF, ...JSON.parse(localStorage.getItem("deise-djset") || "{}") }; } catch {}
 const djs = k => djSet.custom ? djSet[k] : DJSET_DEF[k];
-const blendFor = secs => Math.min(mixer.on ? (djs("mode") === "whole" ? djs("fade") : DJ_FADE) : xfade, Math.max(0, (secs || 0) * 0.4));
+const blendFor = secs => Math.min(mixer.on ? (djs("mode") === "whole" ? djs("fade") : DJ_FADE) : xfade === XF_AUTO ? DJ_FADE : xfade, Math.max(0, (secs || 0) * 0.4));
 const blendSecs = () => canFade ? blendFor(dur()) : 0;
 // Even out loudness: songs mastered louder than -14 LUFS are turned down to match (not on iPhone/iPad)
 let evenOut = true;
@@ -2219,7 +2227,10 @@ try { $("keepon").checked = localStorage.getItem("deise-keep-going") !== "off"; 
 $("keepon").addEventListener("change", () => { try { localStorage.setItem("deise-keep-going", $("keepon").checked ? "on" : "off"); } catch {} if ($("keepon").checked && now() && at >= queue.length - 2) keepGoing(); });
 function drawXfade() {
   $("xfade").value = xfade;
-  $("xfadev").textContent = xfade ? `${xfade} s` : "No gap";
+  $("xfadev").textContent = xfade === XF_AUTO ? "Auto DJ" : xfade ? `${xfade} s` : "No gap";
+  $("xfaden").textContent = xfade === XF_AUTO
+    ? "Auto DJ: songs mix as on the DJ decks, on the beat, with the DJ's own length and EQ moves (measured songs; others fade over 15 s). Slide left for a fixed blend."
+    : "The next song fades in as this one fades out. 0 = straight after, no gap. All the way right = Auto DJ.";
   if (!canFade) { $("xfade").disabled = true; $("xfadev").textContent = "No gap"; $("xfaden").textContent = "On this device songs play straight after each other with no gap. Turn on Blend on this iPhone below to try blending."; }
   if (appleTouch) $("pbl").hidden = false;
 }
@@ -2232,7 +2243,7 @@ $("evenon").checked = evenOut;
 $("evenon").addEventListener("change", () => { evenOut = $("evenon").checked; try { localStorage.setItem("deise-even", evenOut ? "on" : "off"); } catch {} if (!fading) audio.volume = vv(); });
 $("pblon").checked = phoneBlend;
 $("pblon").addEventListener("change", () => { try { localStorage.setItem("deise-phoneblend", $("pblon").checked ? "on" : "off"); } catch {} location.reload(); });
-$("xfade").addEventListener("input", () => { xfade = +$("xfade").value; drawXfade(); try { localStorage.setItem("deise-xfade", String(xfade)); } catch {} });
+$("xfade").addEventListener("input", () => { xfade = +$("xfade").value; drawXfade(); try { localStorage.setItem("deise-xfade", String(xfade)); } catch {} jbSync(); });
 // Save the queue as a Jellyfin playlist (it shows in Finamp and the Picture House too)
 $("savef").addEventListener("submit", async e => {
   e.preventDefault();
@@ -2373,30 +2384,57 @@ function grab() {
   watchEnd(fading.from);
   $("mxnote").textContent = "You've got this mix: move the crossfader over when you're ready.";
 }
+// the decks on screen (the mixer can also run out of sight for the jukebox's Auto DJ: jbSync)
+let decksShown = false;
+const jbAuto = () => xfade === XF_AUTO && canFade && !decksShown;
+function hookDecks() {
+  if (!ensureCtx()) return false;
+  if (phoneBlend) phoneHook();
+  for (const d of decks) if (!hooked.has(d) && (d.crossOrigin || !d.src)) { try { if (!d.src) d.crossOrigin = "anonymous"; mixer.channel(d); hooked.add(d); } catch {} }
+  if (actx.state === "suspended") actx.resume().catch(() => {});
+  return decks.every(d => hooked.has(d));
+}
+// the jukebox's Auto DJ: the mixer runs (Auto) with the decks out of sight, so a jukebox mix gets
+// the same lengths, moves, EQ and beat matching as on the decks
+function jbSync() {
+  if (decksShown) return;
+  const want = jbAuto() && (realMeters || phoneBlend) && hookDecks();
+  if (want === mixer.on) return;
+  if (!want && fading) endFade();
+  mixer.on = want;
+  if (want) { mixer.toward(audio); decks.forEach(autoGain); loadStyles(); }
+  plan = null;
+}
 function openMixer(open) {
   if (open && !canMix()) return;
   if (open && ensureCtx()) {
     for (const d of decks) if (!hooked.has(d) && (d.crossOrigin || !d.src)) { try { if (!d.src) d.crossOrigin = "anonymous"; mixer.channel(d); hooked.add(d); } catch {} }
     if (actx.state === "suspended") actx.resume().catch(() => {});
   }
-  if (!open && mixer.on) {
+  if (!open && decksShown) {
     // closing the decks: the louder record carries on in the jukebox, the other one stops
     decks.forEach(d => { clearTimeout(d._pending); d._pending = 0; });
     if (handMix()) { const o = other(); if (!o.paused || o._end) clearDeck(o); }
     if (audio.dataset.hand) { delete audio.dataset.hand; rampRate(audio); }
   }
-  if (!open && fading) endFade();
-  mixer.on = open && decks.every(d => hooked.has(d));
-  if (mixer.on) { mixer.toward(audio); if (mixMode === "off") mixMode = "auto"; decks.forEach(autoGain); }
-  $("mixer").hidden = !mixer.on;
-  $("mixer").closest(".lounge").classList.toggle("dj", mixer.on);
-  document.body.classList.toggle("djon", mixer.on);
-  $("kmix").setAttribute("aria-pressed", String(mixer.on));
-  if (mixer.on && mode === "radio") setMode("records");
+  // (closing the decks with the jukebox on Auto DJ: a mix under way carries on out of sight)
+  const keep = !open && xfade === XF_AUTO && canFade && mixMode !== "manual";
+  if (!open && fading && !keep) endFade();
+  if (!open && mixMode === "manual") { mixMode = "auto"; mixer.on = false; }
+  decksShown = open && decks.every(d => hooked.has(d));
+  const stay = keep && decks.every(d => hooked.has(d));
+  if (mixer.on !== (decksShown || stay)) mixer.on = decksShown || stay;
+  if (decksShown) { mixer.toward(audio); if (mixMode === "off") mixMode = "auto"; decks.forEach(autoGain); }
+  $("mixer").hidden = !decksShown;
+  $("mixer").closest(".lounge").classList.toggle("dj", decksShown);
+  document.body.classList.toggle("djon", decksShown);
+  $("kmix").setAttribute("aria-pressed", String(decksShown));
+  if (decksShown && mode === "radio") setMode("records");
   if (open) $("mixer").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
-  try { localStorage.setItem("deise-mixer", mixer.on ? mixMode : "off"); } catch {}
+  try { localStorage.setItem("deise-mixer", decksShown ? mixMode : "off"); } catch {}
   drawMixMode();
-  if (mixer.on) { mixLoop(); loadStyles(); }
+  if (decksShown) { mixLoop(); loadStyles(); }
+  else if (!stay) jbSync();
 }
 // the listener's style filter: styles left out of the Auto DJ's picks (songs already queued go too)
 function drawStyleChips() {
@@ -2493,7 +2531,7 @@ const knobAngle = (v, k = "lo") => k === "gain" ? v / 12 * 135 : k === "filt" ? 
 const knobText = (v, k) => k === "filt" ? (Math.abs(v) <= 3 ? "OFF" : v < 0 ? "LOW" : "HIGH") : k === "gain" ? `${v > 0 ? "+" : ""}${v}dB` : v <= mixer.KILL ? "KILL" : (v > 0 ? "+" : "") + v;
 function mixLoop() {
   cancelAnimationFrame(mixRaf);
-  if (!mixer.on) return;
+  if (!decksShown) return;
   mixT = performance.now();
   const tick = ts => {
     const dt = Math.min(0.1, Math.max(0, ((ts || performance.now()) - mixT) / 1000)); mixT = ts || performance.now();
@@ -2577,7 +2615,7 @@ function mixLoop() {
   tick();
 }
 $("kmix").hidden = !canMix();
-$("kmix").addEventListener("click", () => openMixer(!mixer.on));
+$("kmix").addEventListener("click", () => openMixer(!decksShown));
 // the DJ booth page (/members/sounds/dj/): the decks open by themselves, "Close decks" goes to the jukebox
 const DJ_PAGE = /^\/members\/sounds\/dj\/?$/.test(location.pathname);
 if (DJ_PAGE) addEventListener("pointerdown", () => { if (actx?.state === "suspended") actx.resume().catch(() => {}); }, { capture: true });
@@ -3475,14 +3513,16 @@ if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = {
   seek: (s, secs) => seekDeck(decks[s], secs), next: () => goTo(at + 1),
   hot: (s, n) => hotPress(s, n), hotClear: (s, n) => hotClear(s, n), loop: (s, bars) => loopPress(s, bars), jump: (s, dir) => jumpPress(s, dir), hear: () => $("mxhear").click(),
   log: () => mixLog, openLog: () => $("mxlogb").click(), vote: (i, v) => document.querySelector(`#mxll [data-vote="${i}"][data-v="${v}"]`)?.click(),
-  rec: () => $("mxrec").click(), recOut: () => $("mxrecout").innerHTML, recList: () => recList, cue: s => document.querySelector(`#mixer [data-pfl="${s}"]`).click(), cueOn: s => mixer.cueOn(s), reloadAt: secs => { loadDeck(audio, now(), secs); audio.play().catch(() => {}); }, seekTo: secs => seekTo(secs), pos: () => pos(), dur: () => dur(), canFade: () => canFade, hooked: () => decks.map(d => hooked.has(d)), vol: s => decks[s].volume, split: () => $("phsplit").click(), splitOn: () => mixer.splitOn, splitLevels: () => mixer.splitLevels(), fader: (s, v) => { const f = document.querySelector(`#mixer input[data-k="fader"][data-s="${s}"]`); if (f) { f.value = v; f.dispatchEvent(new Event("input", { bubbles: true })); } return !!f; }, full: () => document.fullscreenElement?.id || "",
+  rec: () => $("mxrec").click(), recOut: () => $("mxrecout").innerHTML, recList: () => recList, cue: s => document.querySelector(`#mixer [data-pfl="${s}"]`).click(), cueOn: s => mixer.cueOn(s), mixerOn: () => mixer.on, reloadAt: secs => { loadDeck(audio, now(), secs); audio.play().catch(() => {}); }, seekTo: secs => seekTo(secs), pos: () => pos(), dur: () => dur(), canFade: () => canFade, hooked: () => decks.map(d => hooked.has(d)), vol: s => decks[s].volume, split: () => $("phsplit").click(), splitOn: () => mixer.splitOn, splitLevels: () => mixer.splitLevels(), fader: (s, v) => { const f = document.querySelector(`#mixer input[data-k="fader"][data-s="${s}"]`); if (f) { f.value = v; f.dispatchEvent(new Event("input", { bubbles: true })); } return !!f; }, full: () => document.fullscreenElement?.id || "",
   midiMap: () => midiMap, openMidi: () => $("mxmidi").click(), learn: () => $("mxlearn").click(),
   mode: () => mixMode, hotcues: s => hotOf(trackOn(decks[s])), loopOf: s => decks[s]._loop || null,
   info: () => ({ at, onAir: decks.indexOf(audio), fading: !!fading, plan: plan && { ok: plan.ok, at: plan.at, len: plan.len, bars: plan.bars, style: plan.style, loop: plan.loop, riser: plan.riser, over: plan.over }, lastMove, lastWhy, curve: mixer.curveNow, x: mixer.x,
     decks: decks.map(d => ({ tid: d.dataset.tid || null, pos: pos(d), paused: d.paused, rate: d.playbackRate })), note: $("mxnote").textContent, msg: $("mxmsg").hidden ? "" : $("mxmsg").textContent }),
 };
 $("mxflat").addEventListener("click", () => decks.forEach((d, s) => ["lo", "mid", "hi", "filt"].forEach(k => mixer.knob(s, k, 0))));
-if (mixMode !== "off" && canMix()) addEventListener("pointerdown", () => { if (!mixer.on) openMixer(true); }, { once: true });
+if (mixMode !== "off" && canMix()) addEventListener("pointerdown", () => { if (!decksShown) openMixer(true); }, { once: true });
+// the jukebox's Auto DJ starts on the first tap (sound can only start then)
+["pointerdown", "keydown"].forEach(e => addEventListener(e, () => jbSync(), { capture: true, passive: true }));
 
 function hookRadio(el) {
   if (!ensureCtx()) return;
@@ -3664,7 +3704,7 @@ function syncBand() {
 }
 function setMode(m) {
   mode = m;
-  if (m === "radio" && mixer.on) openMixer(false);
+  if (m === "radio" && decksShown) openMixer(false);
   $("jb").classList.toggle("radio", m === "radio");
   for (const b of $("mode").querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === m));
   $("jside").hidden = m === "radio";
