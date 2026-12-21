@@ -458,7 +458,14 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
       const fits = t => (range ? t.f?.bpm >= range[0] * 0.96 && t.f.bpm <= range[1] * 1.04 : !!t.f?.bpm) && styleOn(t);
       let seeds = [];
       if (onSeed && want) {
-        const few = (await pool).slice(0, local() ? 80 : 24);
+        // the first song from a quick small ask (the full pool from Jellyfin takes 20-40 s on the busy
+        // seedbox: Pick for me hung waiting for it, 21 Dec): a few songs by artists set to a style
+        // that's on, or straight from the song list when this browser has it
+        const arts = [...DJ.artistStyles()].filter(([, v]) => want.has(v)).map(([k]) => DJ.artistJfId(k)).filter(Boolean);
+        for (let i = arts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arts[i], arts[j]] = [arts[j], arts[i]]; }
+        let few = local() ? (await pool).slice(0, 80)
+          : arts.length ? await items({ ArtistIds: arts.slice(0, 12).join(","), SortBy: "Random", Limit: 30 }).catch(() => []) : [];
+        if (!few.length) few = (await pool).slice(0, 24);
         await fillFacts(few).catch(() => {});
         const ok = few.filter(range || measuredOnly ? fits : styleOn);
         if (ok.length) { seeds = [ok[0]]; onSeed(seeds); }
