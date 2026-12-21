@@ -110,28 +110,33 @@ const SCENARIOS = {
     check(!/fade/.test(i1.lastMove), `a real blend, not a plain fade (${i1.lastMove})`, i1);
     return s;
   },
-  // scrub the NEW record during the mix: the mix finishes in about a second, the new record plays on
+  // scrub the NEW record during the mix (owner, 21 Dec: "skipped in the middle of a good mix"): it moves by
+  // whole bars, the mix carries on as planned and finishes as a real blend, not an echo-out
   async seekNew(b) {
     const s = await page(b, SETS.plain);
     const i0 = await toMix(s); await sleep(4000);
+    const p0 = i0.decks[i0.onAir].pos;
     await s.p.evaluate(d => deiseTest.seek(d, 60), i0.onAir);
-    const i1 = await until(s, i => !i.fading, 2500, "the mix to finish quickly");
-    check(i1.at === 1 && !i1.decks[i1.onAir].paused && Math.abs(i1.decks[i1.onAir].pos - 61) < 3, "new record playing from the new place", i1);
-    check(!i1.decks[1 - i1.onAir].tid || i1.decks[1 - i1.onAir].tid === "t3", "old record off the deck", i1);
+    await sleep(1500);
+    const i1 = await s.info();
+    check(i1.fading && i1.at === 1 && i1.onAir === i0.onAir, "the mix carries on", i1);
+    const moved = i1.decks[i1.onAir].pos - p0;
+    check(Math.abs(((moved - 5.5) / BAR) - Math.round((moved - 5.5) / BAR)) < 0.15 && i1.decks[i1.onAir].pos > 55, `the new record moved by whole bars (${moved.toFixed(2)} s)`, i1);
+    const i2 = await until(s, i => !i.fading, 60000, "the mix to finish");
+    check(i2.at === 1 && !/drifted/.test(i2.lastWhy) && i2.lastMove !== "echo", `finished as a blend (${i2.lastMove}: ${i2.lastWhy})`, i2);
     return s;
   },
-  // scrub the OLD record during the mix: the mix is called off, the old record stays on air
+  // scrub the OLD record during the mix: it moves by whole bars, the mix carries on and finishes
   async seekOld(b) {
     const s = await page(b, SETS.plain);
     const i0 = await toMix(s); await sleep(4000);
     const old = 1 - i0.onAir;
     await s.p.evaluate(d => deiseTest.seek(d, 40), old);
-    const i1 = await until(s, i => !i.fading, 1500, "the mix to stop");
-    check(i1.at === 0 && i1.onAir === old && !i1.decks[old].paused, "old record back on air", i1);
-    check(i1.decks[i0.onAir].paused && i1.decks[i0.onAir].tid === "t2", "new record waiting on the spare deck", i1);
-    // and the DJ mixes again later, normally
-    const i2 = await toMix(s);
-    check(i2.at === 1, "mixes again", i2);
+    await sleep(1500);
+    const i1 = await s.info();
+    check(i1.fading && i1.at === 1 && i1.decks[old].tid === "t1" && !i1.decks[old].paused && Math.abs(i1.decks[old].pos - 42) < 2, "the old record moved and the mix carries on", i1);
+    const i2 = await until(s, i => !i.fading, 60000, "the mix to finish");
+    check(i2.at === 1 && i2.decks[i2.onAir].tid === "t2" && !/drifted/.test(i2.lastWhy), `finished as a blend (${i2.lastWhy})`, i2);
     return s;
   },
   // skip ahead in the playing record, past where the mix was planned: a new plan, a real mix
@@ -166,14 +171,17 @@ const SCENARIOS = {
     const box = await s.p.locator(`#wv${d}`).boundingBox();
     check(box && box.width > 50, "waveform on screen", i0);
     const y = box.y + box.height / 2, x = box.x + box.width / 2;
-    const before = (await s.info()).decks[d].pos;
+    // (the deck's own clock before and after, read in the page, so a busy test machine doesn't matter)
+    const clk = () => s.p.evaluate(d => [document.querySelectorAll("audio")[d].currentTime + (+document.querySelectorAll("audio")[d].dataset.off || 0), performance.now()], d);
+    const [before, t0] = await clk();
     await s.p.mouse.move(x, y); await s.p.mouse.down(); await s.p.mouse.move(x - box.width / 4, y, { steps: 5 }); await s.p.mouse.up();
     await sleep(700);
+    const [after, t1] = await clk();
     const i1 = await s.info(), moved = i1.decks[d].pos - before;
     check(moved > 1.5, `moved forward (${moved.toFixed(2)} s)`, i1);
-    const beat = 60 / BPM, ph = ((i1.decks[d].pos - FIRST) % beat + beat) % beat;
-    // still on the same beat phase as the clock it was playing to (allowing for the 0.7 s that passed)
-    const want = (((before + 0.7) - FIRST) % beat + beat) % beat;
+    const beat = 60 / BPM, ph = ((after - FIRST) % beat + beat) % beat;
+    // still on the same beat phase as the clock it was playing to (allowing for the time that passed)
+    const want = (((before + (t1 - t0) / 1000) - FIRST) % beat + beat) % beat;
     check(Math.min(Math.abs(ph - want), beat - Math.abs(ph - want)) < 0.12, `kept on the beat (${ph.toFixed(3)} vs ${want.toFixed(3)})`, i1);
     // a click on the right half jumps ahead too
     const p0 = (await s.info()).decks[d].pos;
@@ -502,6 +510,28 @@ const SCENARIOS = {
     const i1 = await until(s, i => !i.fading, 4000, "the mix to finish");
     check(i1.at === 1 && i1.decks[i1.onAir].tid === "t6" && !i1.decks[i1.onAir].paused && Math.abs(i1.decks[i1.onAir].pos - 46) < 6, "the new record plays on from the new place", i1);
     return s;
+  },
+  // move the playing record to just before where the mix starts (owner, 21 Dec: "I moved it close to where
+  // the mix would start, then it skipped"): a converted stream and a normal one, 3 and 10 s before
+  async seekNearMix(b) {
+    // (the last: the busy server takes 6 s to start each converted stream, so the next record isn't
+    // ready when the mix should start)
+    for (const [set, lead, slow] of [[SETS.live, 3], [SETS.live, 10], [SETS.plain, 3], [SETS.live, 3, 6000]]) {
+      const s = await page(b, set);
+      const i0 = await until(s, i => i.plan?.ok, 15000, "a plan");
+      fault.slowAll = slow || 0;
+      const first = i0.decks[i0.onAir].tid;
+      await s.p.evaluate(([d, x]) => deiseTest.seek(d, x), [i0.onAir, i0.plan.at - lead]);
+      const log = [];
+      for (let k = 0; k < 24; k++) { const i = await s.info(); log.push(`${(k / 4).toFixed(2)}s at=${i.at} fading=${i.fading} A=${i.decks[0].tid}@${i.decks[0].pos.toFixed(1)}${i.decks[0].paused ? "p" : ""} B=${i.decks[1].tid}@${i.decks[1].pos.toFixed(1)}${i.decks[1].paused ? "p" : ""} plan=${i.plan?.at?.toFixed(1)} ${i.lastMove}/${i.lastWhy}`); await sleep(250); }
+      const i1 = await until(s, i => i.fading || i.at === 1, 30000, "a mix");
+      const done = await until(s, i => !i.fading, 80000, "the mix to finish");
+      if (process.env.LOG) console.log(log.join("\n"));
+      check(done.at === 1 && !/fade/.test(done.lastMove) && !/drifted|missed/.test(done.lastWhy), `a real mix after moving ${lead} s before it (${set === SETS.live ? "converted" : "normal"}; ${done.lastMove}: ${done.lastWhy})\n${log.join("\n")}`, done);
+      fault.slowAll = 0;
+      await s.ctx.close();
+    }
+    return { ctx: { close: async () => {} }, errors: [] };
   },
   // a record skipped soon after the Auto DJ mixed it in: a skip lesson; a 👎 on a mix: a vote lesson
   async learnSkip(b) {
