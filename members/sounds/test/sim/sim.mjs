@@ -78,7 +78,7 @@ async function page(browser, set, opts = {}) {
   if (opts.bare) return { p, ctx, errors, jfAsks, info: () => p.evaluate(() => deiseTest.info()) };
   await p.waitForFunction(() => window.deiseTest, null, { timeout: 15000 });
   await p.mouse.click(5, 5);
-  if (!opts.phone) await p.evaluate(() => deiseTest.open());
+  if (!opts.phone && !opts.jukebox) await p.evaluate(() => deiseTest.open());
   await p.evaluate(items => deiseTest.play(items), set.map(({ audio, fact, ...t }) => t));
   await p.waitForFunction(() => { const i = deiseTest.info(); return i.at === 0 && !i.decks[i.onAir].paused && i.decks[i.onAir].pos > 0.5; }, null, { timeout: 15000 });
   return { p, ctx, errors, info: () => p.evaluate(() => deiseTest.info()) };
@@ -352,7 +352,7 @@ const SCENARIOS = {
   },
   // Blend on this iPhone: both decks go through the sound graph and the jukebox blends
   async phoneBlend(b) {
-    const s = await page(b, SETS.plain, { phone: true, ls: { "deise-phoneblend": "on", "deise-xfade": "8" } });
+    const s = await page(b, SETS.plain, { phone: true, ls: { "deise-phoneblend": "on", "deise-xfade": "8", "deise-xfade-auto": "1" } });
     check(await s.p.evaluate(() => deiseTest.canFade()), "blending on", {});
     await s.p.tap("body").catch(() => s.p.mouse.click(5, 5)); await sleep(300);
     check((await s.p.evaluate(() => deiseTest.hooked())).every(Boolean), "both decks in the sound graph", {});
@@ -365,6 +365,42 @@ const SCENARIOS = {
     await sleep(8000);
     const j = await s.info();
     check(j.at === 1 && !j.fading, `blend done, song 2 on (${j.at})`, j);
+    return s;
+  },
+  // the jukebox on Auto DJ (the slider's default): the decks stay out of sight, but the mix is the
+  // Auto DJ's own (planned, beat-matched, a real move, not a fade)
+  async jbAuto(b) {
+    const s = await page(b, SETS.plain, { jukebox: true, ls: { "deise-mixer": "off" } });
+    await s.p.mouse.click(5, 5); await sleep(300);
+    const st = await s.p.evaluate(() => ({ shown: !document.getElementById("mixer").hidden, slider: document.getElementById("xfadev").textContent, on: deiseTest.mixerOn() }));
+    check(!st.shown && st.slider === "Auto DJ" && st.on, `decks hidden, slider on Auto DJ, mixer running (${JSON.stringify(st)})`, st);
+    const i0 = await toMix(s);
+    check(i0.plan?.bars >= 8, `an Auto DJ length (${i0.plan?.bars} bars, ${i0.plan?.style})`, i0);
+    const i1 = await until(s, i => !i.fading, 80000, "the mix to finish");
+    check(i1.at === 1 && !/fade/.test(i1.lastMove), `jukebox mixed like the decks (${i1.lastMove})`, i1);
+    check(!(await s.p.evaluate(() => !document.getElementById("mixer").hidden)), "decks still hidden", {});
+    return s;
+  },
+  // close the decks during an Auto mix: the mix carries on in the jukebox, out of sight
+  async closeMid(b) {
+    const s = await page(b, SETS.plain);
+    await toMix(s); await sleep(3000);
+    await s.p.click("#mxback"); await sleep(500);
+    const i = await s.info();
+    check(i.fading && await s.p.evaluate(() => document.getElementById("mixer").hidden && deiseTest.mixerOn()), "decks closed, mix still running", i);
+    const i1 = await until(s, i => !i.fading, 80000, "the mix to finish");
+    check(i1.at === 1 && !i1.decks[i1.onAir].paused, "new record playing in the jukebox", i1);
+    await s.p.click("#kmix"); await sleep(400);
+    check(await s.p.evaluate(() => !document.getElementById("mixer").hidden), "decks open again", {});
+    return s;
+  },
+  // a number on the slider: the old jukebox blend, mixer off
+  async jbFixed(b) {
+    const s = await page(b, SETS.plain, { jukebox: true, ls: { "deise-mixer": "off", "deise-xfade": "8", "deise-xfade-auto": "1" } });
+    await s.p.mouse.click(5, 5); await sleep(300);
+    check(!(await s.p.evaluate(() => deiseTest.mixerOn())), "mixer off with a fixed blend", {});
+    const i = await until(s, i => i.plan?.ok, 15000, "a plan");
+    check(i.plan.len <= 9, `blend within the slider's 8 s (${i.plan.len})`, i);
     return s;
   },
   // MIDI learn: map a controller knob to deck A's HI, a pad to hot cue 1, then use them
