@@ -246,6 +246,41 @@ export function outroLoop({ first = 0, barA = 0, start = 0, bars = 0, end = 0, l
   return null;
 }
 
+// ── leaving a record early (owner picked "Mix mid-track where it suits", 21 Dec) ──
+// Where to leave the old record before its outro, like a DJ cutting a long club mix down:
+//   mode   "full" never; "club" only long dance records (over 5:30), about two thirds in;
+//          "radio" any steady record over 3:30, as soon as it has done its job (about 2:30 in)
+// Only ever at the end of a 16-bar phrase, after the record's first drop has played through (16 bars on),
+// never in the 8 bars before a drop (a build), only where its bassline is going (so a bass hand-over
+// works; bassOn(secs) -> true/false/null), with room for the blend before the natural mix point.
+//   first, barA: the grid; n: bars in the record; drops: bars where drops start; from: earliest time (s);
+//   natural: the bar the DJ would mix out at otherwise; bars: the blend's length
+// Returns { k, why } or null (stay with the natural point).
+export const EXIT_MIN = { club: 180, radio: 140 };
+export function exitPoint({ mode, first, barA, n, drops = [], from = 0, natural, bars, secs, bassOn = () => null }) {
+  if (mode !== "club" && mode !== "radio") return null;
+  if (!barA || !n || natural == null) return null;
+  if (mode === "club" && secs < 330) return null;
+  if (mode === "radio" && secs < 210) return null;
+  const at = k => first + k * barA;
+  // the record must have shown what it has: its first drop and 16 bars of it
+  const d0 = drops.length ? Math.min(...drops) : null;
+  const minK = Math.max(Math.ceil((EXIT_MIN[mode] - first) / barA), d0 != null ? d0 + 16 : 0);
+  // where it would ideally go: club about two thirds of the way, radio as early as allowed
+  const want = mode === "club" ? Math.round(n * 0.62) : minK;
+  const ok = [];
+  for (let k = Math.ceil(minK / 16) * 16; k + bars <= natural - 16; k += 16) {
+    if (at(k) < from) continue;
+    if (drops.some(d => d > k && d - k <= 8 + bars)) continue;               // a build or drop just ahead
+    const b = [0.25, 0.5, 0.75].map(f => bassOn(at(k) - f * 8 * barA)).filter(v => v != null);
+    if (b.length && b.filter(Boolean).length < 2) continue;                 // a breakdown, no bass to hand over
+    ok.push(k);
+  }
+  if (!ok.length) return null;
+  const k = ok.reduce((x, y) => Math.abs(y - want) < Math.abs(x - want) ? y : x);
+  return { k, why: mode === "club" ? "leaving this long mix early (Club)" : "leaving early (Radio)" };
+}
+
 // ── the picker ──
 // score = 0.35 K + 0.25 T + 0.25 E + 0.15 S  (K key score, T 1 - tempo gap / 8%, E 1 - energy distance / 2,
 // S style: 1 same, 0.7 neighbour, 0.3 bridge needed). Hard rules first: no song twice in 3 hours, no artist

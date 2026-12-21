@@ -27,6 +27,8 @@ const SETS = {
   loop: [mk(1, { o: Math.floor((150 - FIRST) / BAR) - 4 }), mk(2), mk(3)],
   // the second record drops 8 bars in: bass drop + riser
   drop: [mk(1), mk(2, { i: 8, d: [8] }), mk(3)],
+  // a 7-minute club mix (drop at bar 32) then normal records: for leaving early
+  long: [mk(1, { secs: 420, d: [32] }), mk(2), mk(3)],
 };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -399,6 +401,33 @@ const SCENARIOS = {
     check(Math.abs(i.plan.at - out) < 0.05, `mixes out where you do (${i.plan.at} vs ${out})`, i);
     check(Math.abs(i.plan.startB - (FIRST + 4 * BAR)) < 0.05, `brings the next one in where you do, on its bar (${i.plan.startB})`, i);
     check(await s.p.evaluate(() => deiseTest.learnFit(0, 1)) > 0.5, "the pairing scores as liked", {});
+    return s;
+  },
+  // leaving records: Full plays the long mix to its outro, Club leaves it about two thirds in (end of a
+  // 16-bar phrase, after its drop), Radio as soon as allowed; a 2:30 record is never cut short
+  async exits(b) {
+    const n = Math.floor((420 - FIRST) / BAR), out = n - 16;
+    const planFor = async (mode, set = SETS.long) => {
+      const s = await page(b, set, { ls: { "deise-djset": JSON.stringify({ exits: mode }) } });
+      const i = await until(s, i => i.plan?.ok, 15000, `a plan (${mode})`);
+      check(!s.errors.length, "no page errors", { errors: s.errors });
+      await s.ctx.close();
+      return { k: Math.round((i.plan.at - FIRST) / BAR), why: i.plan.why, bars: i.plan.bars, i };
+    };
+    const full = await planFor("full");
+    check(full.k >= out - full.bars && !/early/.test(full.why), `Full keeps the whole record (bar ${full.k} of ${n})`, full.i);
+    const club = await planFor("club");
+    check(club.k % 16 === 0 && club.k >= 48 && club.k < out - 16 && Math.abs(club.k - n * 0.62) <= 16, `Club leaves about two thirds in on a phrase (bar ${club.k} of ${n})`, club.i);
+    check(/Club/.test(club.why), `and says why (${club.why})`, club.i);
+    const radio = await planFor("radio");
+    check(radio.k % 16 === 0 && radio.k < club.k && FIRST + radio.k * BAR >= 140, `Radio leaves earlier (bar ${radio.k}, ${(FIRST + radio.k * BAR).toFixed(0)} s)`, radio.i);
+    const short = await planFor("club", SETS.plain);
+    check(!/early/.test(short.why), `a 2:30 record is never cut short (${short.why})`, short.i);
+    // and the early mix really plays: the new record takes over from bar ~144 of the long one
+    const s = await page(b, SETS.long, { ls: { "deise-djset": JSON.stringify({ exits: "club" }) } });
+    await toMix(s);
+    const done = await until(s, i => !i.fading, 60000, "the early mix to finish");
+    check(done.at === 1 && done.decks[done.onAir].tid === "t2", "track 2 carries on", done);
     return s;
   },
   // a record skipped soon after the Auto DJ mixed it in: a skip lesson; a 👎 on a mix: a vote lesson

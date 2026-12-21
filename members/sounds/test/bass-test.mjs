@@ -33,3 +33,22 @@ assert.deepEqual([L.a, L.b], [168, 184]);
 L = outroLoop({ first: 0, barA: 2, start: 190, bars: 8, end: 200.5 });
 assert.deepEqual([L.a, L.b, L.len], [192, 200, 4]);
 console.log("riser + outro loops: all checks passed");
+
+// ── leaving early (exitPoint) ──
+{
+  const { exitPoint } = await import("../dj.js");
+  let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log("✗", m); } };
+  const barA = 240 / 126, first = 0.4;
+  const base = { first, barA, n: 200, drops: [32, 96], natural: 184, bars: 32, secs: first + 200 * barA };
+  ok(exitPoint({ ...base, mode: "full" }) == null, "Full never leaves early");
+  const c = exitPoint({ ...base, mode: "club" });
+  ok(c && c.k % 16 === 0 && c.k >= 48 && c.k + 32 <= 168, "Club: a phrase end after the first drop, room before the outro: " + JSON.stringify(c));
+  ok(c && !base.drops.some(d => d > c.k && d - c.k <= 40), "Club: not right before a drop");
+  const r = exitPoint({ ...base, mode: "radio" });
+  ok(r && r.k <= c.k && first + r.k * barA >= 140, "Radio leaves earlier, but not before 2:20: " + JSON.stringify(r));
+  ok(exitPoint({ ...base, mode: "club", secs: 300, n: 157 }) == null, "Club leaves short records alone");
+  ok(exitPoint({ ...base, mode: "club", bassOn: () => false }) == null, "no exit in a breakdown (no bass)");
+  ok(exitPoint({ ...base, mode: "club", from: first + 170 * barA }) == null, "too late: stays with the outro");
+  console.log(bad ? `exits: ${bad} failed` : "exits: all checks passed");
+  if (bad) process.exitCode = 1;
+}

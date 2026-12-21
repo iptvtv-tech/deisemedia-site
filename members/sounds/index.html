@@ -1642,7 +1642,7 @@ const DJ_FADE = 15;
 //          | "sync" the new record stays at the set's speed | "blend" always glide back to its own speed
 //   len    "auto" the DJ's length (from the records' intro and outro) | 16 | 32 | 64 bars for every blend
 //   marks  use the mix-in / mix-out points set by hand on Track Check
-const DJSET_DEF = { custom: false, mode: "mix", fade: 8, tempo: "auto", len: "auto", marks: true };
+const DJSET_DEF = { custom: false, mode: "mix", fade: 8, tempo: "auto", len: "auto", marks: true, exits: "club" };
 let djSet = { ...DJSET_DEF };
 try { djSet = { ...DJSET_DEF, ...JSON.parse(localStorage.getItem("deise-djset") || "{}") }; } catch {}
 const djs = k => djSet.custom ? djSet[k] : DJSET_DEF[k];
@@ -1861,11 +1861,24 @@ function specPlan(a, b) {
     // (then where you usually leave this record when you mix by hand)
     let k = (marks ? fa.cue_out : null) ?? (hot4 != null && syncA ? Math.max(2, Math.round((hot4 - first) / barA)) : null)
       ?? (lout != null && syncA ? Math.max(2, Math.round((lout - first) / barA)) : null) ?? sec?.o ?? null;
+    // leaving early (owner's "Leave records" setting: Full / Club / Radio): only when nothing marks where
+    // to leave this record (Track Check, hot cue 4 or your own habit), at the end of a 16-bar phrase
+    let exit = null;
+    const told = (marks && fa.cue_out != null) || hot4 != null || lout != null;
+    const exits = djSet.exits || DJSET_DEF.exits, secsA = fa.len || end;
+    if (!told && syncA && (exits === "radio" || (exits === "club" && DJ.isFloor(a)))) {
+      const LX = bassLine(a);
+      const natural = k ?? Math.floor((end - first) / barA) - bars;
+      exit = DJ.exitPoint({ mode: exits, first, barA, n: sec?.n ?? Math.floor((end - first) / barA), drops: sec?.d || [],
+        from, natural, bars, secs: secsA,
+        bassOn: t => { if (!LX) return null; const i = Math.floor(t / LX.dt); return i >= 0 && i < LX.n ? LX.on(i) : null; } });
+      if (exit) k = exit.k;
+    }
     // an outro too short for the blend: two dance records on a steady grid loop the old record's last clean
     // 8 bars instead of cutting the blend short (owner said go, 21 Dec). Only on a copy the deck can jump
     // about in (not a converted stream)
     let loop = null;
-    if (k != null && k >= 2 && syncA && DJ.isFloor(a) && DJ.isFloor(b) && !live(audio) && barAt(k) + bars * barA > end) {
+    if (!exit && k != null && k >= 2 && syncA && DJ.isFloor(a) && DJ.isFloor(b) && !live(audio) && barAt(k) + bars * barA > end) {
       const lv = waveLevel(a);
       loop = DJ.outroLoop({ first, barA, start: barAt(k), bars, end, level: lv });
     }
@@ -1886,6 +1899,7 @@ function specPlan(a, b) {
     if (loop) why += `, the old record's last ${loop.len} bars looped`;
     if (learnt && bars === yours) why += `, ${bars} bars as you usually mix`;
     if (lout != null && hot4 == null) why += ", mixing out where you usually do";
+    if (exit) why += `, ${exit.why}`;
     const move = pl.move === "drums" ? "drums" : bars >= 16 ? "spec" : pl.move === "spec" ? "short8" : pl.move;
     // the bass hand-over: a fast drop on the new record's drop, or a slow fade when both basslines roll
     const atA = barAt(k), lenA = bars * barA;
@@ -2554,7 +2568,8 @@ function drawDjSet() {
         : row("Tempo", ch("tempo", "auto", "Automatic") + ch("tempo", "sync", "Sync") + ch("tempo", "blend", "Sync + tempo blend"))
         + row("Mix length", ch("len", "auto", "Auto (from intro/outro)") + ch("len", 16, "16 bars") + ch("len", 32, "32 bars") + ch("len", 64, "64 bars"))
         + row("Mix points", `<label><input type="checkbox" id="mxsetm"${djSet.marks ? " checked" : ""}> Use my mix-in and mix-out points from Track Check</label>`))
-      : "");
+      : "")
+    + row("Leave records", ch("exits", "full", "Full records") + ch("exits", "club", "Club (long mixes early)") + ch("exits", "radio", "Radio (about 2:30 in)"));
 }
 function saveDjSet() {
   try { localStorage.setItem("deise-djset", JSON.stringify(djSet)); } catch {}
@@ -3672,7 +3687,7 @@ if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = {
   rec: () => $("mxrec").click(), recOut: () => $("mxrecout").innerHTML, recList: () => recList, cue: s => document.querySelector(`#mixer [data-pfl="${s}"]`).click(), cueOn: s => mixer.cueOn(s), lessons: () => learner.lessons, learnFit: (i, j) => learnFit(queue[i], queue[j]), start: s => document.querySelector(`#mixer [data-ss="${s}"]`).click(), inPick: () => inPick, waiting: s => !!waitingOn(s), mixerOn: () => mixer.on, reloadAt: secs => { loadDeck(audio, now(), secs); audio.play().catch(() => {}); }, seekTo: secs => seekTo(secs), pos: () => pos(), dur: () => dur(), canFade: () => canFade, hooked: () => decks.map(d => hooked.has(d)), vol: s => decks[s].volume, split: () => $("phsplit").click(), splitOn: () => mixer.splitOn, splitLevels: () => mixer.splitLevels(), fader: (s, v) => { const f = document.querySelector(`#mixer input[data-k="fader"][data-s="${s}"]`); if (f) { f.value = v; f.dispatchEvent(new Event("input", { bubbles: true })); } return !!f; }, full: () => document.fullscreenElement?.id || "",
   midiMap: () => midiMap, openMidi: () => $("mxmidi").click(), learn: () => $("mxlearn").click(),
   mode: () => mixMode, hotcues: s => hotOf(trackOn(decks[s])), loopOf: s => decks[s]._loop || null,
-  info: () => ({ at, onAir: decks.indexOf(audio), fading: !!fading, plan: plan && { ok: plan.ok, at: plan.at, startB: plan.startB, len: plan.len, bars: plan.bars, style: plan.style, loop: plan.loop, riser: plan.riser, over: plan.over }, lastMove, lastWhy, curve: mixer.curveNow, x: mixer.x,
+  info: () => ({ at, onAir: decks.indexOf(audio), fading: !!fading, plan: plan && { ok: plan.ok, at: plan.at, startB: plan.startB, len: plan.len, bars: plan.bars, style: plan.style, loop: plan.loop, riser: plan.riser, over: plan.over, why: plan.why }, lastMove, lastWhy, curve: mixer.curveNow, x: mixer.x,
     decks: decks.map(d => ({ tid: d.dataset.tid || null, pos: pos(d), paused: d.paused, rate: d.playbackRate })), note: $("mxnote").textContent, msg: $("mxmsg").hidden ? "" : $("mxmsg").textContent }),
 };
 $("mxflat").addEventListener("click", () => decks.forEach((d, s) => ["lo", "mid", "hi", "filt"].forEach(k => mixer.knob(s, k, 0))));
