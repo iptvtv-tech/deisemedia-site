@@ -332,6 +332,28 @@ const SCENARIOS = {
     check((await s.p.evaluate(() => deiseTest.full())) === "", "left full screen", {});
     return s;
   },
+  // the other deck's waveform (Auto, the next record waiting): dragging it picks where the next record
+  // comes in, on a bar, and the mix uses it
+  async waveNext(b) {
+    const s = await page(b, SETS.plain);
+    await until(s, i => i.plan?.ok, 15000, "a plan");
+    const i0 = await s.info(), w = 1 - i0.onAir;
+    check(await s.p.evaluate(x => deiseTest.waiting(x), w), "the other deck counts as waiting", i0);
+    const box = await s.p.locator(`#wv${w}`).boundingBox();
+    const y = box.y + box.height / 2, x = box.x + box.width / 2;
+    await s.p.mouse.move(x, y); await s.p.mouse.down(); await s.p.mouse.move(x - box.width / 2, y, { steps: 6 }); await s.p.mouse.up();
+    await sleep(500);
+    const pick = await s.p.evaluate(() => deiseTest.inPick());
+    check(pick && pick.at > 2, `picked a way in (${JSON.stringify(pick)})`, {});
+    const onBar = ((pick.at - FIRST) / BAR) % 1;
+    check(Math.min(onBar, 1 - onBar) < 0.01, `on a bar (${pick.at})`, {});
+    const i1 = await until(s, i => i.plan?.ok, 5000, "a new plan");
+    check(Math.abs(i1.plan.startB - pick.at) < 0.05, `the plan uses it (${i1.plan.startB})`, i1);
+    await toMix(s); await sleep(2000);
+    const i2 = await s.info(), nb = i2.decks[i2.onAir];
+    check(i2.fading && Math.abs(nb.pos - (pick.at + 2)) < 1.5, `the next record came in there (${nb.pos.toFixed(1)} vs ${pick.at}+2)`, i2);
+    return s;
+  },
   // iPhone jukebox: a seek reloads the song part-way in; a second seek must land where asked (it used to
   // add the first seek's offset again and jump far on, or to the next song)
   async phoneSeek(b) {
