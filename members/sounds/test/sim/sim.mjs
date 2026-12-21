@@ -325,9 +325,14 @@ const SCENARIOS = {
   // full screen: the button fills the screen with the decks, and again leaves
   async fullScreen(b) {
     const s = await page(b, SETS.plain);
+    await s.p.setViewportSize({ width: 1366, height: 768 }); await sleep(300);
     await s.p.click("#mxfull"); await sleep(500);
     check((await s.p.evaluate(() => deiseTest.full())) === "mixer", "decks fill the screen", {});
     check(await s.p.evaluate(() => document.getElementById("pfm").parentElement.id === "mixer"), "speed menu carried in", {});
+    await sleep(600);
+    const fit = await s.p.evaluate(() => { const m = document.getElementById("mixer"); return { sh: m.scrollHeight, ch: m.clientHeight, fz: m.style.getPropertyValue("--fz") }; });
+    if (process.env.SHOT) await s.p.screenshot({ path: process.env.SHOT });
+    check(fit.sh <= fit.ch + 2, `everything fits a 1366x768 screen with no scrolling (${JSON.stringify(fit)})`, fit);
     const br = await s.p.evaluate(() => { const r = document.getElementById("mxbr").getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: innerHeight }; });
     check(br.top < br.h && br.bottom <= br.h + 1, `track list in view at full screen (${JSON.stringify(br)})`, br);
     await s.p.click("#mxoptb"); await sleep(200);
@@ -358,6 +363,57 @@ const SCENARIOS = {
     await toMix(s); await sleep(2000);
     const i2 = await s.info(), nb = i2.decks[i2.onAir];
     check(i2.fading && Math.abs(nb.pos - (pick.at + 2)) < 1.5, `the next record came in there (${nb.pos.toFixed(1)} vs ${pick.at}+2)`, i2);
+    return s;
+  },
+  // learning (part 1): a hand mix on the decks becomes a lesson with your mix-out and mix-in points
+  async learnHand(b) {
+    const s = await page(b, SETS.plain);
+    await sleep(1500);
+    const i0 = await s.info(), A = i0.onAir, B = 1 - A;
+    await s.p.evaluate(x => deiseTest.start(x), B);   // START on the other deck: Manual (it holds the next record)
+    await sleep(300);
+    let i1 = await s.info();
+    if (!i1.decks[B].tid) { await s.p.evaluate(() => deiseTest.next()); await sleep(800); }
+    i1 = await s.info();
+    if (i1.decks[B].paused) await s.p.evaluate(x => deiseTest.start(x), B);
+    await sleep(2500);
+    await s.p.evaluate(() => deiseDJ.crossfader(0.5)); await sleep(3000);
+    await s.p.evaluate(x => deiseDJ.crossfader(x), B === 0 ? 0 : 1); await sleep(1500);
+    await s.p.evaluate(x => deiseTest.start(x), A);   // stop the old record
+    await sleep(1200);
+    const ls = await s.p.evaluate(() => deiseTest.lessons());
+    const m = ls.find(x => x.t === "mix");
+    check(m && m.a === songKey({ artist: "Sim Artist", name: "Track 1" }) && m.b === songKey({ artist: "Sim Artist", name: "Track 2" }), `hand mix learned (${JSON.stringify(m)})`, ls);
+    check(m && m.out > 1 && m.secs >= 3, "with where you left the old record and how long", m || {});
+    return s;
+  },
+  // what was learned steers the Auto DJ: your usual 8-bar blends, your mix-out point on track 1 and
+  // mix-in point on track 2
+  async learnPlan(b) {
+    const k1 = songKey({ artist: "Sim Artist", name: "Track 1" }), k2 = songKey({ artist: "Sim Artist", name: "Track 2" });
+    const out = FIRST + 40 * BAR, inn = FIRST + 4 * BAR + 0.2;
+    const lessons = [1, 2, 3].map(n => ({ lid: `m${n}`, t: "mix", at: Date.now(), a: k1, b: k2, aa: "simartist", ba: "simartist", out, in: inn, bars: 8, secs: 15, bass: true }));
+    const s = await page(b, SETS.plain, { ls: { "deise-lessons": JSON.stringify(lessons) } });
+    const i = await until(s, i => i.plan?.ok, 15000, "a plan");
+    check(i.plan.bars === 8, `your usual 8 bars (${i.plan.bars})`, i);
+    check(Math.abs(i.plan.at - out) < 0.05, `mixes out where you do (${i.plan.at} vs ${out})`, i);
+    check(Math.abs(i.plan.startB - (FIRST + 4 * BAR)) < 0.05, `brings the next one in where you do, on its bar (${i.plan.startB})`, i);
+    check(await s.p.evaluate(() => deiseTest.learnFit(0, 1)) > 0.5, "the pairing scores as liked", {});
+    return s;
+  },
+  // a record skipped soon after the Auto DJ mixed it in: a skip lesson; a 👎 on a mix: a vote lesson
+  async learnSkip(b) {
+    const s = await page(b, SETS.plain);
+    await toMix(s);
+    await until(s, i => !i.fading, 80000, "the mix to finish");
+    await s.p.evaluate(() => deiseTest.next()); await sleep(800);
+    let ls = await s.p.evaluate(() => deiseTest.lessons());
+    check(ls.some(x => x.t === "skip" && x.b === songKey({ artist: "Sim Artist", name: "Track 2" })), `skip learned (${JSON.stringify(ls)})`, ls);
+    await s.p.evaluate(() => deiseTest.openLog()); await sleep(300);
+    await s.p.evaluate(() => deiseTest.vote(0, -1)); await sleep(300);
+    ls = await s.p.evaluate(() => deiseTest.lessons());
+    check(ls.some(x => x.t === "vote" && x.v === -1), "👎 learned", ls);
+    check(await s.p.evaluate(() => /learned from you/.test(document.getElementById("mxlearnt").textContent)), "the panel shows it", {});
     return s;
   },
   // iPhone jukebox: a seek reloads the song part-way in; a second seek must land where asked (it used to

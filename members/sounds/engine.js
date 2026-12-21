@@ -36,7 +36,7 @@ export function track(i) {
 // "Don't Worry Be Happy [September 1988]" and "Don't Worry, Be Happy (Remastered)" are one song
 export const songKey = t => `${String(t.artist).toLowerCase().replace(/^the\s+/, "").replace(/[^a-z0-9]/g, "")}|${String(t.name).toLowerCase()
   .replace(/\s*[[(].*?[\])]/g, "").replace(/\s+-\s+.*(remaster|version|edit|mix|live|mono|stereo).*$/, "").replace(/\bfeat\.?.*$/, "").replace(/[^a-z0-9]/g, "")}`;
-const artistKey = t => String(t.artist).toLowerCase().replace(/^the\s+/, "").replace(/[^a-z0-9]/g, "");
+export const artistKey = t => String(t.artist).toLowerCase().replace(/^the\s+/, "").replace(/[^a-z0-9]/g, "");
 
 // Songs played on this browser lately (newest last), so mixes don't keep repeating them
 export const history = {
@@ -55,7 +55,7 @@ export const playedAt = {
 // ── the Auto DJ's set (spec of 20 Dec 2026) ──
 // Songs are picked one at a time by score (key, tempo, energy against the set's energy curve, style),
 // with the hard rules first; the set's tempo builds as before, but never more than 4 BPM in 10 minutes.
-export function djChoose(cands, seeds, n, set, { exclude = new Set(), off = new Set(), untagged = "guess" } = {}) {
+export function djChoose(cands, seeds, n, set, { exclude = new Set(), off = new Set(), untagged = "guess", learn = null } = {}) {
   const rand = DJ.seeded(set.seed);
   const used = new Set([...seeds].map(songKey));
   const played = playedAt.get();
@@ -81,7 +81,7 @@ export function djChoose(cands, seeds, n, set, { exclude = new Set(), off = new 
     const energy = curve + Math.max(0, set.e0 - curve) * Math.max(0, 1 - share / 0.3);
     const r = DJ.pick(prev, pool.filter(c => !used.has(songKey(c))), {
       at, energy, tempo: set.target || prev?.f?.bpm || 0, played, off, lastJump: set.lastJump, rand, untagged,
-      songKey, artistKey, seedStyles: prev ? null : seedStyles, home: set.home,
+      songKey, artistKey, seedStyles: prev ? null : seedStyles, home: set.home, learn,
     });
     if (!r) break;
     const c = r.c;

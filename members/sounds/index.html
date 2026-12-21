@@ -392,8 +392,7 @@ body.djon .tojb{display:none}
 .mx-optm button{text-align:left;width:100%}
 #mxoptb.rec{background:#8e1621;border-color:#b02a35}
 /* full screen: the track list stays in view at the bottom */
-#mixer:fullscreen .mx-br{position:sticky;bottom:0;z-index:30;box-shadow:0 -8px 20px #000c}
-#mixer:fullscreen .mx-brl{max-height:26vh;overflow:auto}
+#mixer:fullscreen .mx-brl{max-height:180px;overflow:auto}
 .pfm{position:fixed;z-index:60;min-width:210px;padding:8px;border-radius:12px;background:#1a0509f7;border:1px solid var(--gold);box-shadow:0 12px 30px #000a;display:grid;gap:4px}
 .pfm[hidden]{display:none}
 .pfm p{margin:2px 6px 4px;font:800 11px system-ui;letter-spacing:.14em;text-transform:uppercase;color:var(--gold2)}
@@ -516,7 +515,9 @@ body.djon.hasbar{padding-bottom:0}
 .mvu i:nth-child(n+12).on{background:#ff4b4b}
 .lim{font:900 8px system-ui;padding:2px 4px;border-radius:3px;color:#555;background:#1a1a1d}
 .lim.on{color:#2a0a0e;background:#ff9b3b}
-#mixer:fullscreen{max-width:none;margin:0;border-radius:0;overflow:auto;box-sizing:border-box}
+#mixer:fullscreen{max-width:none;margin:0;border-radius:0;overflow:auto;box-sizing:border-box;padding:8px 12px}
+/* full screen: everything scaled to fit the screen (fitFull sets --fz), centred */
+#mixer:fullscreen>*{zoom:var(--fz,1);max-width:1180px;margin-left:auto;margin-right:auto}
 #mixer:fullscreen::backdrop{background:#0f0f12}
 .ph-out[aria-pressed=true]{background:#ffd25e;color:#2a0a0e}
 .phones{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid #2a2a30}
@@ -709,7 +710,8 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
         <p>The set so far and what's coming: BPM (line) and energy (bars), the song playing now in gold.</p>
         <canvas id="mxtl" aria-label="Set timeline: tempo and energy of each song"></canvas>
         <p>Every mix the Auto DJ made, newest first. Mark the good ones 👍 and the bad ones 👎, so the DJ can be tuned from real mixes.</p>
-        <div class="mxl-tools"><button type="button" id="mxlcopy">Copy the log</button><button type="button" id="mxlclear">Clear</button></div>
+        <div class="mxl-tools"><button type="button" id="mxlcopy">Copy the log</button><button type="button" id="mxlclear">Clear</button><button type="button" id="mxlforget">Forget what it learned</button></div>
+        <div id="mxlearnt" class="mx-learnt"></div>
         <ol id="mxll"></ol>
       </div>
       <div class="mx-styles mx-midi" id="mxmidip" hidden>
@@ -920,7 +922,8 @@ import { startRoom, state, jf, $, esc, say, call, reload, fmtDate, API } from "/
 import { startRadio } from "/members/sounds/radio.js";
 import { startParty } from "/members/sounds/party.js";
 import { makeMixer } from "/members/sounds/mixer.js";
-import { makeEngine, track, choose, songKey, history, playedAt, TEMPOS, tempoGap, keyFits } from "/members/sounds/engine.js";
+import { makeEngine, track, choose, songKey, artistKey, history, playedAt, TEMPOS, tempoGap, keyFits } from "/members/sounds/engine.js";
+import { makeLearner, makeWatcher, phraseOf } from "/members/sounds/learn.js";
 import * as DJ from "/members/sounds/dj.js";
 import { makeSongList } from "/members/sounds/songlist.js";
 
@@ -993,6 +996,7 @@ async function loadStyles() {
   return djStylesJob;
 }
 async function loadStyles1() {
+  if (!learnLoaded) { learnLoaded = true; learnLoad(); }
   try { const r = await call("music-styles"); DJ.setStyles(r.styles || [], { artists: r.artists || {}, albums: r.albums || {} }); djUntagged = r.untagged || "guess"; drawStyleChips(); } catch { /* an older function: the DJ keeps its old picks */ }
 }
 // styles the listener turned off (the decks' Styles button)
@@ -1014,7 +1018,76 @@ const engine = makeEngine({ api: p => jf.api(p), uid, lib: () => lib(), q, local
     return (r.facts ?? []).map(f => withFix(f, fx.get(f.k)));
   }
   catch (e) { if (/unknown action/i.test(e?.message || "")) factsOff = true; else factsWait = Date.now() + 20e3; return null; }
-}, dj: () => DJ.styles().length ? { off: djOff, untagged: djUntagged } : null });
+}, dj: () => DJ.styles().length ? { off: djOff, untagged: djUntagged, learn: learnFit } : null });
+// ── what the Auto DJ learns from you (owner picked "Learn from me first", 21 Dec) ──
+// Lessons (learn.js) come from your hand mixes on the decks, your 👍/👎 in Set & log and records skipped
+// soon after a mix. They're kept in this browser and, once the members' function has the dj-learn
+// action, on the server for your account, so every device learns from the same history.
+const LESSON_KEY = "deise-lessons", LESSON_OUT = "deise-lessons-out";
+let lessonsOut = [];
+try { lessonsOut = JSON.parse(localStorage.getItem(LESSON_OUT) || "[]") || []; } catch {}
+const learner = makeLearner((() => { try { return JSON.parse(localStorage.getItem(LESSON_KEY) || "[]") || []; } catch { return []; } })());
+let learnServer = true, learnTimer = 0, learnLoaded = false;
+function learnSave() { try { localStorage.setItem(LESSON_KEY, JSON.stringify(learner.lessons.slice(-3000))); localStorage.setItem(LESSON_OUT, JSON.stringify(lessonsOut.slice(-500))); } catch {} }
+function learnAdd(x) {
+  const l = { lid: x.lid || `${x.t}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, at: Date.now(), ...x };
+  learner.add(l); lessonsOut = lessonsOut.filter(y => y.lid !== l.lid); lessonsOut.push(l);
+  learnSave(); plan = null; drawLearned();
+  clearTimeout(learnTimer); learnTimer = setTimeout(learnSend, 3000);
+}
+async function learnSend() {
+  if (!learnServer || !lessonsOut.length) return;
+  const batch = lessonsOut.slice(0, 50);
+  try {
+    await call("dj-learn", { lessons: batch });
+    const sent = new Set(batch.map(x => x.lid)); lessonsOut = lessonsOut.filter(x => !sent.has(x.lid)); learnSave();
+    if (lessonsOut.length) learnTimer = setTimeout(learnSend, 1000);
+  } catch (e) { if (/unknown action/i.test(e.message)) learnServer = false; }
+}
+// the server's copy joins this browser's (the newest of each lesson wins)
+async function learnLoad() {
+  try {
+    const r = await call("dj-lessons");
+    if (!Array.isArray(r.lessons)) return;
+    const all = new Map(r.lessons.map(x => [x.lid, x]));
+    for (const x of learner.lessons) if (x.lid && !all.has(x.lid)) all.set(x.lid, x);
+    learner.set([...all.values()].sort((a, b) => (a.at || 0) - (b.at || 0))); learnSave(); drawLearned();
+    learnSend();
+  } catch (e) { if (/unknown action/i.test(e.message)) learnServer = false; }
+}
+// the picker's question: how much do you like record c after record p (-1 … 1)
+function learnFit(p, c) {
+  const k = songKey(c), sk = 0.5 * learner.song(k);
+  return p ? learner.pair(songKey(p), k, artistKey(p), artistKey(c)) + sk : sk;
+}
+// a hand mix on the decks, watched while you mix (Manual)
+const handWatch = makeWatcher(l => { if (l.secs >= 1) learnAdd(l); });
+let watchT = 0;
+function watchHand() {
+  const t = performance.now(); if (t - watchT < 250) return; watchT = t;
+  handWatch.tick(decks.map((d, s) => { const tr = d.dataset.tid ? trackOn(d) : null; return {
+    k: tr ? songKey(tr) : "", ak: tr ? artistKey(tr) : "", pos: pos(d), on: !!tr && !!d.src && !d.paused && weightOf(s) > 0.05,
+    lo: mixer.knobs(s).lo, bar: tr?.f?.bpm ? 240 / tr.f.bpm : 2 }; }), t);
+}
+// a record skipped soon after the Auto DJ (or the jukebox) mixed it in: that pairing didn't work
+let cameIn = null;   // { id, a, aa, at }
+function noteSkip(i) {
+  const t = now();
+  if (!t || i !== at + 1 || !cameIn || cameIn.id !== t.id) return;
+  const secs = (Date.now() - cameIn.at) / 1000, during = !!fading;
+  if (!during && secs > 75) return;
+  learnAdd({ t: "skip", a: cameIn.a, aa: cameIn.aa, b: songKey(t), ba: artistKey(t), after: Math.round(secs), during });
+}
+function drawLearned() {
+  const box = $("mxlearnt"); if (!box || $("mxlog").hidden) return;
+  const m = learner.summary(), st = m.style;
+  const nm = k => { const [a, b] = k.split(">"); const n = x => { const tr = queue.find(q => songKey(q) === x); return tr ? `${tr.artist} – ${tr.name}` : x.replace("|", " – "); }; return `${esc(n(a))} → ${esc(n(b))}`; };
+  box.innerHTML = `<p><b>What the DJ has learned from you:</b> ${m.mixes} hand mix${m.mixes === 1 ? "" : "es"}, ${m.votes} vote${m.votes === 1 ? "" : "s"}, ${m.skips} skip${m.skips === 1 ? "" : "s"}.`
+    + (st.bars ? ` You usually blend about ${Math.round(st.bars)} bars${st.bass != null ? ` and swap the bass by hand ${Math.round(st.bass * 100)}% of the time` : ""}, so the Auto DJ leans to ${phraseOf(st.bars)}-bar blends.` : " After 3 hand mixes it starts copying your blend length.")
+    + `${learnServer ? "" : " (Kept in this browser until the server is updated.)"}</p>`
+    + (m.liked.length ? `<p>Pairs it now favours: ${m.liked.map(x => nm(x[0])).join("; ")}.</p>` : "")
+    + (m.disliked.length ? `<p>Pairs it avoids: ${m.disliked.map(x => nm(x[0])).join("; ")}.</p>` : "");
+}
 // measurements for the songs about to play (never holds the music up for more than a second and a half)
 const withFacts = list => Promise.race([engine.fillFacts(list).catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
 const ALB_FIELDS = "ProductionYear,Genres";
@@ -1760,15 +1833,20 @@ function specPlan(a, b) {
   const marks = djs("marks");
   // (else your hot cue 1 on the new record, else its first "1")
   const hot1 = hotOf(b)[0];
+  // (else where you usually bring this record in when you mix by hand, on its nearest bar)
+  const lin = learner.points(songKey(b)).in, lp1 = lin != null && DJ.synced(fb) ? (() => { const bb = 240 / fb.bpm, f0 = fb.bar ?? fb.beat ?? 0; return Math.max(f0, f0 + Math.round((lin - f0) / bb) * bb); })() : null;
   // (where you dragged the waiting record's waveform to beats everything)
   const startB = inPick?.id === b.id ? inPick.at : marks && DJ.synced(fb) && fb.cue_in != null ? (fb.bar ?? fb.beat ?? 0) + fb.cue_in * 240 / fb.bpm
-    : hot1 != null && DJ.synced(fb) ? hot1 : firstOne(b);
+    : hot1 != null && DJ.synced(fb) ? hot1 : lp1 != null ? lp1 : firstOne(b);
   if (pl.type === "blend") {
     // how long: the listener's fixed length (Custom), else the DJ's, fitted to the records like djay does:
     // as long as the old record's outro or the new one's intro (whichever is shorter), in whole phrases,
     // never longer than the rules allow and never under 16 bars between two dance records (8 otherwise)
     const fixed = +djs("len") || 0;
     let bars = fixed || pl.bars, fitted = false;
+    // your usual blend length from your hand mixes (3 or more) shortens the DJ's
+    const yours = fixed ? null : phraseOf(learner.style().bars), learnt = yours != null && yours < bars;
+    if (learnt) bars = yours;
     if (!fixed) {
       const outA = sec?.n != null && sec?.o != null && sec.o > 0 ? sec.n - sec.o : null, inB = fb?.sec?.i > 0 ? fb.sec.i : null;
       const nat = [outA, inB].filter(v => v != null);
@@ -1779,8 +1857,10 @@ function specPlan(a, b) {
       }
     }
     // where the old record mixes out: Track Check's mark, else your hot cue 4 (on the bar nearest it), else its outro
-    const hot4 = hotOf(a)[3];
-    let k = (marks ? fa.cue_out : null) ?? (hot4 != null && syncA ? Math.max(2, Math.round((hot4 - first) / barA)) : null) ?? sec?.o ?? null;
+    const hot4 = hotOf(a)[3], lout = learner.points(songKey(a)).out;
+    // (then where you usually leave this record when you mix by hand)
+    let k = (marks ? fa.cue_out : null) ?? (hot4 != null && syncA ? Math.max(2, Math.round((hot4 - first) / barA)) : null)
+      ?? (lout != null && syncA ? Math.max(2, Math.round((lout - first) / barA)) : null) ?? sec?.o ?? null;
     // an outro too short for the blend: two dance records on a steady grid loop the old record's last clean
     // 8 bars instead of cutting the blend short (owner said go, 21 Dec). Only on a copy the deck can jump
     // about in (not a converted stream)
@@ -1804,6 +1884,8 @@ function specPlan(a, b) {
     const ease = pl.ease && djs("tempo") !== "sync" ? Math.min(1.03, Math.max(0.97, fb.bpm * pl.m / fa.bpm)) : 0;
     let why = fixed ? `${pl.why}, ${bars} bars as set` : fitted ? `${pl.why}, fitted to the intro and outro` : bars < pl.bars ? `${pl.why}, shortened to fit the end of the record` : pl.why;
     if (loop) why += `, the old record's last ${loop.len} bars looped`;
+    if (learnt && bars === yours) why += `, ${bars} bars as you usually mix`;
+    if (lout != null && hot4 == null) why += ", mixing out where you usually do";
     const move = pl.move === "drums" ? "drums" : bars >= 16 ? "spec" : pl.move === "spec" ? "short8" : pl.move;
     // the bass hand-over: a fast drop on the new record's drop, or a slow fade when both basslines roll
     const atA = barAt(k), lenA = bars * barA;
@@ -2174,6 +2256,8 @@ async function goTo(i, how = "jump") {
   // Manual DJ: "play this" puts the record on a free deck; you start it yourself
   if (handMix()) { if (at >= queue.length) at = queue.length - 1; return mLoad(freeDeck(), queue[i]); }
   noBeat();
+  if (how === "jump") noteSkip(i);
+  { const b0 = now(), n = queue[i]; cameIn = (how === "beat" || how === "blend") && b0 && n && i === at + 1 ? { id: n.id, a: songKey(b0), aa: artistKey(b0), at: Date.now() } : null; }
   const p = i !== at + 1 ? null : how === "beat" ? beatPlan() : how === "manual" ? manualPlan : null;
   manualPlan = null;
   if (reported) report("stop");
@@ -2546,6 +2630,7 @@ function mixLoop() {
   mixT = performance.now();
   const tick = ts => {
     const dt = Math.min(0.1, Math.max(0, ((ts || performance.now()) - mixT) / 1000)); mixT = ts || performance.now();
+    if (handMix()) watchHand();
     decks.forEach((d, s) => {
       loopTick(d);
       const box = $("mxd" + s), loaded = d.dataset.tid ? trackOn(d) : null;
@@ -3283,7 +3368,7 @@ var mixLog = [];
 try { mixLog = JSON.parse(localStorage.getItem(LOG_KEY) || "[]") || []; } catch {}
 var setPlayed = [];   // songs played in this visit, in order (for the timeline)
 function logMix(a, b, p, secs) {
-  const e = { at: Date.now(), a: `${a.artist} – ${a.name}`, b: `${b.artist} – ${b.name}`,
+  const e = { at: Date.now(), a: `${a.artist} – ${a.name}`, b: `${b.artist} – ${b.name}`, ka: songKey(a), kb: songKey(b), aa: artistKey(a), ba: artistKey(b),
     move: p?.nolap || p?.style || "fade", bars: p?.bars || 0, secs: Math.round(p?.len || secs || 0),
     bass: p?.bass?.kind || "", riser: !!p?.riser, loop: !!p?.loop, why: p?.why || fadeWhy(a, b),
     bpm: [a.f?.bpm || 0, b.f?.bpm || 0].map(v => Math.round(v * 10) / 10), key: [a.f?.mkey || "", b.f?.mkey || ""], vote: 0 };
@@ -3301,6 +3386,7 @@ $("mxll").addEventListener("click", e => {
   const b = e.target.closest("[data-vote]"); if (!b) return;
   const x = mixLog[+b.dataset.vote]; if (!x) return;
   x.vote = x.vote === +b.dataset.v ? 0 : +b.dataset.v; saveLog();
+  if (x.ka && x.kb) learnAdd({ lid: `vote-${x.at}`, t: "vote", a: x.ka, b: x.kb, aa: x.aa, ba: x.ba, v: x.vote });
 });
 $("mxlcopy").addEventListener("click", () => {
   const txt = mixLog.map(e => [new Date(e.at).toISOString(), e.vote > 0 ? "GOOD" : e.vote < 0 ? "BAD" : "", e.a, e.b, e.move, e.bars, e.secs, e.bass, e.riser ? "riser" : "", e.loop ? "loop" : "", e.bpm.join("->"), e.key.join("->"), e.why].join("\t")).join("\n");
@@ -3311,10 +3397,17 @@ $("mxlclear").addEventListener("click", () => {
   if (Date.now() - clearAsk > 4000) { clearAsk = Date.now(); $("mxlclear").textContent = "Press again to clear"; return setTimeout(() => { $("mxlclear").textContent = "Clear"; }, 4000); }
   mixLog = []; saveLog(); $("mxlclear").textContent = "Clear";
 });
+let forgetAsk = 0;
+$("mxlforget").addEventListener("click", () => {
+  if (Date.now() - forgetAsk > 4000) { forgetAsk = Date.now(); $("mxlforget").textContent = "Press again: forget it all"; return setTimeout(() => { $("mxlforget").textContent = "Forget what it learned"; }, 4000); }
+  learner.set([]); lessonsOut = []; learnSave(); plan = null; drawLearned();
+  $("mxlforget").textContent = "Forget what it learned";
+  if (learnServer) call("dj-forget").catch(() => {});
+});
 $("mxlogb").addEventListener("click", () => {
   const box = $("mxlog"), show = box.hidden;
   box.hidden = !show; $("mxlogb").setAttribute("aria-expanded", String(show));
-  if (show) { drawLog(); box.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+  if (show) { drawLog(); drawLearned(); box.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
 });
 // the timeline: up to 12 songs played, the one playing, and up to 8 coming
 function drawTimeline() {
@@ -3435,6 +3528,25 @@ $("mxfull").addEventListener("click", () => {
   else if (m.requestFullscreen) m.requestFullscreen().catch(() => flash("This browser won't go full screen here. Press F11 instead."));
   else flash("Press F11 for full screen.");
 });
+// full screen fits everything on the screen with no scrolling (owner, 21 Dec): the decks, the mixer and
+// the track list are scaled down together; opening a panel (Styles, Set & log…) scales again
+function fitFull() {
+  const m = $("mixer");
+  if (document.fullscreenElement !== m) { m.style.removeProperty("--fz"); return; }
+  const z0 = +m.style.getPropertyValue("--fz") || 1;
+  const cs = getComputedStyle(m), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  // the height at full size: what's laid out now, undone by the scale in use
+  let h = 0; for (const c of m.children) { if (c.hidden || getComputedStyle(c).display === "none") continue; const r = c.getBoundingClientRect(), st = getComputedStyle(c); h += r.height + (parseFloat(st.marginTop) + parseFloat(st.marginBottom)) * z0; }
+  const full = h / z0, avail = m.clientHeight - pad - 2;
+  const z = Math.max(0.4, Math.min(1, avail / full));
+  if (Math.abs(z - z0) > 0.005) m.style.setProperty("--fz", z.toFixed(3));
+}
+let fitT = 0;
+const fitSoon = () => { clearTimeout(fitT); fitT = setTimeout(fitFull, 60); };
+addEventListener("resize", fitSoon);
+new ResizeObserver(fitSoon).observe($("mixer"));
+new MutationObserver(fitSoon).observe($("mixer"), { subtree: true, attributes: true, attributeFilter: ["hidden"] });
+document.addEventListener("fullscreenchange", () => { fitFull(); setTimeout(fitFull, 200); });
 document.addEventListener("fullscreenchange", () => {
   const on = document.fullscreenElement === $("mixer");
   $("mxfull").setAttribute("aria-pressed", String(on));
@@ -3557,7 +3669,7 @@ if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = {
   seek: (s, secs) => seekDeck(decks[s], secs), next: () => goTo(at + 1),
   hot: (s, n) => hotPress(s, n), hotClear: (s, n) => hotClear(s, n), loop: (s, bars) => loopPress(s, bars), jump: (s, dir) => jumpPress(s, dir), hear: () => $("mxhear").click(),
   log: () => mixLog, openLog: () => $("mxlogb").click(), vote: (i, v) => document.querySelector(`#mxll [data-vote="${i}"][data-v="${v}"]`)?.click(),
-  rec: () => $("mxrec").click(), recOut: () => $("mxrecout").innerHTML, recList: () => recList, cue: s => document.querySelector(`#mixer [data-pfl="${s}"]`).click(), cueOn: s => mixer.cueOn(s), inPick: () => inPick, waiting: s => !!waitingOn(s), mixerOn: () => mixer.on, reloadAt: secs => { loadDeck(audio, now(), secs); audio.play().catch(() => {}); }, seekTo: secs => seekTo(secs), pos: () => pos(), dur: () => dur(), canFade: () => canFade, hooked: () => decks.map(d => hooked.has(d)), vol: s => decks[s].volume, split: () => $("phsplit").click(), splitOn: () => mixer.splitOn, splitLevels: () => mixer.splitLevels(), fader: (s, v) => { const f = document.querySelector(`#mixer input[data-k="fader"][data-s="${s}"]`); if (f) { f.value = v; f.dispatchEvent(new Event("input", { bubbles: true })); } return !!f; }, full: () => document.fullscreenElement?.id || "",
+  rec: () => $("mxrec").click(), recOut: () => $("mxrecout").innerHTML, recList: () => recList, cue: s => document.querySelector(`#mixer [data-pfl="${s}"]`).click(), cueOn: s => mixer.cueOn(s), lessons: () => learner.lessons, learnFit: (i, j) => learnFit(queue[i], queue[j]), start: s => document.querySelector(`#mixer [data-ss="${s}"]`).click(), inPick: () => inPick, waiting: s => !!waitingOn(s), mixerOn: () => mixer.on, reloadAt: secs => { loadDeck(audio, now(), secs); audio.play().catch(() => {}); }, seekTo: secs => seekTo(secs), pos: () => pos(), dur: () => dur(), canFade: () => canFade, hooked: () => decks.map(d => hooked.has(d)), vol: s => decks[s].volume, split: () => $("phsplit").click(), splitOn: () => mixer.splitOn, splitLevels: () => mixer.splitLevels(), fader: (s, v) => { const f = document.querySelector(`#mixer input[data-k="fader"][data-s="${s}"]`); if (f) { f.value = v; f.dispatchEvent(new Event("input", { bubbles: true })); } return !!f; }, full: () => document.fullscreenElement?.id || "",
   midiMap: () => midiMap, openMidi: () => $("mxmidi").click(), learn: () => $("mxlearn").click(),
   mode: () => mixMode, hotcues: s => hotOf(trackOn(decks[s])), loopOf: s => decks[s]._loop || null,
   info: () => ({ at, onAir: decks.indexOf(audio), fading: !!fading, plan: plan && { ok: plan.ok, at: plan.at, startB: plan.startB, len: plan.len, bars: plan.bars, style: plan.style, loop: plan.loop, riser: plan.riser, over: plan.over }, lastMove, lastWhy, curve: mixer.curveNow, x: mixer.x,

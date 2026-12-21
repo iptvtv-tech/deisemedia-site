@@ -1,0 +1,40 @@
+// The Auto DJ's learner (learn.js): pairings, skips, mix points, your blend length, the hand-mix watcher
+import { makeLearner, makeWatcher, phraseOf } from "../learn.js";
+let bad = 0;
+const ok = (c, m) => { if (!c) { bad++; console.log("✗", m); } };
+const T = 1_800_000_000_000;
+const L = makeLearner([], () => T);
+L.add({ t: "mix", a: "x|a", b: "y|b", aa: "x", ba: "y", out: 200, in: 16, bars: 16, bass: true });
+L.add({ t: "mix", a: "x|a", b: "y|b2", aa: "x", ba: "y", out: 210, in: 32, bars: 32, bass: true });
+L.add({ t: "mix", a: "z|c", b: "x|a", aa: "z", ba: "x", out: 150, in: 8, bars: 16, bass: false });
+ok(L.pair("x|a", "y|b", "x", "y") > 0.4, "a hand mix makes the pair liked");
+ok(L.pair("x|a", "y|new", "x", "y") > 0 && L.pair("x|a", "y|new", "x", "y") < L.pair("x|a", "y|b", "x", "y"), "same artists, new songs: liked at less weight");
+ok(L.pair("q|q", "r|r") === 0, "unknown pair is neutral");
+ok(L.points("x|a").out === 205, "mix-out point = median of your hand mixes (" + L.points("x|a").out + ")");
+ok(L.points("x|a").in === 8, "mix-in point from your hand mix");
+ok(L.style().bars === 16 && phraseOf(L.style().bars) === 16, "your usual blend: 16 bars");
+ok(Math.abs(L.style().bass - 2 / 3) < 1e-9, "bass swapped by hand 2 of 3");
+L.add({ lid: "v1", t: "vote", a: "m|m", b: "n|n", v: -1 });
+ok(L.pair("m|m", "n|n") < -0.6, "a 👎 makes the pair avoided");
+L.add({ lid: "v1", t: "vote", a: "m|m", b: "n|n", v: 1 });
+ok(L.pair("m|m", "n|n") > 0.5 && L.lessons.filter(x => x.lid === "v1").length === 1, "a changed vote replaces the old one");
+L.add({ t: "skip", a: "x|a", b: "s|s", after: 20 }); L.add({ t: "skip", a: "q|q", b: "s|s", after: 30 });
+ok(L.song("s|s") < -0.5, "a record skipped twice gets a low song score");
+ok(L.pair("x|a", "s|s") < 0, "a skip makes that pair less liked");
+const old = makeLearner([{ t: "vote", a: "o|o", b: "p|p", v: -1, at: T - 365 * 86400e3 }], () => T);
+ok(old.pair("o|o", "p|p") > -0.2, "a year-old lesson counts little");
+// the watcher: A plays, B comes in with its bass cut, A goes quiet: one mix lesson
+const got = [];
+const w = makeWatcher(l => got.push(l));
+const st = (aOn, aPos, bOn, bPos, lo = 0) => [{ k: "x|a", ak: "x", pos: aPos, on: aOn, lo: 0, bar: 2 }, { k: "y|b", ak: "y", pos: bPos, on: bOn, lo, bar: 2 }];
+w.tick(st(true, 100, false, 0), 0);
+w.tick(st(true, 180, true, 16, -26), 1000);
+w.tick(st(true, 200, true, 36, 0), 21000);
+w.tick(st(false, 210, true, 46, 0), 31000);
+ok(got.length === 1 && got[0].a === "x|a" && got[0].b === "y|b" && got[0].out === 180 && got[0].in === 16 && got[0].bars === 15 && got[0].bass === true, "watcher saw the hand mix: " + JSON.stringify(got[0]));
+// called off: B stops, A plays on: no lesson
+const w2 = makeWatcher(l => got.push(l));
+w2.tick(st(true, 180, true, 16), 0); w2.tick(st(true, 190, false, 26), 5000);
+ok(got.length === 1, "a mix called off teaches nothing");
+console.log(bad ? `${bad} failed` : "learn: all checks passed");
+process.exit(bad ? 1 : 0);
