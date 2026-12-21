@@ -55,7 +55,7 @@ function unpack(L) {
 
 // fetchList(ver) -> { same } / { none } when there's nothing new, or the compressed list (ArrayBuffer)
 export function makeSongList({ fetchList }) {
-  let list = null, loading = null;
+  let list = null, loading = null, loadingVer;
   const byId = new Map(), byAlbum = new Map(), byArtist = new Map(), byYear = new Map();
   let hay = null;   // search text per song, made on the first search
 
@@ -75,7 +75,10 @@ export function makeSongList({ fetchList }) {
   // ver: the version the server says is current (home's music.listVer); null = no list on the server yet
   async function load(ver, libId) {
     if (list && (!ver || list.ver === ver)) return list;
-    if (loading) return loading;
+    // the page draws twice (kept copy of home, then the fresh one): a load already running for
+    // another version finishes first, then this one runs
+    if (loading) return loadingVer === ver ? loading : loading.then(() => load(ver, libId));
+    loadingVer = ver;
     if (typeof DecompressionStream === "undefined" || typeof indexedDB === "undefined") return null;
     loading = (async () => {
       const copy = await readCopy();
