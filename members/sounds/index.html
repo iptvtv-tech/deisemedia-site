@@ -669,7 +669,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
     <div class="mx-wv" id="mxwv" aria-label="Both records' waveforms, scrolling past the playhead">
       <canvas id="wv0" aria-hidden="true"></canvas><canvas id="wv1" aria-hidden="true"></canvas>
       <div class="wv-zoom" role="group" aria-label="Waveform zoom"><button type="button" data-wvz="-1" aria-label="Zoom out">−</button><button type="button" data-wvz="1" aria-label="Zoom in">+</button></div>
-      <p class="wv-key">Red: bass · blue-white: mids and highs · ticks: beats, tall ticks every bar · bands: blue intro, purple breakdown, gold drop, red outro · orange: where the mix starts, green: where the new record comes in</p>
+      <p class="wv-key">Blue: bass · amber: mids · white: highs (songs not re-scanned yet: red bass on blue-white) · drag or click to scrub · ticks: beats, tall ticks every bar · bands: blue intro, purple breakdown, gold drop, red outro · orange: where the mix starts, green: where the new record comes in, cyan: outro loop</p>
     </div>
     <div class="mx-grid">
       <div class="tt" id="mxd0">
@@ -2618,6 +2618,7 @@ async function loadOn(s, t) {
 // the track picture: the scan's loudness sketch (bright = loud, warm = bass-heavy), a tick on every bar's 1
 // (brighter every 8 bars), green where the beat starts and red where the outro starts
 const waves = new Map();
+const w3s = new Map();   // the detailed 3-band waveforms (scan v8), by the same id
 let waveOff = false;
 function waveFor(t) {
   if (!t?.f || waveOff) return null;
@@ -2626,11 +2627,24 @@ function waveFor(t) {
   waves.set(id, null);
   call("music-wave", { k: songKey(t), len: t.f.len }).then(r => {
     waves.set(id, r.wave || "");
+    if (r.w3) w3s.set(id, decodeW3(r.w3));
     decks.forEach(d => { if (d.dataset.tid === t.id) d._waveKey = ""; });
   }).catch(() => { waveOff = true; });
   return null;
 }
 const B36 = "0123456789abcdefghijklmnopqrstuvwxyz";
+// scan v8's 3-band waveform: 10 slices a second, each 2 base64url characters = bass, mids, highs (0-15 each)
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const W3_FPS = 10;
+function decodeW3(w) {
+  const n = w.length >> 1, lo = new Float32Array(n), mi = new Float32Array(n), hi = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const v = B64.indexOf(w[2 * i]) * 64 + B64.indexOf(w[2 * i + 1]);
+    lo[i] = (v >> 8) / 15; mi[i] = ((v >> 4) & 15) / 15; hi[i] = (v & 15) / 15;
+  }
+  return { n, lo, mi, hi };
+}
+const w3For = t => { if (!t?.f) return null; waveFor(t); return w3s.get(songKey(t) + "|" + t.f.len) || null; };
 function drawWave(d, box, t) {
   const cv = box.querySelector(".strip canvas"), w = cv.clientWidth, h = cv.clientHeight;
   const wave = waveFor(t), f = t?.f, len = deckLen(d) || f?.len || 0;
@@ -2725,8 +2739,23 @@ function drawBig(d, s, t) {
   const here = (d.dataset.tid === t.id ? pos(d) : (plan?.b === t.id && plan.ok ? plan.startB : 0)) + (d._scrub || 0);
   const rate = d.playbackRate || 1, span = wvZoom * rate, per = span / w; // song seconds per pixel
   const T = x => here + (x - cx) * per, X = sec => cx + (sec - here) / per;
-  const wave = waveFor(t);
-  if (wave && len) {
+  const wave = waveFor(t), w3 = w3For(t);
+  if (w3 && len) {
+    // the 3-band picture (scan v8), layered like club DJ screens: highs (white) behind, mids (amber), bass
+    // (blue) in front; each pixel column shows the loudest slice under it
+    const wl = Math.min(len, f?.len || len);
+    for (let x = 0; x < w; x += 2) {
+      const s0 = T(x), s1 = T(x + 2); if (s1 < 0 || s0 > wl) continue;
+      let i0 = Math.max(0, Math.floor(s0 * W3_FPS)), i1 = Math.min(w3.n - 1, Math.max(i0, Math.floor(s1 * W3_FPS)));
+      let lo = 0, mi = 0, hi = 0;
+      for (let i = i0; i <= i1; i++) { if (w3.lo[i] > lo) lo = w3.lo[i]; if (w3.mi[i] > mi) mi = w3.mi[i]; if (w3.hi[i] > hi) hi = w3.hi[i]; }
+      const past = x < cx, H = mid - 3;
+      const top = Math.max(lo, mi, hi), m2 = Math.max(lo, mi);
+      g.fillStyle = past ? "#8a8a8a" : "#ffffff"; g.fillRect(x, mid - top * H, 2, 2 * top * H);
+      g.fillStyle = past ? "#7a5a2a" : "#ffa630"; g.fillRect(x, mid - m2 * H, 2, 2 * m2 * H);
+      g.fillStyle = past ? "#2a3f73" : "#2b6cff"; g.fillRect(x, mid - lo * H, 2, 2 * lo * H);
+    }
+  } else if (wave && len) {
     const n = wave.length / 2, wl = Math.min(len, f?.len || len);
     const at = (i, o) => B36.indexOf(wave[2 * Math.max(0, Math.min(n - 1, i)) + o]) / 35;
     for (let x = 0; x < w; x += 2) {

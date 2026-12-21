@@ -30,7 +30,19 @@ const SETS = {
 };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function page(browser, set) {
+// a 3-band waveform for a test track (as scan v8 sends it): bass on every beat, mids steady, hats between
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+function w3Of(t) {
+  const n = Math.floor(t.audio.secs * 10), beat = 60 / t.audio.bpm;
+  let w = "";
+  for (let i = 0; i < n; i++) {
+    const s = i / 10, ph = ((s - FIRST) % beat + beat) % beat;
+    const v = ((ph < 0.1 ? 15 : 3) << 8) | (6 << 4) | (Math.abs(ph - beat / 2) < 0.06 ? 12 : 4);
+    w += B64[v >> 6] + B64[v & 63];
+  }
+  return w;
+}
+async function page(browser, set, opts = {}) {
   const ctx = await browser.newContext();
   const facts = new Map(set.map(t => [songKey({ artist: t.Artists[0], name: t.Name }), t.fact]));
   await ctx.route(API, async route => {
@@ -39,7 +51,7 @@ async function page(browser, set) {
     switch (body.action) {
       case "home": return ok({ name: "Sim", server: JF, admin: false, music: { library: "lib" }, games: {}, kids: { open: false } });
       case "music-facts": return ok({ facts: (body.keys || []).filter(k => facts.has(k)).map(k => ({ k, ...facts.get(k) })), fixes: [] });
-      case "music-wave": return ok({ wave: "zz".repeat(200) });
+      case "music-wave": { const t = set.find(x => songKey({ artist: x.Artists[0], name: x.Name }) === body.k); return ok({ wave: "zz".repeat(200), w3: opts.w3 && t ? w3Of(t) : null }); }
       case "music-styles": return ok({ styles: [{ id: "house", name: "House", near: [], g: "house", bpm: [118, 135], e: 7 }], artists: {}, albums: {}, untagged: "guess" });
       default: return ok({});
     }
@@ -153,6 +165,26 @@ const SCENARIOS = {
     await s.p.mouse.click(x + box.width / 4, y); await sleep(500);
     const i2 = await s.info();
     check(i2.decks[d].pos - p0 > 1.5, "click jumped ahead", i2);
+    return s;
+  },
+  // scan v8's 3-band waveform: the big display draws bass (blue), mids (amber) and highs (white)
+  async wave3(b) {
+    const s = await page(b, SETS.plain, { w3: true });
+    await sleep(2500);
+    const i0 = await s.info();
+    const px = await s.p.evaluate(d => {
+      const c = document.getElementById("wv" + d), g = c.getContext("2d"), im = g.getImageData(0, 0, c.width, c.height).data;
+      const n = { blue: 0, amber: 0, white: 0 };
+      for (let i = 0; i < im.length; i += 4) {
+        const [r, gg, bb] = [im[i], im[i + 1], im[i + 2]];
+        if (r === 0x2b && gg === 0x6c && bb === 0xff) n.blue++;
+        else if (r === 0xff && gg === 0xa6 && bb === 0x30) n.amber++;
+        else if (r === 255 && gg === 255 && bb === 255) n.white++;
+      }
+      return n;
+    }, i0.onAir);
+    check(px.blue > 200 && px.amber > 200 && px.white > 50, `three colours drawn ${JSON.stringify(px)}`, i0);
+    await s.p.locator("#mxwv").screenshot({ path: "/tmp/sim-wave3.png" }).catch(() => {});
     return s;
   },
   // the skip button during a mix
