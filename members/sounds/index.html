@@ -507,6 +507,9 @@ body.djon.hasbar{padding-bottom:0}
 .mvu i:nth-child(n+12).on{background:#ff4b4b}
 .lim{font:900 8px system-ui;padding:2px 4px;border-radius:3px;color:#555;background:#1a1a1d}
 .lim.on{color:#2a0a0e;background:#ff9b3b}
+#mixer:fullscreen{max-width:none;margin:0;border-radius:0;overflow:auto;box-sizing:border-box}
+#mixer:fullscreen::backdrop{background:#0f0f12}
+.ph-out[aria-pressed=true]{background:#ffd25e;color:#2a0a0e}
 .phones{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid #2a2a30}
 .ph-c{display:flex;gap:4px}
 .ph-c button,.ph-out{min-height:26px;border-radius:5px;border:1px solid #000;background:#1d1d22;color:#bbb;font:800 9px system-ui;letter-spacing:.06em;padding:0 8px;cursor:pointer}
@@ -691,7 +694,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
       <clipPath id="ttLbl"><circle cx="160" cy="150" r="40"/></clipPath>
     </defs></svg>
     <div class="mx-top"><h2>DÉISE DJ</h2>
-      <div class="mx-tr"><button type="button" id="mxprev" aria-label="Previous track">⏮</button><button type="button" id="mxplay" class="red" aria-label="Play">▶</button><button type="button" id="mxnext" aria-label="Next track">⏭</button><button type="button" id="mxpick" class="w">Pick for me</button><button type="button" id="mxsty" class="w" aria-expanded="false" aria-controls="mxstyles">Styles</button><button type="button" id="mxhear" class="w" title="Jump to just before the next planned mix, to hear it now">Hear next mix</button><button type="button" id="mxmidi" class="w" aria-expanded="false" aria-controls="mxmidip" title="Use a USB DJ controller">MIDI</button><button type="button" id="mxrec" class="w" title="Record the mix (the master output) to a file, with a tracklist">● Rec</button><button type="button" id="mxlogb" class="w" aria-expanded="false" aria-controls="mxlog">Set &amp; log</button><button type="button" id="mxsetb" class="w" aria-expanded="false" aria-controls="mxset">Settings</button><button type="button" id="mxback" class="w">✕ Close decks</button></div>
+      <div class="mx-tr"><button type="button" id="mxprev" aria-label="Previous track">⏮</button><button type="button" id="mxplay" class="red" aria-label="Play">▶</button><button type="button" id="mxnext" aria-label="Next track">⏭</button><button type="button" id="mxpick" class="w">Pick for me</button><button type="button" id="mxsty" class="w" aria-expanded="false" aria-controls="mxstyles">Styles</button><button type="button" id="mxhear" class="w" title="Jump to just before the next planned mix, to hear it now">Hear next mix</button><button type="button" id="mxmidi" class="w" aria-expanded="false" aria-controls="mxmidip" title="Use a USB DJ controller">MIDI</button><button type="button" id="mxrec" class="w" title="Record the mix (the master output) to a file, with a tracklist">● Rec</button><button type="button" id="mxlogb" class="w" aria-expanded="false" aria-controls="mxlog">Set &amp; log</button><button type="button" id="mxsetb" class="w" aria-expanded="false" aria-controls="mxset">Settings</button><button type="button" id="mxfull" class="w" aria-pressed="false" title="Fill the screen with the decks (Esc to leave)">⛶ Full screen</button><button type="button" id="mxback" class="w">✕ Close decks</button></div>
       <div class="mx-styles mx-set" id="mxset" hidden></div>
       <div class="mx-styles mx-log" id="mxlog" hidden>
         <p>The set so far and what's coming: BPM (line) and energy (bars), the song playing now in gold.</p>
@@ -761,7 +764,8 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
               <span class="ph-c"><button type="button" data-pfl="0" aria-pressed="false" title="Hear deck A in the headphones">CUE A</button><button type="button" data-pfl="1" aria-pressed="false" title="Hear deck B in the headphones">CUE B</button></span>
               <label class="mvol">CUE ◂▸ MST<input type="range" id="phmix" min="0" max="100" step="1" value="0" aria-label="Headphones: cue or master"></label>
               <label class="mvol">VOL<input type="range" id="phvol" min="0" max="100" step="1" value="80" aria-label="Headphone level"></label>
-              <button type="button" id="phout" class="ph-out">Choose headphones</button></div></div>
+              <button type="button" id="phout" class="ph-out">Choose headphones</button>
+              <button type="button" id="phsplit" class="ph-out" aria-pressed="false" title="One pair of headphones: cue in the left ear, main mix in the right">Split L cue / R mix</button></div></div>
           <div class="ch"><span class="nm">B<i class="clip" id="clip1" title="Clipping: turn the gain down"></i></span><label class="kn sm">TRIM<span class="dial"></span><input class="sr" type="range" min="-12" max="12" step="1" value="0" data-s="1" data-k="gain" aria-label="Deck B gain"><output>0</output></label><label class="kn">HI<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="hi" aria-label="Deck B treble"><output>0</output></label><label class="kn">MID<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="mid" aria-label="Deck B mid"><output>0</output></label><label class="kn">LOW<span class="dial"></span><input class="sr" type="range" min="-26" max="6" step="1" value="0" data-s="1" data-k="lo" aria-label="Deck B bass"><output>0</output></label><label class="kn sm">COLOR FX<span class="dial"></span><input class="sr" type="range" min="-100" max="100" step="2" value="0" data-s="1" data-k="filt" aria-label="Deck B filter"><output>0</output></label></div>
         </div>
         <div class="cm-fd"><div class="vu" id="vu0" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="0" data-k="fader" aria-label="Deck A volume">CH A</label><span class="cm-sp"></span><label class="mx-fader"><input type="range" min="0" max="100" step="1" value="100" data-s="1" data-k="fader" aria-label="Deck B volume">CH B</label><div class="vu" id="vu1" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
@@ -2540,7 +2544,7 @@ $("kmix").addEventListener("click", () => openMixer(!mixer.on));
 const DJ_PAGE = /^\/members\/sounds\/dj\/?$/.test(location.pathname);
 if (DJ_PAGE) addEventListener("pointerdown", () => { if (actx?.state === "suspended") actx.resume().catch(() => {}); }, { capture: true });
 if (DJ_PAGE) { document.body.classList.add("djpage"); document.title = "DJ booth · Déise Sounds"; $("mxback").textContent = "♪ Jukebox"; }
-$("mxback").addEventListener("click", () => { if (DJ_PAGE) location.href = "/members/sounds/"; else openMixer(false); });
+$("mxback").addEventListener("click", () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); if (DJ_PAGE) location.href = "/members/sounds/"; else openMixer(false); });
 for (const [a, b] of [["mxprev", "kprev"], ["mxplay", "kplay"], ["mxnext", "knext"]]) $(a).addEventListener("click", () => $(b).click());
 document.querySelectorAll("[data-mxmode]").forEach(b => b.addEventListener("click", () => b.dataset.mxmode === "manual" ? setManual(true) : toAuto()));
 $("mixer").addEventListener("input", e => {
@@ -3286,11 +3290,38 @@ $("phout").addEventListener("click", async () => {
   // press again to go round the outputs: off, then each one in turn
   const ids = ["", ...others.map(d => d.deviceId)], next = ids[(ids.indexOf(mixer.cueSink) + 1) % ids.length];
   try { await mixer.cueTo(next); } catch { return flash("Couldn't use that output."); }
+  if (next && mixer.splitOn) { mixer.split(false); $("phsplit").setAttribute("aria-pressed", "false"); }
   phSink = next; try { localStorage.setItem("deise-phones", next); } catch {}
   const name = others.find(d => d.deviceId === next)?.label || "";
   $("phout").textContent = next ? `🎧 ${name.slice(0, 28) || "Headphones"}` : "Choose headphones";
   $("phout").classList.toggle("set", !!next);
   flash(next ? `Headphones: ${name}. Press again for the next output, or to turn them off.` : "Headphones off.");
+});
+// split headphones: one pair on the computer's own socket, cue in the left ear and the mix in the
+// right (mono each). Turning it on ends the second output, and choosing a second output ends it.
+$("phsplit").addEventListener("click", async () => {
+  if (!ensureCtx()) return;
+  const on = !mixer.splitOn;
+  if (on && mixer.cueSink) { await mixer.cueTo("").catch(() => {}); $("phout").textContent = "Choose headphones"; $("phout").classList.remove("set"); }
+  mixer.split(on);
+  $("phsplit").setAttribute("aria-pressed", String(on));
+  if (on && ![0, 1].some(s => mixer.cueOn(s))) { mixer.cueSet(0, true); document.querySelector('#mixer [data-pfl="0"]').setAttribute("aria-pressed", "true"); }
+  flash(on ? "Split on: the cued deck in your LEFT ear, the main mix in your RIGHT. Press CUE A or CUE B to choose the deck." : "Split off: normal stereo again.");
+});
+// full screen: the decks fill the screen (Esc or the button again to leave)
+$("mxfull").addEventListener("click", () => {
+  const m = $("mixer");
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else if (m.requestFullscreen) m.requestFullscreen().catch(() => flash("This browser won't go full screen here. Press F11 instead."));
+  else flash("Press F11 for full screen.");
+});
+document.addEventListener("fullscreenchange", () => {
+  const on = document.fullscreenElement === $("mixer");
+  $("mxfull").setAttribute("aria-pressed", String(on));
+  $("mxfull").textContent = on ? "⛶ Exit full screen" : "⛶ Full screen";
+  // the Pick for me speed menu lives outside the decks: carry it in while they fill the screen
+  const pfm = $("pfm");
+  if (pfm) (on ? $("mixer") : document.body).appendChild(pfm);
 });
 // ── USB DJ controllers (idea 9): Web MIDI with "learn", so any controller works ──
 // A mapping joins one controller message (device + type + channel + number) to one control on the screen,
@@ -3406,7 +3437,7 @@ if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = {
   seek: (s, secs) => seekDeck(decks[s], secs), next: () => goTo(at + 1),
   hot: (s, n) => hotPress(s, n), hotClear: (s, n) => hotClear(s, n), loop: (s, bars) => loopPress(s, bars), jump: (s, dir) => jumpPress(s, dir), hear: () => $("mxhear").click(),
   log: () => mixLog, openLog: () => $("mxlogb").click(), vote: (i, v) => document.querySelector(`#mxll [data-vote="${i}"][data-v="${v}"]`)?.click(),
-  rec: () => $("mxrec").click(), recOut: () => $("mxrecout").innerHTML, recList: () => recList, cue: s => document.querySelector(`#mixer [data-pfl="${s}"]`).click(), cueOn: s => mixer.cueOn(s),
+  rec: () => $("mxrec").click(), recOut: () => $("mxrecout").innerHTML, recList: () => recList, cue: s => document.querySelector(`#mixer [data-pfl="${s}"]`).click(), cueOn: s => mixer.cueOn(s), split: () => $("phsplit").click(), splitOn: () => mixer.splitOn, splitLevels: () => mixer.splitLevels(), fader: (s, v) => { const f = document.querySelector(`#mixer input[data-k="fader"][data-s="${s}"]`); if (f) { f.value = v; f.dispatchEvent(new Event("input", { bubbles: true })); } return !!f; }, full: () => document.fullscreenElement?.id || "",
   midiMap: () => midiMap, openMidi: () => $("mxmidi").click(), learn: () => $("mxlearn").click(),
   mode: () => mixMode, hotcues: s => hotOf(trackOn(decks[s])), loopOf: s => decks[s]._loop || null,
   info: () => ({ at, onAir: decks.indexOf(audio), fading: !!fading, plan: plan && { ok: plan.ok, at: plan.at, len: plan.len, bars: plan.bars, style: plan.style, loop: plan.loop, riser: plan.riser, over: plan.over }, lastMove, lastWhy, curve: mixer.curveNow, x: mixer.x,

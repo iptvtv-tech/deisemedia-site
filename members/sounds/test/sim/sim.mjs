@@ -299,6 +299,36 @@ const SCENARIOS = {
     check(!(await s.p.evaluate(() => deiseTest.cueOn(0))), "cue A off", {});
     return s;
   },
+  // one pair of headphones: split puts the cue (deck A, before its fader) in the left ear and the mix in
+  // the right; with deck A's fader down the right ear goes quiet and the left keeps playing
+  async split(b) {
+    const s = await page(b, SETS.plain);
+    await sleep(3000);
+    await s.p.evaluate(() => deiseTest.split()); await sleep(300);
+    check(await s.p.evaluate(() => deiseTest.splitOn()), "split on", {});
+    check(await s.p.evaluate(() => deiseTest.cueOn(0)), "cue A turned on with it", {});
+    await s.p.evaluate(() => deiseTest.mode && deiseTest.mode("manual"));
+    const peak = async () => { let m = [0, 0]; for (let i = 0; i < 12; i++) { const l = await s.p.evaluate(() => deiseTest.splitLevels()); m = [Math.max(m[0], l[0]), Math.max(m[1], l[1])]; await sleep(80); } return m; };
+    const both = await peak();
+    check(both[0] > 0.05 && both[1] > 0.05, `both ears hear deck A (${both.map(x => x.toFixed(2))})`, {});
+    check(await s.p.evaluate(() => deiseTest.fader(0, 0)), "found deck A's fader", {});
+    await sleep(400);
+    const lr = await peak();
+    check(lr[0] > 0.05 && lr[1] < 0.02, `fader down: left still hears the cue, right is quiet (${lr.map(x => x.toFixed(3))})`, {});
+    await s.p.evaluate(() => deiseTest.split()); await sleep(200);
+    check(!(await s.p.evaluate(() => deiseTest.splitOn())), "split off", {});
+    return s;
+  },
+  // full screen: the button fills the screen with the decks, and again leaves
+  async fullScreen(b) {
+    const s = await page(b, SETS.plain);
+    await s.p.click("#mxfull"); await sleep(500);
+    check((await s.p.evaluate(() => deiseTest.full())) === "mixer", "decks fill the screen", {});
+    check(await s.p.evaluate(() => document.getElementById("pfm").parentElement.id === "mixer"), "speed menu carried in", {});
+    await s.p.click("#mxfull"); await sleep(500);
+    check((await s.p.evaluate(() => deiseTest.full())) === "", "left full screen", {});
+    return s;
+  },
   // MIDI learn: map a controller knob to deck A's HI, a pad to hot cue 1, then use them
   async midi(b) {
     const s = await page(b, SETS.plain);

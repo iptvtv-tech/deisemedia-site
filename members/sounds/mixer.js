@@ -349,6 +349,34 @@ export function makeMixer({ ctx, out, decks }) {
       if (sinkId) await q.el.play().catch(() => {}); else q.el.pause();
     },
     get cueSink() { return cue?.sink || ""; },
+    // split headphones (one pair, no second output): the cue in the left ear and the master in the
+    // right, both in mono, on the computer's own output. The speakers get the same, so it's for
+    // practising with headphones on, as on a laptop with one headphone socket.
+    split(onOff) {
+      const q = cueBus(), b = bus(), c = ctx();
+      if (!!onOff === !!q.split) return;
+      if (onOff) {
+        const mono = () => { const g = c.createGain(); g.channelCount = 1; g.channelCountMode = "explicit"; g.channelInterpretation = "speakers"; return g; };
+        const sp = { m: c.createChannelMerger(2), l: mono(), r: mono() };
+        q.vol.connect(sp.l); b.lim.connect(sp.r);
+        sp.l.connect(sp.m, 0, 0); sp.r.connect(sp.m, 0, 1);
+        try { b.lim.disconnect(out()); } catch {}
+        sp.m.connect(out());
+        // a level meter on each ear (the tests read it)
+        sp.al = c.createAnalyser(); sp.ar = c.createAnalyser(); sp.l.connect(sp.al); sp.r.connect(sp.ar);
+        q.split = sp;
+      } else {
+        const sp = q.split;
+        b.lim.connect(out());
+        try { sp.m.disconnect(); q.vol.disconnect(sp.l); b.lim.disconnect(sp.r); } catch {}
+        q.split = null;
+      }
+    },
+    get splitOn() { return !!cue?.split; },
+    splitLevels() {
+      const sp = cue?.split; if (!sp) return null;
+      return [sp.al, sp.ar].map(a => { const v = new Float32Array(a.fftSize); a.getFloatTimeDomainData(v); let m = 0; for (const x of v) m = Math.max(m, Math.abs(x)); return m; });
+    },
     // recording: the master after the limiter, as a stream for MediaRecorder
     recStream,
     get open() { return open; },
