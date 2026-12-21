@@ -6,6 +6,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const SR = 22050;
@@ -27,8 +28,13 @@ export function makeWav({ bpm, secs, first = 0.5, pitch = 220 }) {
   return buf;
 }
 
+// faults for the next part-way-in reloads of converted streams (set by a scenario):
+//   fault.fail = n: answer the next n with 500; fault.cut = n: cut the next n off after a second;
+//   fault.slow = ms: wait that long before answering
+export const fault = { fail: 0, cut: 0, slow: 0 };
 export function startServer({ port = 8765, tracks }) {
   const wavs = new Map(tracks.map(t => [t.Id, makeWav(t.audio)]));
+  const live = new Set(tracks.filter(t => t.audio.live).map(t => t.Id)), mp3s = new Map();
   const json = (res, o, code = 200) => { res.writeHead(code, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }); res.end(JSON.stringify(o)); };
   const srv = http.createServer((req, res) => {
     const u = new URL(req.url, "http://x");
@@ -44,6 +50,21 @@ export function startServer({ port = 8765, tracks }) {
           const off = 44 + 2 * Math.floor(st * SR), body = buf.subarray(Math.min(buf.length, off)), head = Buffer.from(buf.subarray(0, 44));
           head.writeUInt32LE(36 + body.length, 4); head.writeUInt32LE(body.length, 40);
           buf = Buffer.concat([head, body]);
+        }
+        // a converted stream (FLAC on the real server): MP3 sent as it is made, no length, no byte ranges,
+        // so the browser can't jump about in it and the page reloads it part-way in to move
+        if (live.has(decodeURIComponent(m[1]))) {
+          const key = `${m[1]}@${st}`;
+          if (!mp3s.has(key)) mp3s.set(key, execFileSync("ffmpeg", ["-v", "error", "-f", "wav", "-i", "pipe:0", "-b:a", "128k", "-f", "mp3", "pipe:1"], { input: buf, maxBuffer: 1 << 28 }));
+          const mp3 = mp3s.get(key);
+          if (st > 0 && fault.fail > 0) { fault.fail--; res.writeHead(500, { "Access-Control-Allow-Origin": "*" }); return res.end(); }
+          const cut = st > 0 && fault.cut > 0 ? (fault.cut--, Date.now() + 1000) : 0;
+          if (st > 0 && fault.slow && !req._slowed) { req._slowed = true; return setTimeout(() => srv.emit("request", req, res), fault.slow); }
+          res.writeHead(200, { "Content-Type": "audio/mpeg", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-cache" });
+          // about 4x real time, like the seedbox on a good day
+          let i = 0; const step = 16000 * 4 / 4;
+          const tick = () => { if (res.destroyed) return; if (cut && Date.now() > cut) return res.destroy(); if (i >= mp3.length) return res.end(); res.write(mp3.subarray(i, i + step)); i += step; setTimeout(tick, 250); };
+          return tick();
         }
         const r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || "");
         const h = { "Content-Type": "audio/wav", "Accept-Ranges": "bytes", "Access-Control-Allow-Origin": "*" };

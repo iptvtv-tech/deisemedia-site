@@ -3773,14 +3773,37 @@ onDeck("ended", async () => {
   if (at + 1 >= queue.length && keepOn()) await keepGoing(true);
   if (at + 1 < queue.length) goTo(at + 1, "blend"); else { report("stop"); reported = null; playingUi(); }
 });
-// the spare deck failing to load is fine: the next song then loads the ordinary way
-decks.forEach(d => d.addEventListener("error", () => { if (d !== audio) clearDeck(d); }));
+// A converted stream that fails (the busy server refused it or cut it off, most often right after a
+// move part-way in: owner, 21 Dec, scrubbing skipped to the next record) is asked for again from where
+// it was, up to 3 times a minute, instead of counting as a broken record
+function retryLoad(d) {
+  const t = trackOn(d); if (!t || !d.dataset.tid || !d.getAttribute("src")) return false;
+  const nowT = Date.now(), r = d._retry && d._retry.id === t.id && nowT - d._retry.t0 < 60e3 ? d._retry : (d._retry = { id: t.id, t0: nowT, n: 0 });
+  if (r.n >= 3) return false;
+  r.n++;
+  const at0 = pos(d), was = d._seeking || !d.paused || d === audio, rate = d.playbackRate, hand = d.dataset.hand;
+  d._seeking = true;
+  setTimeout(() => {
+    if (d.dataset.tid !== t.id) return;
+    loadDeck(d, t, Math.max(0, at0));
+    d.preservesPitch = true; d.playbackRate = d.defaultPlaybackRate = rate; if (hand) d.dataset.hand = hand;
+    if (was) d.play().catch(() => {});
+    d.addEventListener("playing", () => { d._seeking = false; }, { once: true });
+    setTimeout(() => { d._seeking = false; }, 8000);
+  }, 600 * r.n);
+  return true;
+}
+// the spare deck failing to load is fine: the next song then loads the ordinary way (unless it was
+// moved part-way in, on the decks: then it's asked for again)
+decks.forEach(d => d.addEventListener("error", () => { if (d !== audio && !((+d.dataset.off || 0) > 0 && retryLoad(d))) clearDeck(d); }));
 let fails = 0;
 onDeck("playing", () => { fails = 0; hookAnalyser(); if (actx?.state === "suspended") actx.resume().catch(() => {}); });
 onDeck("error", () => {
   if (!now()) return;
   // The server wouldn't let the page read the sound: play it plainly, with the meters on their own
   if (audio.crossOrigin && !hooked.has(audio)) { realMeters = false; audio.removeAttribute("crossorigin"); audio.dataset.off = "0"; audio.src = streamUrl(now()); audio.play().catch(() => {}); return; }
+  // (a record that won't start at all is skipped as before)
+  if (((+audio.dataset.off || 0) > 0 || pos() > 1) && retryLoad(audio)) return;
   if (handMix()) { $("mxnote").textContent = "That record wouldn't play. Try loading it again."; return; }
   if (++fails < 3 && at + 1 < queue.length) return setTimeout(() => goTo(at + 1), 800);
   fails = 0; $("sNow").textContent = "Couldn't play that"; $("sNowA").textContent = "Try again, or reconnect the player";
