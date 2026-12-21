@@ -12,3 +12,24 @@ t({ bars: 8, keyKind: "lift" }, "bar", 0.5, 1);
 t({ bars: 16, aBass: () => true, bBass: () => null }, "even", 0.5, 2);       // bass not known for the new record
 t({ bars: 8, aBass: () => true, bBass: () => true }, "slow", 0.5, 2);        // never longer than a quarter of the blend
 console.log("bass moves: all checks passed");
+
+// Riser and outro loops (21 Dec)
+import { riserFor, outroLoop } from "../dj.js";
+assert.deepEqual(riserFor({ bars: 32, bass: { kind: "drop", at: 0.5 } }), { from: 0.25, to: 0.5, bars: 8 });
+assert.deepEqual(riserFor({ bars: 16, bass: { kind: "drop", at: 0.5 } }), { from: 0.25, to: 0.5, bars: 4 });
+assert.equal(riserFor({ bars: 32, bass: { kind: "slow", at: 0.5 } }), null);   // only before a drop
+assert.equal(riserFor({ bars: 32, bass: { kind: "drop", at: 0.5 }, last: true }), null); // never twice running
+assert.equal(riserFor({ bars: 8, bass: { kind: "drop", at: 0.5 } }), null);    // too short
+assert.equal(riserFor({ bars: 32, bass: { kind: "drop", at: 0.3 } }), null);   // no room before the drop
+// 2 s bars, record ends at 200.5 s, blend of 32 bars from 160 s (needs 224 s): loop 8 bars 184-200
+let L = outroLoop({ first: 0, barA: 2, start: 160, bars: 32, end: 200.5 });
+assert.deepEqual([L.a, L.b, L.len, L.over], [184, 200, 8, 24]);
+assert.equal(outroLoop({ first: 0, barA: 2, start: 100, bars: 32, end: 200.5 }), null);      // fits: no loop
+assert.equal(outroLoop({ first: 0, barA: 2, start: 180, bars: 32, end: 200.5 }), null);      // over 16 bars short
+// the last 8 bars fade out (quiet): the loop moves back 8 bars
+L = outroLoop({ first: 0, barA: 2, start: 160, bars: 32, end: 200.5, level: (a) => a >= 184 ? 0.4 : 1 });
+assert.deepEqual([L.a, L.b], [168, 184]);
+// only 4 bars of clean outro after the start: a 4-bar loop
+L = outroLoop({ first: 0, barA: 2, start: 190, bars: 8, end: 200.5 });
+assert.deepEqual([L.a, L.b, L.len], [192, 200, 4]);
+console.log("riser + outro loops: all checks passed");

@@ -210,6 +210,42 @@ export function bassMove({ bars = 32, move = "spec", keyKind = "", lift = 0, hal
   return res(0.5, 2, "even", "bass faded over 2 bars");
 }
 
+// ── a Riser before the drop (owner said go, 21 Dec) ──
+// A noise sweep that builds over the bars before the bass drops in, like djay's Riser. Only when the bass
+// move is a "drop" (the new record's drop, or a big energy lift), never two mixes running, and only when
+// there's room: 8 bars in a blend of 32 or more, 4 in 16. Out: { from, to } as shares of the blend, or null.
+export function riserFor({ bars = 0, bass = null, last = false } = {}) {
+  if (last || !bass || bass.kind !== "drop" || bars < 16) return null;
+  const rb = bars >= 32 ? 8 : 4, from = bass.at - rb / bars;
+  if (from < 0.1) return null;
+  return { from, to: bass.at, bars: rb };
+}
+
+// ── outro loops (owner said go, 21 Dec) ──
+// When the old record's outro is too short for the blend, loop its last clean bars instead of cutting the
+// blend short: 8 bars (4 if that's all that fits), ending on the last whole bar before the record ends,
+// and only where the music is still at full strength (level(s0, s1) = how loud that stretch is compared
+// with the body of the record, 0-1, or null if not known). At most 16 bars of looping.
+// in: first (first downbeat, s), barA (bar, s), start (blend start, s), bars, end (record end, s)
+// out: { a, b, over } (loop from a to b in seconds; over = seconds of the blend past the record's end), or null
+export function outroLoop({ first = 0, barA = 0, start = 0, bars = 0, end = 0, level = () => null } = {}) {
+  if (!barA || !bars || !end) return null;
+  const over = start + bars * barA - end;
+  if (over <= 0 || over > 16 * barA) return null;
+  const lastBar = Math.floor((end - first) / barA - 1e-6), b0 = first + lastBar * barA;
+  for (const len of [8, 4]) {
+    for (let back = 0; back <= 16; back += len) {
+      const b = b0 - back * barA, a = b - len * barA;
+      if (a < start - 1e-6) break;
+      const lv = level(a, b);
+      if (lv != null && lv < 0.7) continue;
+      // the blend must still run past where the loop ends (otherwise no loop is needed from here)
+      return { a, b, len, over: start + bars * barA - b };
+    }
+  }
+  return null;
+}
+
 // ── the picker ──
 // score = 0.35 K + 0.25 T + 0.25 E + 0.15 S  (K key score, T 1 - tempo gap / 8%, E 1 - energy distance / 2,
 // S style: 1 same, 0.7 neighbour, 0.3 bridge needed). Hard rules first: no song twice in 3 hours, no artist
