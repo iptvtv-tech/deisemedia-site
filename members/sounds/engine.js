@@ -393,7 +393,7 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
   function djSet(all, seeds, n, set, exclude, measuredOnly, tempo) {
     const out = djChoose(all, seeds, n, set, { exclude, ...dj() });
     if (measuredOnly || out.length >= n) return out;
-    const more = choose(all.filter(c => !c.f?.bpm && styleOn(c)), [...seeds, ...out], n - out.length, { exclude: new Set([...exclude, ...out.map(c => c.id)]) });
+    const more = choose(all.filter(c => !c.f?.bpm && styleOn(c) && (c.secs || 0) <= DJ.MAX_SECS), [...seeds, ...out], n - out.length, { exclude: new Set([...exclude, ...out.map(c => c.id)]) });
     return [...out, ...more];
   }
 
@@ -455,7 +455,7 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
       const pool = want ? poolFor(want, range ? 600 : 400) : items({ SortBy: "Random", Limit: range ? 400 : 200 });
       // a first song plays straight away (one in the chosen speed, or measured for the decks, and in a
       // style that's on), the rest follows it
-      const fits = t => (range ? t.f?.bpm >= range[0] * 0.96 && t.f.bpm <= range[1] * 1.04 : !!t.f?.bpm) && styleOn(t);
+      const fits = t => (t.secs || 0) <= DJ.MAX_SECS && (range ? t.f?.bpm >= range[0] * 0.96 && t.f.bpm <= range[1] * 1.04 : !!t.f?.bpm) && styleOn(t);
       let seeds = [];
       if (onSeed && want) {
         // the first song from a quick small ask (the full pool from Jellyfin takes 20-40 s on the busy
@@ -467,7 +467,7 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
           : arts.length ? await items({ ArtistIds: arts.slice(0, 12).join(","), SortBy: "Random", Limit: 30 }).catch(() => []) : [];
         if (!few.length) few = (await pool).slice(0, 24);
         await fillFacts(few).catch(() => {});
-        const ok = few.filter(range || measuredOnly ? fits : styleOn);
+        const ok = few.filter(range || measuredOnly ? fits : t => styleOn(t) && (t.secs || 0) <= DJ.MAX_SECS);
         if (ok.length) { seeds = [ok[0]]; onSeed(seeds); }
       } else if (onSeed) seeds = await quickSeed({}, onSeed, range || measuredOnly ? fits : null);
       const got = await fillFacts(await pool);

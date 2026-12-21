@@ -243,6 +243,9 @@ export function seeded(seed) {
 // Returns { c, p, score, tier, bridge } or null.
 const H = 3600e3;
 export const MIN_SECS = 120;
+// nothing over 15 minutes: extended mixes fit, whole live sets and DJ mixes (an 87-minute Daft Punk live
+// track, 21 Dec) don't
+export const MAX_SECS = 15 * 60;
 export function pick(prev, cands, ctx) {
   const now = ctx.at ?? Date.now();
   const recentSong = (k, win) => ctx.played.some(x => x.k === k && now - x.at < win);
@@ -252,6 +255,7 @@ export function pick(prev, cands, ctx) {
   const pool = [];
   for (const c of cands) {
     if (!c?.f?.bpm || c.f.skip) continue;
+    if ((c.secs || 0) > MAX_SECS) continue;
     // interludes and skits (under 2 minutes) only when nothing else is left (owner, 20 Dec)
     const short = (c.secs || c.f.len || 999) < MIN_SECS;
     const st = stylesOf(c);
