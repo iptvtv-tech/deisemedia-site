@@ -175,7 +175,7 @@ export function makeMixer({ ctx, out, decks }) {
     //           while the new one comes up on its highs alone (hats, percussion); bass swap halfway; only
     //           then the new record's mids come up, as the old one fades. Two keys never play together.
     step(from, to, k, mix) {
-      const { style = "short", swap = 0.5, sweep = false, bars = 0, beat = 0, fx = false } = typeof mix === "number" ? { swap: mix } : (mix || {});
+      const { style = "short", swap = 0.5, sweep = false, bars = 0, beat = 0, fx = false, bw: bwSet = null } = typeof mix === "number" ? { swap: mix } : (mix || {});
       const a = side(from), b = side(to);
       const lin = (k0, k1) => Math.min(1, Math.max(0, (k - k0) / (k1 - k0)));
       // a knob turned smoothly between two settings (dB) over part of the mix
@@ -183,8 +183,10 @@ export function makeMixer({ ctx, out, decks }) {
       // the bass hand-over, spread over a few bars round the swap point instead of a snap (owner, 21 Dec:
       // "the bass switch is too fast"): an equal-power crossfade of the two low bands, 4 bars in a
       // 32-bar blend, 2 in 16, 1 in 8
-      const bw = Math.min(0.125, Math.max(0.04, bars ? 4 / bars : 0.08));
-      const bt = lin(0.5 - bw / 2, 0.5 + bw / 2);
+      // (the Auto DJ's plan can set where and how fast: a one-beat drop on the new record's drop, a slow
+      // 4-bar fade when both basslines roll; bw = the swap's length as a share of the blend)
+      const bw = bwSet ?? Math.min(0.125, Math.max(0.04, bars ? 4 / bars : 0.08));
+      const bt = bw <= 0.02 ? (k >= swap ? 1 : 0) : lin(swap - bw / 2, swap + bw / 2);
       const toDb = g => g <= 0.05 ? KILL : Math.max(KILL, 20 * Math.log10(g));
       const loIn = toDb(Math.sin(bt * Math.PI / 2)), loOut = toDb(Math.cos(bt * Math.PI / 2));
       if (style === "spec" || style === "short8" || style === "half8" || style === "drums") {
@@ -193,7 +195,7 @@ export function makeMixer({ ctx, out, decks }) {
         const up = style === "spec" ? (k < 0.25 ? 0.7 * Math.sin(lin(0, 0.25) * Math.PI / 2) : 0.7 + 0.3 * lin(0.25, 0.5))
           : Math.sin(lin(0, 0.5) * Math.PI / 2);
         const down = Math.cos(lin(0.5, 1) * Math.PI / 2);
-        const swapped = k >= 0.5;
+        const swapped = k >= swap;
         // fx (some long blends on the dance floor, not every one: owner, 21 Dec): a half-beat echo on the
         // old record's last 2 bars (fed until the end, then its tail rings out) and a gentle high-pass sweep
         const echoOut = fx && beat > 0 && bars >= 16 && k >= 1 - 2 / bars && k < 1;
