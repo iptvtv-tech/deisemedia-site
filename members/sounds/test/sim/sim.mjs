@@ -29,6 +29,12 @@ const SETS = {
   drop: [mk(1), mk(2, { i: 8, d: [8] }), mk(3)],
   // a 7-minute club mix (drop at bar 32) then normal records: for leaving early
   long: [mk(1, { secs: 420, d: [32] }), mk(2), mk(3)],
+  // the owner's real pair from 21 Dec 17:47 (Hear next mix gave a plain 15 s fade): Billie Jean (Daft Punk
+  // Remix), an unsteady grid (steady false), then Fresh measured by the old scan (no sections)
+  real1: [
+    Object.assign(mk(8, { secs: 399 }), { Name: "Billie Jean (Daft Punk Remix)" }, { fact: { len: 399, bpm: 127.08, bpm_conf: 1, beat: 0.554, bar: 1.026, lufs: -14.1, lead_in: 0, outro: 397.45, ends: 397.85, mkey: "11A", key_conf: 0.78, energy: 49, e10: 6, steady: false, sec: { b: [144], d: [152, 200], i: 8, n: 210 }, kf: "ess" } }),
+    Object.assign(mk(9, { secs: 244 }), { Name: "Fresh" }, { fact: { len: 244, bpm: 126.36, bpm_conf: 1, beat: 0.979, bar: 2.403, lufs: -9.5, lead_in: 1, outro: 224.8, ends: 240.35, mkey: "7B", key_conf: 0.29, energy: 41, e10: 7, steady: null, sec: null, kf: null } }),
+    mk(10)],
   // converted streams (FLAC on the real server): no length, no jumping about, reloaded part-way in
   live: [mk(5, { live: true, secs: 240 }), mk(6, { live: true }), mk(7, { live: true })],
 };
@@ -259,6 +265,18 @@ const SCENARIOS = {
     const i1 = await s.info();
     check(Math.abs(i1.decks[i1.onAir].pos - (i0.plan.at - 8)) < 1, `jumped to 8 s before (${i1.decks[i1.onAir].pos.toFixed(1)} vs ${i0.plan.at})`, i1);
     await until(s, i => i.fading, 12000, "the mix to start");
+    return s;
+  },
+  // the owner's real pair: Hear next mix must give the planned move, not a plain fade
+  async hearReal(b) {
+    const s = await page(b, SETS.real1);
+    const i0 = await until(s, i => i.plan?.ok, 15000, "a plan");
+    await s.p.evaluate(() => deiseTest.hear()); await sleep(400);
+    const log = [];
+    for (let k = 0; k < 60; k++) { const i = await s.info(); log.push(`${k / 4}s at=${i.at} fading=${i.fading} A=${i.decks[0].tid}@${i.decks[0].pos.toFixed(1)} B=${i.decks[1].tid}@${i.decks[1].pos.toFixed(1)} plan=${JSON.stringify(i.plan)} ${i.lastMove}/${i.lastWhy}`); if (i.at === 1 && !i.fading) break; await sleep(250); }
+    const i1 = await until(s, i => i.at === 1, 20000, "the next record");
+    if (process.env.LOG) console.log(JSON.stringify(i0.plan) + "\n" + log.join("\n"));
+    check(i1.lastMove !== "fade", `the planned move, not a plain fade (${i1.lastMove}: ${i1.lastWhy})\n${log.slice(0, 8).join("\n")}`, i1);
     return s;
   },
   // the Auto DJ uses hot cue 4 on the old record (mix out) and hot cue 1 on the new one (mix in)

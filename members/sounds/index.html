@@ -1908,7 +1908,8 @@ function specPlan(a, b) {
       const last = Math.floor((end - bars * barA - first) / barA);
       k = last >= 16 ? Math.floor(last / 16) * 16 : last >= 8 ? Math.floor(last / 8) * 8 : last;
     }
-    if (k < 2) return null;
+    if (k < 2) { planWhy = `no room for ${bars} bars before the end (k ${k}, end ${end.toFixed(1)}, from ${from.toFixed(1)})`; return null; }
+    planWhy = "";
     // tempos 4-8% apart: the old record eases toward the new one (never past 3%) over the phrase before
     const ease = pl.ease && djs("tempo") !== "sync" ? Math.min(1.03, Math.max(0.97, fb.bpm * pl.m / fa.bpm)) : 0;
     let why = fixed ? `${pl.why}, ${bars} bars as set` : fitted ? `${pl.why}, fitted to the intro and outro` : bars < pl.bars ? `${pl.why}, shortened to fit the end of the record` : pl.why;
@@ -1948,7 +1949,8 @@ function specPlan(a, b) {
     if (syncA && atS > end - 0.2) atS -= 8 * barA;
     pre = kind === "sweep" ? 8 * barA : kind === "echo" ? (syncA ? barA : 2) : 0;
   }
-  if (atS - pre < 1) return null;
+  if (atS - pre < 1) { planWhy = `no room for the ${kind}`; return null; }
+  planWhy = "";
   Object.assign(plan, { ok: true, spec: pl, nolap: kind, at: atS, pre, beat: barA / 4, barA, end, len: 0, bars: 0, startB, rate: 1, style: "cut", why: pl.why });
   return plan;
 }
@@ -3416,7 +3418,7 @@ var setPlayed = [];   // songs played in this visit, in order (for the timeline)
 function logMix(a, b, p, secs) {
   const e = { at: Date.now(), a: `${a.artist} – ${a.name}`, b: `${b.artist} – ${b.name}`, ka: songKey(a), kb: songKey(b), aa: artistKey(a), ba: artistKey(b),
     move: p?.nolap || p?.style || "fade", bars: p?.bars || 0, secs: Math.round(p?.len || secs || 0),
-    bass: p?.bass?.kind || "", riser: !!p?.riser, loop: !!p?.loop, why: p?.why || fadeWhy(a, b),
+    bass: p?.bass?.kind || "", riser: !!p?.riser, loop: !!p?.loop, why: p?.why || (lastWhy ? `${fadeWhy(a, b)} [${lastWhy}${planWhy ? `; ${planWhy}` : ""}]` : fadeWhy(a, b)),
     bpm: [a.f?.bpm || 0, b.f?.bpm || 0].map(v => Math.round(v * 10) / 10), key: [a.f?.mkey || "", b.f?.mkey || ""], vote: 0 };
   mixLog.unshift(e); mixLog = mixLog.slice(0, 300);
   saveLog();
@@ -3853,6 +3855,7 @@ onDeck("error", () => {
   fails = 0; $("sNow").textContent = "Couldn't play that"; $("sNowA").textContent = "Try again, or reconnect the player";
 });
 let seeking = false, factsTry = 0, lastWhy = "";
+var planWhy = "";   // why the last plan for the next mix came out empty (for the log)
 onDeck("timeupdate", () => {
   // near the end: load the next song, then start the blend so the music never stops
   const len = dur(), at0 = pos(), left = len - at0;
@@ -3893,7 +3896,7 @@ onDeck("timeupdate", () => {
         Math.max(0, (p.at - pos()) * 1000 / (audio.playbackRate || 1) - 10));
     }
   } else if (free && blendSecs() > 0 && left <= blendSecs()) {
-    lastWhy = p ? "missed the start point" : p0 ? "the plan ran past the end of this copy" : "no beat plan";
+    lastWhy = p ? `missed the start point (${mins(p.at)}, now ${mins(at0)})` : p0 ? `the plan ran past the end of this copy (${Math.round(p0.at + p0.len)} s of ${Math.round(len)})` : "no beat plan";
     goTo(at + 1, "blend");
   }
   // phones: skip the silence at the end of a song (the scan knows where the sound stops)
