@@ -391,8 +391,6 @@ body.djon .tojb{display:none}
 .mx-optm[hidden]{display:none}
 .mx-optm button{text-align:left;width:100%}
 #mxoptb.rec{background:#8e1621;border-color:#b02a35}
-/* full screen: the track list stays in view at the bottom */
-#mixer:fullscreen .mx-brl{max-height:180px;overflow:auto}
 .pfm{position:fixed;z-index:60;min-width:210px;padding:8px;border-radius:12px;background:#1a0509f7;border:1px solid var(--gold);box-shadow:0 12px 30px #000a;display:grid;gap:4px}
 .pfm[hidden]{display:none}
 .pfm p{margin:2px 6px 4px;font:800 11px system-ui;letter-spacing:.14em;text-transform:uppercase;color:var(--gold2)}
@@ -517,7 +515,17 @@ body.djon.hasbar{padding-bottom:0}
 .lim.on{color:#2a0a0e;background:#ff9b3b}
 #mixer:fullscreen{max-width:none;margin:0;border-radius:0;overflow:auto;box-sizing:border-box;padding:8px 12px}
 /* full screen: everything scaled to fit the screen (fitFull sets --fz), centred */
-#mixer:fullscreen>*{zoom:var(--fz,1);max-width:1180px;margin-left:auto;margin-right:auto}
+#mixer:fullscreen>*{zoom:var(--fz,1)}
+/* stretched to the whole screen (owner, 21 Dec): the decks and mixer across the full width, and each deck's
+   track list fills the space down to the bottom */
+#mixer:fullscreen{display:flex;flex-direction:column;height:100vh}
+#mixer:fullscreen>.mx-grid{flex:1 1 auto;min-height:0;align-items:stretch;grid-template-columns:minmax(0,1fr) minmax(300px,360px) minmax(0,1fr)}
+#mixer:fullscreen>.mx-grid>.desk{align-self:start}
+#mixer:fullscreen .tt{display:flex;flex-direction:column;min-height:0}
+#mixer:fullscreen .tt-body{width:min(100%,50vh);margin:0 auto;flex:none}
+#mixer:fullscreen .tt-lcd{flex:none}
+#mixer:fullscreen .mx-br{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+#mixer:fullscreen .nxr-list.mx-brl{flex:1 1 0;min-height:0;max-height:none;align-content:start}
 #mixer:fullscreen::backdrop{background:#0f0f12}
 .ph-out[aria-pressed=true]{background:#ffd25e;color:#2a0a0e}
 .phones{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid #2a2a30}
@@ -547,10 +555,13 @@ body.djon.hasbar{padding-bottom:0}
 .mx-brh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
 .mx-brh input{flex:1;min-width:180px;min-height:36px;border-radius:8px;border:1px solid #444;background:#1a1a1e;color:#eee;padding:0 10px;font:inherit}
 .mx-brh input:focus{border-color:#ffd25e;outline:0}
-.nxr-list.mx-brl{max-height:320px;grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}
+.nxr-list.mx-brl{max-height:320px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));overflow:auto}
+.mx-br .seg button{padding:7px 10px;font-size:12px}
+.mx-brl button.ld{min-width:54px;font-size:11px;letter-spacing:.06em}
 .mx-brl .sec{grid-column:1/-1;font:800 10px system-ui;letter-spacing:.14em;color:#888;background:none;padding:4px 4px 0}
 .mx-brl .empty{grid-column:1/-1;color:#999;font-size:13px;background:none}
 .mx-brl button[data-ld]{min-width:30px}
+.mx-br{margin-top:10px}
 .mx-brl li.on{outline:2px solid #3fe07a88}
 .pick{position:relative;margin-top:6px}
 .pick input{width:100%;box-sizing:border-box;min-height:36px;border-radius:8px;border:1px solid #444;background:#1a1a1e;color:#eee;padding:0 10px;font:inherit}
@@ -761,6 +772,11 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
           <div class="tt-ctl"><button type="button" data-cue="0">CUE</button><button type="button" data-dsync="0" title="Match the other deck's tempo and beat">SYNC</button><button type="button" data-bend="0" data-dir="-1" title="Hold to slow this deck a touch">◀ BEND</button><button type="button" data-bend="0" data-dir="1" title="Hold to push this deck on a touch">BEND ▶</button></div>
           <div class="tt-pads" role="group" aria-label="Deck A hot cues and loops"><span>HOT</span><button type="button" data-hot="0" data-n="0" title="Hot cue 1 (also where the Auto DJ brings this record in). Press to set, press again to jump, hold to clear">1</button><button type="button" data-hot="0" data-n="1" title="Hot cue 2. Press to set, press again to jump, hold to clear">2</button><button type="button" data-hot="0" data-n="2" title="Hot cue 3. Press to set, press again to jump, hold to clear">3</button><button type="button" data-hot="0" data-n="3" title="Hot cue 4 (also where the Auto DJ mixes this record out). Press to set, press again to jump, hold to clear">4</button>
             <span>LOOP</span><button type="button" data-jump="0" data-dir="-1" title="Jump back by the loop size">◀</button><button type="button" data-loop="0" data-bars="1">1</button><button type="button" data-loop="0" data-bars="2">2</button><button type="button" data-loop="0" data-bars="4">4</button><button type="button" data-loop="0" data-bars="8">8</button><button type="button" data-jump="0" data-dir="1" title="Jump on by the loop size">▶</button></div></div>
+        <div class="mx-br" id="mxbr0" data-brs="0">
+          <div class="mx-brh"><div class="seg" role="group" aria-label="Deck A track list"><button type="button" data-br="list" data-brs="0" aria-pressed="true">PLAYLIST</button><button type="button" data-br="match" data-brs="0" aria-pressed="false">MATCHES</button><button type="button" data-br="find" data-brs="0" aria-pressed="false">SEARCH</button></div>
+            <input type="search" class="mxq" id="mxq0" data-brs="0" placeholder="Search songs for deck A…" autocomplete="off" maxlength="80" aria-label="Search songs to load onto deck A"></div>
+          <ol class="nxr-list mx-brl" id="mxbrl0" data-brs="0"></ol>
+        </div>
       </div>
       <div class="desk">
         <p class="desk-name">DÉISE MIX</p>
@@ -816,12 +832,12 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
           <div class="tt-ctl"><button type="button" data-cue="1">CUE</button><button type="button" data-dsync="1" title="Match the other deck's tempo and beat">SYNC</button><button type="button" data-bend="1" data-dir="-1" title="Hold to slow this deck a touch">◀ BEND</button><button type="button" data-bend="1" data-dir="1" title="Hold to push this deck on a touch">BEND ▶</button></div>
           <div class="tt-pads" role="group" aria-label="Deck B hot cues and loops"><span>HOT</span><button type="button" data-hot="1" data-n="0" title="Hot cue 1 (also where the Auto DJ brings this record in). Press to set, press again to jump, hold to clear">1</button><button type="button" data-hot="1" data-n="1" title="Hot cue 2. Press to set, press again to jump, hold to clear">2</button><button type="button" data-hot="1" data-n="2" title="Hot cue 3. Press to set, press again to jump, hold to clear">3</button><button type="button" data-hot="1" data-n="3" title="Hot cue 4 (also where the Auto DJ mixes this record out). Press to set, press again to jump, hold to clear">4</button>
             <span>LOOP</span><button type="button" data-jump="1" data-dir="-1" title="Jump back by the loop size">◀</button><button type="button" data-loop="1" data-bars="1">1</button><button type="button" data-loop="1" data-bars="2">2</button><button type="button" data-loop="1" data-bars="4">4</button><button type="button" data-loop="1" data-bars="8">8</button><button type="button" data-jump="1" data-dir="1" title="Jump on by the loop size">▶</button></div></div>
+        <div class="mx-br" id="mxbr1" data-brs="1">
+          <div class="mx-brh"><div class="seg" role="group" aria-label="Deck B track list"><button type="button" data-br="list" data-brs="1" aria-pressed="true">PLAYLIST</button><button type="button" data-br="match" data-brs="1" aria-pressed="false">MATCHES</button><button type="button" data-br="find" data-brs="1" aria-pressed="false">SEARCH</button></div>
+            <input type="search" class="mxq" id="mxq1" data-brs="1" placeholder="Search songs for deck B…" autocomplete="off" maxlength="80" aria-label="Search songs to load onto deck B"></div>
+          <ol class="nxr-list mx-brl" id="mxbrl1" data-brs="1"></ol>
+        </div>
       </div>
-    </div>
-    <div class="mx-br" id="mxbr">
-      <div class="mx-brh"><div class="seg" role="group" aria-label="Track list"><button type="button" data-br="list" aria-pressed="true">PLAYLIST</button><button type="button" data-br="match" aria-pressed="false">GOOD MATCHES</button><button type="button" data-br="find" aria-pressed="false">SEARCH</button></div>
-        <input type="search" id="mxq" placeholder="Search songs to load…" autocomplete="off" maxlength="80" aria-label="Search songs to load onto a deck"></div>
-      <ol class="nxr-list mx-brl" id="mxbrl"></ol>
     </div>
     <p class="mx-note" id="mxnote">Auto: the jukebox mixes on the beat and swaps the basses. Touch any control to take over a mix.</p>
   </div>
@@ -2804,60 +2820,70 @@ function matchesFor(seed) {
   }).catch(() => matchCache.delete(seed.id));
   return entry.list;
 }
-let brTab = "list", brFound = null, brKey = "", brCtl = null, brTimer = 0;
+// one track list under each deck (owner, 21 Dec): its own Playlist / Matches / Search, LOAD puts the
+// record on that deck
+const brS = [0, 1].map(() => ({ tab: "list", found: null, key: "", ctl: null, timer: 0 }));
 const onDecks = () => decks.map(d => d.dataset.tid).filter(Boolean);
-function brList() {
-  if (brTab === "find") return brFound || [];
-  if (brTab === "match") return matchesFor(now() || decks.map(trackOn).find(Boolean));
+// what this deck's record will be mixed with: the other deck's record, else the one playing
+const seedFor = s => trackOn(decks[1 - s]) || now() || trackOn(decks[s]);
+function brList(s) {
+  const B = brS[s];
+  if (B.tab === "find") return B.found || [];
+  if (B.tab === "match") return matchesFor(seedFor(s));
   return queue.slice(Math.max(0, at + 1), at + 41);
 }
-const brRow = (t, i) => `<li${onDecks().includes(t.id) ? ` class="on"` : ""}><span class="w"><b>${esc(t.name)}</b><small>${esc([t.artist, mins(t.secs)].filter(Boolean).join(" · "))}</small></span>
+const brRow = (s, tab) => (t, i) => `<li${onDecks().includes(t.id) ? ` class="on"` : ""}><span class="w"><b>${esc(t.name)}</b><small>${esc([t.artist, mins(t.secs)].filter(Boolean).join(" · "))}</small></span>
   <span class="fx${fitsNow(t) ? " ok" : ""}">${t.f?.bpm ? `${t.f.bpm.toFixed(0)} ${esc(t.f.mkey || "")}` : ""}</span>
-  <button type="button" data-ld="0" data-i="${i}" aria-label="Load ${esc(t.name)} on deck A">A</button><button type="button" data-ld="1" data-i="${i}" aria-label="Load ${esc(t.name)} on deck B">B</button>${brTab === "list"
+  <button type="button" class="ld" data-ld="${s}" data-i="${i}" aria-label="Load ${esc(t.name)} on deck ${"AB"[s]}">LOAD</button>${tab === "list"
     ? `<button type="button" data-rm="${i}" aria-label="Take ${esc(t.name)} off the playlist" title="Take off the playlist">✕</button>`
     : `<button type="button" data-pl="${i}" aria-label="Add ${esc(t.name)} to the playlist" title="Add to the playlist">+</button>`}</li>`;
 function drawBrowser(force) {
-  const ol = $("mxbrl"); if (!ol || !mixer.on) return;
-  const list = brList();
-  const key = brTab + at + "|" + onDecks().join() + "|" + (now()?.id || "") + "|" + list.map(t => t.id + (t.f?.bpm || "")).join(",");
-  if (key === brKey && !force) return; brKey = key;
-  for (const b of document.querySelectorAll("[data-br]")) b.setAttribute("aria-pressed", String(b.dataset.br === brTab));
-  const head = brTab === "list" ? `COMING UP IN THE PLAYLIST${handMix() ? " · load them onto a deck when you're ready" : " · Auto DJ plays these in order"}`
-    : brTab === "match" ? (now() ? `GOOD MATCHES FOR ${esc(now().name.toUpperCase())}` : "GOOD MATCHES") : "SEARCH RESULTS";
-  const empty = brTab === "list" ? "The playlist's empty. Add songs with + from Search or Good matches, or press Pick for me."
-    : brTab === "match" ? (now() ? "Finding songs that mix well…" : "Play a record first.")
-    : brFound === null ? "Type at least 3 letters to search." : "Nothing found.";
-  ol.innerHTML = `<li class="sec">${head}</li>` + (list.length ? list.map(brRow).join("") : `<li class="empty">${empty}</li>`);
+  if (!mixer.on) return;
+  for (const s of [0, 1]) {
+    const ol = $("mxbrl" + s), B = brS[s]; if (!ol) continue;
+    const list = brList(s), seed = seedFor(s);
+    const key = B.tab + at + "|" + onDecks().join() + "|" + (seed?.id || "") + "|" + list.map(t => t.id + (t.f?.bpm || "")).join(",");
+    if (key === B.key && !force) continue; B.key = key;
+    for (const b of document.querySelectorAll(`[data-br][data-brs="${s}"]`)) b.setAttribute("aria-pressed", String(b.dataset.br === B.tab));
+    const head = B.tab === "list" ? `COMING UP${handMix() ? " · LOAD one onto this deck when you're ready" : " · Auto DJ plays these in order"}`
+      : B.tab === "match" ? (seed ? `GOOD MATCHES FOR ${esc(seed.name.toUpperCase())}` : "GOOD MATCHES") : "SEARCH RESULTS";
+    const empty = B.tab === "list" ? "The playlist's empty. Add songs with + from Search or Matches, or press Pick for me."
+      : B.tab === "match" ? (seed ? "Finding songs that mix well…" : "Play a record first.")
+      : B.found === null ? "Type at least 3 letters to search." : "Nothing found.";
+    ol.innerHTML = `<li class="sec">${head}</li>` + (list.length ? list.map(brRow(s, B.tab)).join("") : `<li class="empty">${empty}</li>`);
+  }
 }
-document.querySelectorAll("[data-br]").forEach(b => b.addEventListener("click", () => { brTab = b.dataset.br; drawBrowser(true); if (brTab === "find") $("mxq").focus(); }));
-$("mxq").addEventListener("input", () => {
-  clearTimeout(brTimer); brCtl?.abort();
-  const term = $("mxq").value.trim();
-  brTab = "find";
-  if (term.length < 3) { brFound = null; return drawBrowser(true); }
+document.querySelectorAll("[data-br]").forEach(b => b.addEventListener("click", () => { const s = +b.dataset.brs; brS[s].tab = b.dataset.br; drawBrowser(true); if (b.dataset.br === "find") $("mxq" + s).focus(); }));
+document.querySelectorAll(".mxq").forEach(q => q.addEventListener("input", () => {
+  const s = +q.dataset.brs, B = brS[s];
+  clearTimeout(B.timer); B.ctl?.abort();
+  const term = q.value.trim();
+  B.tab = "find";
+  if (term.length < 3) { B.found = null; return drawBrowser(true); }
   const here = songList.searchSongs(term, 40);
   if (here?.length) {
-    brFound = here.map(track); drawBrowser(true);
-    brTimer = setTimeout(async () => { await withFacts(brFound); if ($("mxq").value.trim() === term) drawBrowser(true); }, 250);
+    B.found = here.map(track); drawBrowser(true);
+    B.timer = setTimeout(async () => { await withFacts(B.found); if (q.value.trim() === term) drawBrowser(true); }, 250);
     return;
   }
-  brTimer = setTimeout(async () => {
-    const ctl = brCtl = new AbortController();
+  B.timer = setTimeout(async () => {
+    const ctl = B.ctl = new AbortController();
     try {
       const r = await jf.api(songsQuery({ SearchTerm: term, Limit: 40, EnableTotalRecordCount: "false" }), { signal: ctl.signal });
-      if ($("mxq").value.trim() !== term) return;
-      brFound = (r?.Items || []).map(track); drawBrowser(true);
-      await withFacts(brFound); drawBrowser(true);
+      if (q.value.trim() !== term) return;
+      B.found = (r?.Items || []).map(track); drawBrowser(true);
+      await withFacts(B.found); drawBrowser(true);
     } catch {}
   }, 450);
-});
-$("mxbrl").addEventListener("click", e => {
+}));
+document.querySelectorAll("ol.mx-brl").forEach(ol => ol.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
-  const t = brList()[+(b.dataset.i ?? b.dataset.pl ?? b.dataset.rm)]; if (!t) return;
+  const s = +ol.dataset.brs;
+  const t = brList(s)[+(b.dataset.i ?? b.dataset.pl ?? b.dataset.rm)]; if (!t) return;
   if (b.dataset.ld) return deckLoad(+b.dataset.ld, t);
   if (b.dataset.pl) { addToQueue([t]); $("mxnote").textContent = `${t.name} is on the playlist.`; return drawBrowser(true); }
   if (b.dataset.rm) { const j = queue.indexOf(t); if (j > at) { queue.splice(j, 1); if (!handMix() && other().dataset.tid === t.id && other().paused) clearDeck(other()); drawStrips(); drawQueue(); preloadNext(); } drawBrowser(true); }
-});
+}));
 // A or B: in Manual the record goes on that deck; in Auto it goes next in the playlist, on that deck
 function deckLoad(s, t) { return handMix() ? mLoad(s, t) : loadOn(s, t); }
 const slotFor = s => decks[s] === audio && now() ? at + 2 : at + 1;
@@ -3153,7 +3179,7 @@ function setManual(finish = false) {
   // the record waiting on the free deck stays there, cued at its first beat
   decks.forEach(d => { if (d.dataset.tid && d.paused) { d._cue = firstOne(trackOn(d)); d.volume = vv(d); } d._base = d.playbackRate || 1; });
   try { localStorage.setItem("deise-mixer", mixMode); } catch {}
-  drawMixMode(); brKey = "";
+  drawMixMode(); brS.forEach(B => { B.key = ""; });
   // the next record in the playlist waits on the empty deck, as Auto had shown it
   const o = other();
   if (!o.dataset.tid && queue[at + 1] && now()) mLoad(decks.indexOf(o), queue[at + 1]);
@@ -3188,7 +3214,7 @@ function toAuto() {
     if (queue[at + 1]) goTo(at + 1); else if (queue.length) goTo(Math.max(0, at));
   }
   if (audio.dataset.hand) { delete audio.dataset.hand; rampRate(audio); }
-  drawMixMode(); brKey = "";
+  drawMixMode(); brS.forEach(B => { B.key = ""; });
 }
 // put a record on a deck, cued at its first "1" (asks first if that deck is playing out loud)
 const armed = [0, 0];
@@ -3286,7 +3312,7 @@ function follow() {
   }
   reported = t.id; report("start");
   swapRecord(t, true); drawStrips(); drawBar(); drawQueue(); markNow(); jukeMeta(); playingUi(); drawNowArtist(t);
-  history.add(t.id); brKey = "";
+  history.add(t.id); brS.forEach(B => { B.key = ""; });
 }
 decks.forEach((d, s) => {
   d.addEventListener("pause", () => { d._pausedAt = Date.now(); });
@@ -3551,7 +3577,20 @@ function fitFull() {
   const z0 = +m.style.getPropertyValue("--fz") || 1;
   const cs = getComputedStyle(m), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
   // the height at full size: what's laid out now, undone by the scale in use
-  let h = 0; for (const c of m.children) { if (c.hidden || getComputedStyle(c).display === "none") continue; const r = c.getBoundingClientRect(), st = getComputedStyle(c); h += r.height + (parseFloat(st.marginTop) + parseFloat(st.marginBottom)) * z0; }
+  // (the track lists under the decks stretch to fill what's left: they count as at least LIST_MIN tall)
+  const LIST_MIN = 170;
+  let h = 0; for (const c of m.children) {
+    if (c.hidden || getComputedStyle(c).display === "none") continue;
+    const r = c.getBoundingClientRect(), st = getComputedStyle(c);
+    let ch = r.height;
+    // (each column's own content, not the stretched row: a deck adds up its parts, its list counted at LIST_MIN)
+    if (c.classList.contains("mx-grid")) ch = Math.max(...[...c.children].map(x => {
+      if (!x.classList.contains("tt")) return x.getBoundingClientRect().height;
+      let y = 0; for (const k of x.children) { const kr = k.getBoundingClientRect(), ks = getComputedStyle(k), l = k.querySelector(".mx-brl"); y += kr.height + (parseFloat(ks.marginTop) + parseFloat(ks.marginBottom)) * z0 - (l ? l.getBoundingClientRect().height - LIST_MIN * z0 : 0); }
+      return y;
+    }));
+    h += ch + (parseFloat(st.marginTop) + parseFloat(st.marginBottom)) * z0;
+  }
   const full = h / z0, avail = m.clientHeight - pad - 2;
   const z = Math.max(0.4, Math.min(1, avail / full));
   if (Math.abs(z - z0) > 0.005) m.style.setProperty("--fz", z.toFixed(3));
