@@ -31,7 +31,7 @@ export function makeWav({ bpm, secs, first = 0.5, pitch = 220 }) {
 // faults for the next part-way-in reloads of converted streams (set by a scenario):
 //   fault.fail = n: answer the next n with 500; fault.cut = n: cut the next n off after a second;
 //   fault.slow = ms: wait that long before answering
-export const fault = { fail: 0, cut: 0, slow: 0 };
+export const fault = { fail: 0, cut: 0, slow: 0, slowAll: 0 };
 export function startServer({ port = 8765, tracks }) {
   const wavs = new Map(tracks.map(t => [t.Id, makeWav(t.audio)]));
   const live = new Set(tracks.filter(t => t.audio.live).map(t => t.Id)), mp3s = new Map();
@@ -59,6 +59,7 @@ export function startServer({ port = 8765, tracks }) {
           const mp3 = mp3s.get(key);
           if (st > 0 && fault.fail > 0) { fault.fail--; res.writeHead(500, { "Access-Control-Allow-Origin": "*" }); return res.end(); }
           const cut = st > 0 && fault.cut > 0 ? (fault.cut--, Date.now() + 1000) : 0;
+          if (fault.slowAll && !req._slowed) { req._slowed = true; return setTimeout(() => srv.emit("request", req, res), fault.slowAll); }
           if (st > 0 && fault.slow && !req._slowed) { req._slowed = true; return setTimeout(() => srv.emit("request", req, res), fault.slow); }
           res.writeHead(200, { "Content-Type": "audio/mpeg", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-cache" });
           // about 4x real time, like the seedbox on a good day

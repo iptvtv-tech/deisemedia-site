@@ -2085,8 +2085,9 @@ decks.forEach(d => d.addEventListener("loadedmetadata", () => fixOff(d)));
 const inCopy = (d, secs) => { const off = +d.dataset.off || 0; return !live(d) && d.seekable?.length && secs >= off ? secs - off : null; };
 function seekTo(secs) {
   const t = now(); if (!t) return;
-  autoSeek(audio);
-  secs = Math.max(0, secs);
+  // (during a mix only the playing record moves; the mix carries on)
+  if (fading?.timer && !fading.manual) return seekDeck(audio, secs);
+  secs = Math.max(0, autoSeek(audio, secs));
   noBeat();
   const c = inCopy(audio, secs);
   if (c != null) { audio.currentTime = c; return; }
@@ -2097,7 +2098,7 @@ function seekTo(secs) {
 // Move one deck's record (the DJ decks): the other deck is left alone
 function seekDeck(d, secs) {
   const t = trackOn(d); if (!t) return;
-  autoSeek(d);
+  secs = autoSeek(d, secs);
   secs = Math.max(0, Math.min(secs, (deckLen(d) || secs + 1) - 0.5));
   if (d === audio) noBeat();
   const c = inCopy(d, secs);
@@ -2110,22 +2111,24 @@ function seekDeck(d, secs) {
   d.addEventListener("playing", () => { d._seeking = false; }, { once: true });
   setTimeout(() => { d._seeking = false; }, 8000);
 }
-// A seek on a deck while the Auto DJ is in charge (owner, 21 Dec: skipping or scrubbing through a record
-// in Auto caused problems: the running mix carried on by the clock, its beat lock saw the jump as drift and
-// echoed a record out, and an old plan stayed in place):
-//  - during a mix, on the new record: the mix finishes in about a second and the new record plays on
-//  - during a mix, on the old record: the mix is called off: the old record is on air again, the new one
-//    goes back to wait on the spare deck at its start point
-//  - otherwise the next mix is planned again from the new place
-function autoSeek(d) {
-  if (!mixer.on || handMix()) return;
+// A seek on a deck while the Auto DJ is in charge. During a mix (owner, 21 Dec: scrubbing half way
+// through a record "skipped in the middle of a good mix"): the moved record jumps by whole bars, so it stays
+// on the beat, and the mix carries on as planned; its beat lock is told about the jump. Otherwise the next
+// mix is planned again from the new place. Returns where the deck should go.
+function autoSeek(d, secs) {
+  if (!mixer.on || handMix()) return secs;
   noBeat();
-  if (fading?.timer && !fading.manual) {
-    mixer.riser(0);
-    if (d === audio) { if (!fading.hurry) fading.hurry = { k: fading.k || 0, t: performance.now(), ms: 1000 }; return; }
-    if (d === fading.from) return callOffMix();
+  const fp = fading?.p;
+  if (fading?.timer && !fading.manual && (d === fading.from || d === fading.to) && secs != null) {
+    const f = trackOn(d)?.f, bar = f?.bpm && DJ.synced(f) ? 240 / f.bpm : 0;
+    let dt = secs - pos(d);
+    if (bar) dt = Math.round(dt / bar) * bar;
+    if (fp && fp.rate) { if (d === fading.from) fp.shift = (fp.shift || 0) - dt; else fp.shift = (fp.shift || 0) + dt / fp.rate; }
+    lastWhy = d === fading.from ? "the old record was moved; the mix carries on" : "the new record was moved; the mix carries on";
+    return Math.max(0, pos(d) + dt);
   }
   if (!fading) plan = null;
+  return secs;
 }
 function callOffMix() {
   const old = fading.from, nu = audio, p = plan;
@@ -2215,7 +2218,7 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
       // effects now and then, not on every mix (owner, 21 Dec): a long dance-floor blend gets the echo-out and
       // sweep when the last two long blends had none
       if (p?.spec && p.bars >= 16 && (DJ.isFloor(trackOn(from)) || DJ.isFloor(trackOn(d)))) { mix.fx = sinceFx >= 2; sinceFx = mix.fx ? 0 : sinceFx + 1; }
-      fading = { from, to: d, until: performance.now() + secs * 1000, hurry: null, timer: setInterval(() => {
+      fading = { from, to: d, p, until: performance.now() + secs * 1000, hurry: null, timer: setInterval(() => {
         // (a seek on the new record during the mix: the rest of the mix is done in about a second)
         const h = fading?.hurry, tn = performance.now();
         const k = h ? Math.min(1, h.k + (1 - h.k) * (tn - h.t) / h.ms) : Math.min(1, (tn - t0) / (secs * 1000));
@@ -2247,6 +2250,8 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
       let nudgeEnd = 0, badSince = 0;
       const lock = setInterval(() => {
         if (audio !== d || !fading || fading.from !== from || from.paused || !from.src || d.dataset.hand) return clearInterval(lock);
+        // (a record being reloaded part-way in after a move: wait for it)
+        if (d._seeking || from._seeking) { badSince = 0; return; }
         const base = p.rate * p.k;
         const e = pos(d) - (p.startB + p.rate * (pos(from) + (p.shift || 0) - p.at));
         const tnow = performance.now();
