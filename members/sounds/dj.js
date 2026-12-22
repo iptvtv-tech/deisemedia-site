@@ -337,6 +337,9 @@ export function pick(prev, cands, ctx) {
   for (const c of cands) {
     if (!c?.f?.bpm || c.f.skip) continue;
     if ((c.secs || 0) > MAX_SECS) continue;
+    // the same record under another spelling (owner's log, 22 Dec: "Veridis Quo" straight into "VERDIS QUO"):
+    // same artist, same length and tempo as the one before
+    if (prev?.f?.bpm && ctx.artistKey(c) === ctx.artistKey(prev) && Math.abs((c.secs || 0) - (prev.secs || 0)) < 3 && Math.abs(c.f.bpm - prev.f.bpm) < 1.5) continue;
     // interludes and skits (under 2 minutes) only when nothing else is left (owner, 20 Dec)
     const short = (c.secs || c.f.len || 999) < MIN_SECS;
     const st = stylesOf(c);

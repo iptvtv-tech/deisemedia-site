@@ -1840,6 +1840,7 @@ function beatPlan() {
 // mix-in cue or the first bar of its intro. Records that can't be blended (keys clash, tempos 8% or more
 // apart, a drifting beat, styles too far apart) change without an overlap: a breakdown drop when the old
 // record has a breakdown near its end, a filter sweep, or an echo-out; a cut only for a big planned jump.
+const RISER_ON = false;
 let lastJumpAt = 0, nolapPick = {};
 const fadeLeft = () => fading?.until ? Math.max(0, (fading.until - performance.now()) / 1000) * (audio.playbackRate || 1) : 0;
 function specPlan(a, b) {
@@ -1930,8 +1931,10 @@ function specPlan(a, b) {
     const bass = DJ.bassMove({ bars, move, keyKind: pl.key?.kind, lift: pl.lift, half: pl.m !== 1,
       dropsB: (fb.sec?.d || []).map(n => (n - startBarB) / bars),
       aBass: s => onAt(LA, atA + s * lenA), bBass: s => onAt(LB, startB + s * bars * barB) });
-    // a Riser up to the drop (only before a bass drop, never two mixes running)
-    const riser = DJ.riserFor({ bars, bass, last: lastRiser });
+    // a Riser up to the drop (only before a bass drop, never two mixes running). Off since 22 Dec (owner:
+    // "drop the riser", 8 of 10 riser mixes 👎): energy-lift mixes still show "an energy lift" and bass
+    // "drop" in the log, so they can be compared with the riser ones. RISER_ON brings it back.
+    const riser = RISER_ON ? DJ.riserFor({ bars, bass, last: lastRiser }) : null;
     Object.assign(plan, { ok: true, spec: pl, at: atA, barA, end, len: lenA, bars, startB, rate: pl.rate, style: move, ease, why, bass, riser, loop, over: loop ? loop.over : 0 });
     return plan;
   }
@@ -3855,12 +3858,12 @@ onDeck("ended", async () => {
 // A converted stream that fails (the busy server refused it or cut it off, most often right after a
 // move part-way in: owner, 21 Dec, scrubbing skipped to the next record) is asked for again from where
 // it was, up to 3 times a minute, instead of counting as a broken record
-function retryLoad(d) {
+function retryLoad(d, quiet = false) {
   const t = trackOn(d); if (!t || !d.dataset.tid || !d.getAttribute("src")) return false;
   const nowT = Date.now(), r = d._retry && d._retry.id === t.id && nowT - d._retry.t0 < 60e3 ? d._retry : (d._retry = { id: t.id, t0: nowT, n: 0 });
   if (r.n >= 3) { if (d === audio) logNote(t, null, "skip", "the stream failed 3 times in a minute"); return false; }
   r.n++;
-  logNote(t, null, "retry", `the stream stopped (error ${d.error?.code || "?"}${d === audio ? "" : ", waiting deck"}); asked again from ${Math.round(pos(d))} s`);
+  if (!quiet) logNote(t, null, "retry", `the stream stopped (error ${d.error?.code || "?"}${d === audio ? "" : ", waiting deck"}); asked again from ${Math.round(pos(d))} s`);
   const at0 = pos(d), was = d._seeking || !d.paused || d === audio, rate = d.playbackRate, hand = d.dataset.hand;
   d._seeking = true;
   setTimeout(() => {
@@ -3884,7 +3887,17 @@ setInterval(() => {
     if (!d._still || Math.abs(ct - d._still.ct) > 0.05) { d._still = { ct, t: Date.now() }; continue; }
     if (Date.now() - d._still.t < 10000) continue;
     d._still = null;
-    if (trackOn(d)) { logNote(trackOn(d), null, "retry", `the stream stalled at ${Math.round(pos(d))} s`); retryLoad(d); }
+    const t = trackOn(d); if (!t) continue;
+    // a record that never got going (still at the start after two tries, owner's log 22 Dec: Bee Gees stuck
+    // at 0 s) or that keeps failing is skipped, so the music goes on
+    const tries = d._retry?.id === t.id ? d._retry.n : 0;
+    if (d === audio && (pos(d) < 2 && tries >= 2 || tries >= 3)) {
+      logNote(t, queue[at + 1], "skip", `the stream wouldn't start (stalled at ${Math.round(pos(d))} s after ${tries} tries), so the next record`);
+      if (at + 1 < queue.length) goTo(at + 1);
+      continue;
+    }
+    logNote(t, null, "retry", `the stream stalled at ${Math.round(pos(d))} s; asked again`);
+    retryLoad(d, true);
   }
 }, 2000);
 // the spare deck failing to load is fine: the next song then loads the ordinary way (unless it was
