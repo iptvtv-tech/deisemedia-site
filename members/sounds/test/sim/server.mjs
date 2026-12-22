@@ -69,7 +69,7 @@ export function startServer({ port = 8765, tracks }) {
           res.writeHead(200, { "Content-Type": "audio/mpeg", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-cache", ...(fault.guess ? { "Content-Length": mp3s.get(`${m[1]}@0`)?.length || mp3.length * 2 } : {}) });
           // about 4x real time, like the seedbox on a good day
           let i = 0; const step = 16000 * 4 / 4;
-          const tick = () => { if (res.destroyed) return; if (cut && Date.now() > cut) return res.destroy(); if (stall && i >= step * 2) return; if (i >= mp3.length) return res.end(); res.write(mp3.subarray(i, i + step)); i += step; setTimeout(tick, 250); };
+          const tick = () => { if (res.destroyed) return; if (cut && Date.now() > cut) return res.destroy(); if (stall && i >= step) return; if (i >= mp3.length) return res.end(); res.write(mp3.subarray(i, i + step)); i += step; setTimeout(tick, 250); };
           return tick();
         }
         const r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || "");

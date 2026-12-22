@@ -679,6 +679,23 @@ const SCENARIOS = {
     check(log.some(w => /stalled/.test(w)), `logged (${log.join(" | ")})`, log);
     return s;
   },
+  // a record that never gets going (owner's log, 22 Dec: Bee Gees stuck at 0 s, asked again and again):
+  // after two tries it is skipped and the next record plays
+  async stallStart(b) {
+    const s = await page(b, SETS.live, { phone: true });
+    await sleep(1500);
+    fault.stall = 20;
+    try {
+      await s.p.evaluate(() => deiseTest.reloadAt(0)); await sleep(1000);
+      const i = await until(s, i => i.at === 1, 60000, "the next record");
+      fault.stall = 0;
+      await sleep(4000);
+      const j = await s.info(), log = await s.p.evaluate(() => deiseTest.log().map(e => `${e.move}: ${e.why}`));
+      check(j.at >= 1 && !j.decks[j.onAir].paused, `skipped to the next record and playing (${j.at})`, j);
+      check(log.some(w => /wouldn't start/.test(w)) && !log.some(w => /stopped \(error/.test(w)), `logged once per try (${log.join(" | ")})`, log);
+      return s;
+    } finally { fault.stall = 0; }
+  },
   // Blend on this iPhone: both decks go through the sound graph and the jukebox blends
   async phoneBlend(b) {
     const s = await page(b, SETS.plain, { phone: true, ls: { "deise-phoneblend": "on", "deise-xfade": "8", "deise-xfade-auto": "1" } });
@@ -803,8 +820,9 @@ const SCENARIOS = {
   async riser(b) {
     const s = await page(b, SETS.drop);
     const i0 = await until(s, i => i.plan?.ok, 15000, "a plan");
-    check(i0.plan.riser && i0.plan.riser.to > i0.plan.riser.from, "a riser in the plan", i0);
-    check(/riser/.test(i0.note), "the note says so", i0);
+    // (the riser is off since 22 Dec, owner: "drop the riser"; the energy-lift mix still comes, without it)
+    check(!i0.plan.riser, `no riser in the plan (${i0.plan.why})`, i0);
+    check(!/riser/.test(i0.note), "the note doesn't mention a riser", i0);
     await toMix(s);
     await until(s, i => !i.fading, 80000, "the mix to finish");
     return s;
