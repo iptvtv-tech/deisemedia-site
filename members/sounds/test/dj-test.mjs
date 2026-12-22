@@ -104,7 +104,7 @@ for (let run = 0; run < 1000; run++) {
         check(Math.abs(t.f.bpm * p.rate / (seq[i - 1].f.bpm * p.m) - 1) < 1e-9, "rate puts the new song on the old tempo");
       } else {
         counts[p.type === "nolap" ? "nolap" : p.type]++;
-        if (p.type === "cut") check(p.jump && Math.abs(p.lift) >= 2, "a cut only for a big jump in energy");
+        check(p.type !== "cut", "no hard cuts");
         check((p.key.s === 0 && p.m !== 1) || p.gap > 0.08 || p.style === 0, "no-overlap transition without a reason");
       }
     }
