@@ -374,7 +374,10 @@ export function pick(prev, cands, ctx) {
       // a pairing you clearly didn't like waits until only the loosest tiers are left
       && (ti >= 4 || x.p.L > -0.6));
     if (!ok.length) continue;
-    let best = ok.reduce((b, x) => x.score > b.score ? x : b);
+    // within a tier, songs within 6% of the tempo come first (owner's logs, 22 Dec: pairs 7-9% apart were
+    // 👎 even eased, 5-6% were 👍); 6-8% only when the tier has nothing closer
+    const near = ok.filter(x => x.p.gap <= 0.06);
+    let best = (near.length ? near : ok).reduce((b, x) => x.score > b.score ? x : b);
     // two styles that aren't neighbours: a bridge first (a song that neighbours both), if there is one
     let bridge = false;
     if (prev && best.p.S < 0.7) {
