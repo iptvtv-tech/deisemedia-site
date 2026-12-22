@@ -301,7 +301,10 @@ export function parts(prev, c, ctx) {
   // the set's home style (where the mix started): every song must suit it too, so the mix can't drift
   // away one neighbour at a time (owner, 20 Dec: Daft Punk -> A-ha -> David Holmes -> Eric Clapton)
   const Hm = ctx.home?.length ? styleRel(ctx.home, stylesOf(c)) : 1;
-  return { K: ks.s, T, E, S, H: Hm, gap: tg.gap, de: Math.abs(energyOf(c) - ctx.energy) };
+  // the same kind of beat: machine-steady with machine-steady, live drums with live drums (owner's log,
+  // 22 Dec: most 👎 were a steady house record meeting a live-drummed funk or rock one, or back)
+  const B = !prev?.f?.bpm || steadyFor(prev) === steadyFor(c) ? 1 : 0;
+  return { K: ks.s, T, E, S, H: Hm, B, gap: tg.gap, de: Math.abs(energyOf(c) - ctx.energy) };
 }
 // how much the listener's lessons count against the rules (a liked pairing is worth about a key step)
 export const W_LEARN = 0.3;
@@ -350,22 +353,24 @@ export function pick(prev, cands, ctx) {
   // tiers: [song window, artist rule, least style match, energy rule, key rule, untagged allowed].
   // The style is kept longest (owner, 20 Dec): a looser key goes first, then energy, then the artist
   // rule; only then a related style (a bridge is found below), and last of all anything at all.
-  // Tiers 0-2 also keep the tempo within 8% (half/double time where the styles allow it), and songs
-  // under 2 minutes wait until tier 5.
+  // Tiers 0-4 also keep the tempo within 8% (half/double time where the styles allow it; owner's log,
+  // 22 Dec: a 12% jump was 👎), tier 5 within 15%; tiers 0-2 the same kind of beat (steady or live
+  // drums); songs under 2 minutes and big jumps only in the last two tiers.
   const tiers = [
-    [3 * H, true, 0.7, true, true, false],
-    [3 * H, true, 0.7, true, false, false],
-    [3 * H, true, 0.7, false, false, false],
-    [3 * H, false, 0.7, false, false, false],
-    [3 * H, true, 0.3, false, false, false],
-    [3 * H, false, 0, false, false, true],
-    [1 * H, false, 0, false, false, true],
+    [3 * H, true, 0.7, true, true, false, 0.08],
+    [3 * H, true, 0.7, true, false, false, 0.08],
+    [3 * H, true, 0.7, false, false, false, 0.08],
+    [3 * H, false, 0.7, false, false, false, 0.08],
+    [3 * H, true, 0.3, false, false, false, 0.08],
+    [3 * H, false, 0.3, false, false, false, 0.15],
+    [3 * H, false, 0, false, false, true, 9],
+    [1 * H, false, 0, false, false, true, 9],
   ];
   for (let ti = 0; ti < tiers.length; ti++) {
-    const [win, artistRule, styleMin, energyRule, keyRule, untaggedOk] = tiers[ti];
+    const [win, artistRule, styleMin, energyRule, keyRule, untaggedOk, gapMax] = tiers[ti], last = ti >= tiers.length - 2;
     const ok = pool.filter(x => !recentSong(x.k, win) && (!artistRule || !recentArtist(x.a, 30 * 60e3))
-      && x.p.S >= styleMin && x.p.H >= styleMin && (ti >= 3 || x.p.gap <= 0.08) && (ti >= 5 || !x.short) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
-      && (untaggedOk || x.tagged || ctx.untagged === "play") && (!big(x) || ti >= 5)
+      && x.p.S >= styleMin && x.p.H >= styleMin && x.p.gap <= gapMax && (ti >= 3 || x.p.B) && (last || !x.short) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
+      && (untaggedOk || x.tagged || ctx.untagged === "play") && (!big(x) || last)
       // a pairing you clearly didn't like waits until only the loosest tiers are left
       && (ti >= 4 || x.p.L > -0.6));
     if (!ok.length) continue;
