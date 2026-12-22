@@ -619,6 +619,36 @@ const SCENARIOS = {
       return s;
     } finally { fault.whole = false; }
   },
+  // the other side of phoneLock: a converted stream reloaded part-way in whose length the phone guesses as
+  // the whole song's must stay where it was asked to start (not jump on by the same again)
+  async phoneGuess(b) {
+    fault.guess = true;
+    try {
+      const s = await page(b, SETS.live, { phone: true });
+      await sleep(1500);
+      await s.p.evaluate(() => deiseTest.reloadAt(60)); await sleep(3000);
+      const p1 = await s.p.evaluate(() => deiseTest.pos()), i = await s.info(), d = i.decks[i.onAir];
+      check(i.at === 0 && Math.abs(p1 - 62.5) < 3 && d.ct < 10, `converted stream stays at 1:00 (${p1.toFixed(1)}, file at ${d.ct?.toFixed(1)})`, i);
+      return s;
+    } finally { fault.guess = false; }
+  },
+  // owner, 22 Dec: on a phone with blending on, the Auto DJ "is skipping and didn't do the first mix".
+  // Converted records with a guessed length, moved on near the end: the next record must come in as a mix
+  async phoneAutoLive(b) {
+    fault.guess = true;
+    try {
+      const s = await page(b, SETS.live, { phone: true, ls: { "deise-phoneblend": "on", "deise-xfade-auto": "1" } });
+      await s.p.tap("body").catch(() => s.p.mouse.click(5, 5)); await sleep(1500);
+      const L = await s.p.evaluate(() => deiseTest.dur());
+      await s.p.evaluate(L => deiseTest.seekTo(L - 75), L); await sleep(2000);
+      const i0 = await s.info();
+      check(Math.abs(i0.decks[i0.onAir].pos - (L - 73)) < 4, `moved near the end (${i0.decks[i0.onAir].pos.toFixed(1)} of ${L.toFixed(0)})`, i0);
+      const i1 = await until(s, i => i.at === 1, 90000, "the next record");
+      const done = await until(s, i => !i.fading, 60000, "the mix to finish");
+      check(done.at === 1 && !/fade/.test(done.lastMove), `the next record came in as a mix (${done.lastMove}: ${done.lastWhy})`, done);
+      return s;
+    } finally { fault.guess = false; }
+  },
   // Blend on this iPhone: both decks go through the sound graph and the jukebox blends
   async phoneBlend(b) {
     const s = await page(b, SETS.plain, { phone: true, ls: { "deise-phoneblend": "on", "deise-xfade": "8", "deise-xfade-auto": "1" } });

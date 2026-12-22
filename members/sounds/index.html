@@ -2087,14 +2087,22 @@ function loadDeck(d, t, start = 0) {
 // whole file instead (it ignores StartTimeTicks for files it plays as they are), the offset is dropped
 // and the file is moved on to that place itself (owner, 21 Dec: on a phone, locking the screen cut the
 // stream, the page asked for it again from where it was, got the whole file and the record started over).
+// Only a record that comes as a whole file (it can be moved about all the way to its end, now or when it
+// was loaded from its start) is treated so: a converted stream whose length a phone only guesses keeps
+// its `off` (it used to lose it, so the Auto DJ thought it was near the start, planned the mix too late
+// and the record ran out: a jump to the next one).
 function fixOff(d) {
-  const off = +d.dataset.off || 0, L = trackOn(d)?.secs;
+  const off = +d.dataset.off || 0, t = trackOn(d), L = t?.secs, sk = d.seekable?.length ? d.seekable.end(d.seekable.length - 1) : 0;
+  if (t && !off && L && isFinite(d.duration) && Math.abs(d.duration - L) < 3 && sk > d.duration - 2) t._whole = true;
   if (!(off > 0 && isFinite(d.duration) && L && d.duration > L - off + 5)) return;
+  // (a stream the phone can't move about in, with a guessed length, is the rest of the song from `off`)
+  if (!t._whole && !(sk > d.duration - 2)) return;
   d.dataset.off = "0";
-  if (d.seekable?.length && d.seekable.end(d.seekable.length - 1) > off + 1) try { d.currentTime = off; } catch {}
+  if (sk > off + 1) try { d.currentTime = off; } catch {}
 }
 decks.forEach(d => d.addEventListener("loadedmetadata", () => fixOff(d)));
-const inCopy = (d, secs) => { const off = +d.dataset.off || 0; return !live(d) && d.seekable?.length && secs >= off ? secs - off : null; };
+// (only where the copy can really be moved to: a stream with a guessed length can't jump past what has come)
+const inCopy = (d, secs) => { const off = +d.dataset.off || 0, sk = d.seekable; return !live(d) && sk?.length && secs >= off && sk.end(sk.length - 1) >= secs - off ? secs - off : null; };
 function seekTo(secs) {
   const t = now(); if (!t) return;
   // (during a mix only the playing record moves; the mix carries on)
