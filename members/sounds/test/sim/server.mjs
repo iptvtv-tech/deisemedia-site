@@ -31,7 +31,9 @@ export function makeWav({ bpm, secs, first = 0.5, pitch = 220 }) {
 // faults for the next part-way-in reloads of converted streams (set by a scenario):
 //   fault.fail = n: answer the next n with 500; fault.cut = n: cut the next n off after a second;
 //   fault.slow = ms: wait that long before answering
-export const fault = { fail: 0, cut: 0, slow: 0, slowAll: 0 };
+//   fault.whole = true: files played as they are come whole, from the start, whatever StartTimeTicks says
+//   (as the real Jellyfin does)
+export const fault = { fail: 0, cut: 0, slow: 0, slowAll: 0, whole: false };
 export function startServer({ port = 8765, tracks }) {
   const wavs = new Map(tracks.map(t => [t.Id, makeWav(t.audio)]));
   const live = new Set(tracks.filter(t => t.audio.live).map(t => t.Id)), mp3s = new Map();
@@ -46,7 +48,7 @@ export function startServer({ port = 8765, tracks }) {
         let buf = wavs.get(decodeURIComponent(m[1])); if (!buf) { res.writeHead(404); return res.end(); }
         // a stream that starts part-way in (as Jellyfin sends when the page asks for StartTimeTicks)
         const st = +(u.searchParams.get("StartTimeTicks") || 0) / 1e7;
-        if (st > 0) {
+        if (st > 0 && !(fault.whole && !live.has(decodeURIComponent(m[1])))) {
           const off = 44 + 2 * Math.floor(st * SR), body = buf.subarray(Math.min(buf.length, off)), head = Buffer.from(buf.subarray(0, 44));
           head.writeUInt32LE(36 + body.length, 4); head.writeUInt32LE(body.length, 40);
           buf = Buffer.concat([head, body]);

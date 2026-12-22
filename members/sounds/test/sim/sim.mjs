@@ -604,6 +604,21 @@ const SCENARIOS = {
     check(i3.at === 0 && Math.abs(p3 - 21.5) < 2.5, `seek back before the copy's start reloads (${p3.toFixed(1)})`, i3);
     return s;
   },
+  // iPhone, screen locked (owner, 21 Dec: "when phone locked the track restarts itself"): the lock cuts the
+  // stream, the page asks for it again from where it was, and the server sends a file it plays as it is
+  // whole, from the start. The record must carry on from where it was, not start over.
+  async phoneLock(b) {
+    fault.whole = true;
+    try {
+      const s = await page(b, SETS.plain, { phone: true });
+      await s.p.evaluate(() => deiseTest.seekTo(70)); await sleep(2000);
+      const p0 = await s.p.evaluate(() => deiseTest.pos());
+      await s.p.evaluate(() => deiseTest.retry()); await sleep(3000);
+      const p1 = await s.p.evaluate(() => deiseTest.pos()), i = await s.info(), d = i.decks[i.onAir];
+      check(i.at === 0 && !d.paused && Math.abs(p1 - (p0 + 3)) < 3 && d.ct > 60, `same record carries on from ${p0.toFixed(1)} (now ${p1.toFixed(1)}, file at ${d.ct?.toFixed(1)})`, i);
+      return s;
+    } finally { fault.whole = false; }
+  },
   // Blend on this iPhone: both decks go through the sound graph and the jukebox blends
   async phoneBlend(b) {
     const s = await page(b, SETS.plain, { phone: true, ls: { "deise-phoneblend": "on", "deise-xfade": "8", "deise-xfade-auto": "1" } });

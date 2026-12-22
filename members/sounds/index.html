@@ -2084,10 +2084,14 @@ function loadDeck(d, t, start = 0) {
 // A deck reloaded part-way in (StartTimeTicks) holds the rest of the song from `off`. Phones (Safari
 // guesses a length for the converted stream) can then report a finite length: a later seek must move
 // within that copy (secs - off), and only reload to go back before its start. If the server sent the
-// whole file instead (it ignores StartTimeTicks for files it plays as they are), the offset is dropped.
+// whole file instead (it ignores StartTimeTicks for files it plays as they are), the offset is dropped
+// and the file is moved on to that place itself (owner, 21 Dec: on a phone, locking the screen cut the
+// stream, the page asked for it again from where it was, got the whole file and the record started over).
 function fixOff(d) {
   const off = +d.dataset.off || 0, L = trackOn(d)?.secs;
-  if (off > 0 && isFinite(d.duration) && L && d.duration > L - off + 5) d.dataset.off = "0";
+  if (!(off > 0 && isFinite(d.duration) && L && d.duration > L - off + 5)) return;
+  d.dataset.off = "0";
+  if (d.seekable?.length && d.seekable.end(d.seekable.length - 1) > off + 1) try { d.currentTime = off; } catch {}
 }
 decks.forEach(d => d.addEventListener("loadedmetadata", () => fixOff(d)));
 const inCopy = (d, secs) => { const off = +d.dataset.off || 0; return !live(d) && d.seekable?.length && secs >= off ? secs - off : null; };
@@ -3736,11 +3740,11 @@ if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = {
   seek: (s, secs) => seekDeck(decks[s], secs), next: () => goTo(at + 1),
   hot: (s, n) => hotPress(s, n), hotClear: (s, n) => hotClear(s, n), loop: (s, bars) => loopPress(s, bars), jump: (s, dir) => jumpPress(s, dir), hear: () => $("mxhear").click(),
   log: () => mixLog, openLog: () => $("mxlogb").click(), vote: (i, v) => document.querySelector(`#mxll [data-vote="${i}"][data-v="${v}"]`)?.click(),
-  rec: () => $("mxrec").click(), recOut: () => $("mxrecout").innerHTML, recList: () => recList, cue: s => document.querySelector(`#mixer [data-pfl="${s}"]`).click(), cueOn: s => mixer.cueOn(s), lessons: () => learner.lessons, learnFit: (i, j) => learnFit(queue[i], queue[j]), start: s => document.querySelector(`#mixer [data-ss="${s}"]`).click(), inPick: () => inPick, waiting: s => !!waitingOn(s), mixerOn: () => mixer.on, reloadAt: secs => { loadDeck(audio, now(), secs); audio.play().catch(() => {}); }, seekTo: secs => seekTo(secs), pos: () => pos(), dur: () => dur(), canFade: () => canFade, hooked: () => decks.map(d => hooked.has(d)), vol: s => decks[s].volume, split: () => $("phsplit").click(), splitOn: () => mixer.splitOn, splitLevels: () => mixer.splitLevels(), fader: (s, v) => { const f = document.querySelector(`#mixer input[data-k="fader"][data-s="${s}"]`); if (f) { f.value = v; f.dispatchEvent(new Event("input", { bubbles: true })); } return !!f; }, full: () => document.fullscreenElement?.id || "",
+  rec: () => $("mxrec").click(), recOut: () => $("mxrecout").innerHTML, recList: () => recList, cue: s => document.querySelector(`#mixer [data-pfl="${s}"]`).click(), cueOn: s => mixer.cueOn(s), lessons: () => learner.lessons, learnFit: (i, j) => learnFit(queue[i], queue[j]), start: s => document.querySelector(`#mixer [data-ss="${s}"]`).click(), inPick: () => inPick, waiting: s => !!waitingOn(s), mixerOn: () => mixer.on, reloadAt: secs => { loadDeck(audio, now(), secs); audio.play().catch(() => {}); }, retry: () => retryLoad(audio), seekTo: secs => seekTo(secs), pos: () => pos(), dur: () => dur(), canFade: () => canFade, hooked: () => decks.map(d => hooked.has(d)), vol: s => decks[s].volume, split: () => $("phsplit").click(), splitOn: () => mixer.splitOn, splitLevels: () => mixer.splitLevels(), fader: (s, v) => { const f = document.querySelector(`#mixer input[data-k="fader"][data-s="${s}"]`); if (f) { f.value = v; f.dispatchEvent(new Event("input", { bubbles: true })); } return !!f; }, full: () => document.fullscreenElement?.id || "",
   midiMap: () => midiMap, openMidi: () => $("mxmidi").click(), learn: () => $("mxlearn").click(),
   mode: () => mixMode, hotcues: s => hotOf(trackOn(decks[s])), loopOf: s => decks[s]._loop || null,
   info: () => ({ at, onAir: decks.indexOf(audio), fading: !!fading, plan: plan && { ok: plan.ok, at: plan.at, startB: plan.startB, len: plan.len, bars: plan.bars, style: plan.style, loop: plan.loop, riser: plan.riser, over: plan.over, why: plan.why }, lastMove, lastWhy, curve: mixer.curveNow, x: mixer.x,
-    decks: decks.map(d => ({ tid: d.dataset.tid || null, pos: pos(d), paused: d.paused, rate: d.playbackRate })), note: $("mxnote").textContent, msg: $("mxmsg").hidden ? "" : $("mxmsg").textContent }),
+    decks: decks.map(d => ({ tid: d.dataset.tid || null, pos: pos(d), ct: d.currentTime, paused: d.paused, rate: d.playbackRate })), note: $("mxnote").textContent, msg: $("mxmsg").hidden ? "" : $("mxmsg").textContent }),
 };
 $("mxflat").addEventListener("click", () => decks.forEach((d, s) => ["lo", "mid", "hi", "filt"].forEach(k => mixer.knob(s, k, 0))));
 if (mixMode !== "off" && canMix()) addEventListener("pointerdown", () => { if (!decksShown) openMixer(true); }, { once: true });
