@@ -33,7 +33,8 @@ export function makeWav({ bpm, secs, first = 0.5, pitch = 220 }) {
 //   fault.slow = ms: wait that long before answering
 //   fault.whole = true: files played as they are come whole, from the start, whatever StartTimeTicks says
 //   (as the real Jellyfin does)
-export const fault = { fail: 0, cut: 0, slow: 0, slowAll: 0, whole: false };
+//   fault.guess = true: a converted stream claims the whole song's length (a phone guessing it), even part-way in
+export const fault = { fail: 0, cut: 0, slow: 0, slowAll: 0, whole: false, guess: false };
 export function startServer({ port = 8765, tracks }) {
   const wavs = new Map(tracks.map(t => [t.Id, makeWav(t.audio)]));
   const live = new Set(tracks.filter(t => t.audio.live).map(t => t.Id)), mp3s = new Map();
@@ -63,7 +64,7 @@ export function startServer({ port = 8765, tracks }) {
           const cut = st > 0 && fault.cut > 0 ? (fault.cut--, Date.now() + 1000) : 0;
           if (fault.slowAll && !req._slowed) { req._slowed = true; return setTimeout(() => srv.emit("request", req, res), fault.slowAll); }
           if (st > 0 && fault.slow && !req._slowed) { req._slowed = true; return setTimeout(() => srv.emit("request", req, res), fault.slow); }
-          res.writeHead(200, { "Content-Type": "audio/mpeg", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-cache" });
+          res.writeHead(200, { "Content-Type": "audio/mpeg", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-cache", ...(fault.guess ? { "Content-Length": mp3s.get(`${m[1]}@0`)?.length || mp3.length * 2 } : {}) });
           // about 4x real time, like the seedbox on a good day
           let i = 0; const step = 16000 * 4 / 4;
           const tick = () => { if (res.destroyed) return; if (cut && Date.now() > cut) return res.destroy(); if (i >= mp3.length) return res.end(); res.write(mp3.subarray(i, i + step)); i += step; setTimeout(tick, 250); };
