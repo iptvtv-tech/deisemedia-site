@@ -198,20 +198,22 @@ export function plan(A, B, opts = {}) {
 //     aBass(s) / bBass(s): is each record's bass playing at share s of the blend (true/false, null = not known)
 // out: { at: share where the basses swap, bars: how long the swap takes (in bars), kind, why }
 export function bassMove({ bars = 32, move = "spec", keyKind = "", lift = 0, half = false, dropsB = [], aBass = () => null, bBass = () => null } = {}) {
-  const res = (at, len, kind, why) => ({ at, bars: Math.max(0.25, Math.min(len, bars / 4)), kind, why });
-  // key changes, half time and the drums-led blend: a quick, clean swap on the bar
-  if (move === "drums" || half || keyKind === "lift" || keyKind === "diag") return res(0.5, 1, "bar", "bass swapped on a bar (key or rhythm change)");
+  // (owner, 22 Dec: "the bass swap on the transitions are still too fast": every swap twice as long as
+  // before, and up to half the blend instead of a quarter)
+  const res = (at, len, kind, why) => ({ at, bars: Math.max(0.5, Math.min(len, bars / 2)), kind, why });
+  // key changes, half time and the drums-led blend: a clean swap over 2 bars
+  if (move === "drums" || half || keyKind === "lift" || keyKind === "diag") return res(0.5, 2, "bar", "bass swapped over 2 bars (key or rhythm change)");
   // the new record has a drop inside the blend: its bass slams in on that drop, as the record was made
   const near = dropsB.filter(x => x >= 0.3 && x <= 0.85).sort((x, y) => Math.abs(x - 0.5) - Math.abs(y - 0.5));
-  if (near.length) return res(near[0], 0.25, "drop", "bass drops in on the new record's drop");
+  if (near.length) return res(near[0], 1, "drop", "bass drops in on the new record's drop");
   // a big energy lift: a fast drop on the phrase in the middle
-  if (lift >= 2) return res(0.5, 0.25, "drop", "bass dropped fast for the energy lift");
+  if (lift >= 2) return res(0.5, 1, "drop", "bass dropped in over a bar for the energy lift");
   const at = s => [s - 0.05, s, s + 0.05].map(aBass), bt = s => [s - 0.05, s, s + 0.05].map(bBass);
   // the old record's bass has already gone (a breakdown or a bass-less outro): the new bass just comes in
-  if (at(0.5).every(v => v === false)) return res(0.5, 1, "gone", "the old record's bass had already stopped");
+  if (at(0.5).every(v => v === false)) return res(0.5, 2, "gone", "the old record's bass had already stopped");
   // both records rolling on a steady bassline: the classic long, slow bass fade
-  if (at(0.5).every(v => v === true) && bt(0.5).every(v => v === true)) return res(0.5, 4, "slow", "a slow bass fade (both basslines rolling)");
-  return res(0.5, 2, "even", "bass faded over 2 bars");
+  if (at(0.5).every(v => v === true) && bt(0.5).every(v => v === true)) return res(0.5, 8, "slow", "a slow bass fade over 8 bars (both basslines rolling)");
+  return res(0.5, 4, "even", "bass faded over 4 bars");
 }
 
 // ── a Riser before the drop (owner said go, 21 Dec) ──
