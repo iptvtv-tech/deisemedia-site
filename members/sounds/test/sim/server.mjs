@@ -34,7 +34,8 @@ export function makeWav({ bpm, secs, first = 0.5, pitch = 220 }) {
 //   fault.whole = true: files played as they are come whole, from the start, whatever StartTimeTicks says
 //   (as the real Jellyfin does)
 //   fault.guess = true: a converted stream claims the whole song's length (a phone guessing it), even part-way in
-export const fault = { fail: 0, cut: 0, slow: 0, slowAll: 0, whole: false, guess: false };
+//   fault.stall = n: the next n converted streams send a second of sound, then nothing more (connection left open)
+export const fault = { fail: 0, cut: 0, slow: 0, slowAll: 0, whole: false, guess: false, stall: 0 };
 export function startServer({ port = 8765, tracks }) {
   const wavs = new Map(tracks.map(t => [t.Id, makeWav(t.audio)]));
   const live = new Set(tracks.filter(t => t.audio.live).map(t => t.Id)), mp3s = new Map();
@@ -62,12 +63,13 @@ export function startServer({ port = 8765, tracks }) {
           const mp3 = mp3s.get(key);
           if (st > 0 && fault.fail > 0) { fault.fail--; res.writeHead(500, { "Access-Control-Allow-Origin": "*" }); return res.end(); }
           const cut = st > 0 && fault.cut > 0 ? (fault.cut--, Date.now() + 1000) : 0;
+          const stall = fault.stall > 0 ? (fault.stall--, true) : false;
           if (fault.slowAll && !req._slowed) { req._slowed = true; return setTimeout(() => srv.emit("request", req, res), fault.slowAll); }
           if (st > 0 && fault.slow && !req._slowed) { req._slowed = true; return setTimeout(() => srv.emit("request", req, res), fault.slow); }
           res.writeHead(200, { "Content-Type": "audio/mpeg", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-cache", ...(fault.guess ? { "Content-Length": mp3s.get(`${m[1]}@0`)?.length || mp3.length * 2 } : {}) });
           // about 4x real time, like the seedbox on a good day
           let i = 0; const step = 16000 * 4 / 4;
-          const tick = () => { if (res.destroyed) return; if (cut && Date.now() > cut) return res.destroy(); if (i >= mp3.length) return res.end(); res.write(mp3.subarray(i, i + step)); i += step; setTimeout(tick, 250); };
+          const tick = () => { if (res.destroyed) return; if (cut && Date.now() > cut) return res.destroy(); if (stall && i >= step * 2) return; if (i >= mp3.length) return res.end(); res.write(mp3.subarray(i, i + step)); i += step; setTimeout(tick, 250); };
           return tick();
         }
         const r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || "");

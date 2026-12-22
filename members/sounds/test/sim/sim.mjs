@@ -664,6 +664,21 @@ const SCENARIOS = {
     check(st.items.some(x => /straight on/.test(x)) && st.items.some(x => /asked again/.test(x)), `log tells what happened (${st.items.join(" | ")})`, st);
     return s;
   },
+  // a converted stream that stops arriving with no error (owner, 22 Dec: phone stuck at 0:01 on the next
+  // record, pause button showing): it is asked for again and plays on, and the log says so
+  async stall(b) {
+    const s = await page(b, SETS.live, { phone: true });
+    await sleep(1500);
+    fault.stall = 1;
+    await s.p.evaluate(() => deiseTest.reloadAt(60)); await sleep(4000);
+    const i0 = await s.info();
+    await sleep(14000);
+    fault.stall = 0;
+    const i = await s.info(), d = i.decks[i.onAir], log = await s.p.evaluate(() => deiseTest.log().map(e => e.why));
+    check(i.at === 0 && !d.paused && d.pos > 64, `stalled stream asked again and playing on (was ${i0.decks[i0.onAir].pos.toFixed(1)}, now ${d.pos.toFixed(1)})`, i);
+    check(log.some(w => /stalled/.test(w)), `logged (${log.join(" | ")})`, log);
+    return s;
+  },
   // Blend on this iPhone: both decks go through the sound graph and the jukebox blends
   async phoneBlend(b) {
     const s = await page(b, SETS.plain, { phone: true, ls: { "deise-phoneblend": "on", "deise-xfade": "8", "deise-xfade-auto": "1" } });
