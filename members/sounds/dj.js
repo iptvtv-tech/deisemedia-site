@@ -140,8 +140,7 @@ export const energyOf = t => t?.f?.e10 ?? byId.get(styleOf(t))?.e ?? 5;
 //   "echo"      echo-out: a 1-beat echo on the old song as its fader drops, the new one in clean on the 1
 //   "sweep"     filter sweep: high-pass up over 8 bars, cut to the new song on the 1
 //   "breakdown" fade the old song in its breakdown, new song in on its own
-//   "cut"       hard switch on the 1 (big planned energy changes only)
-// `opts.jumpOk`: a big jump (cut, or over 15% / unrelated styles) is allowed now (max once in 20 minutes)
+//   (a big jump, tempos over 15% apart or unrelated styles, is an echo-out: no hard cut)
 // `opts.lowPower`: phones: 8-bar blends at most
 export function plan(A, B, opts = {}) {
   const fa = A?.f, fb = B?.f;
@@ -153,7 +152,8 @@ export function plan(A, B, opts = {}) {
   const base = { key: ks, style: sr, gap: tg.gap, m: tg.m, lift };
   const nolap = (why, big = false) => {
     // big jumps: a cut when energy jumps a lot and a jump is allowed; otherwise the safe echo-out
-    if (big) return { ...base, type: opts.jumpOk && Math.abs(lift) >= 2 ? "cut" : "echo", bars: 0, why, jump: true };
+    // (no hard cut any more: owner, 22 Dec, 100 -> 127 BPM cut marked BAD; the echo-out is always used)
+    if (big) return { ...base, type: "echo", bars: 0, why, jump: true };
     return { ...base, type: "nolap", options: ["breakdown", "sweep", "echo"], bars: 0, why };
   };
   const unsynced = (f, which) => !f?.bpm ? `${which} song not measured` : `the beat in the ${which} song is too unclear to match`;
@@ -328,7 +328,8 @@ export function pick(prev, cands, ctx) {
   const recentSong = (k, win) => ctx.played.some(x => x.k === k && now - x.at < win);
   const recentArtist = (a, win) => a && ctx.played.some(x => x.a === a && now - x.at < win);
   const off = ctx.off || new Set();
-  const jumpOk = !ctx.lastJump || now - ctx.lastJump >= 20 * 60e3;
+  // a big jump (tempos over 15% apart, unrelated styles) only when nothing closer is left (owner, 22 Dec:
+  // Leftfield 100 -> Hot Chip 127 BPM as the first mix, BAD); it used to be allowed once in 20 minutes
   const pool = [];
   for (const c of cands) {
     if (!c?.f?.bpm || c.f.skip) continue;
@@ -364,7 +365,7 @@ export function pick(prev, cands, ctx) {
     const [win, artistRule, styleMin, energyRule, keyRule, untaggedOk] = tiers[ti];
     const ok = pool.filter(x => !recentSong(x.k, win) && (!artistRule || !recentArtist(x.a, 30 * 60e3))
       && x.p.S >= styleMin && x.p.H >= styleMin && (ti >= 3 || x.p.gap <= 0.08) && (ti >= 5 || !x.short) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
-      && (untaggedOk || x.tagged || ctx.untagged === "play") && (jumpOk || !big(x) || ti >= 5)
+      && (untaggedOk || x.tagged || ctx.untagged === "play") && (!big(x) || ti >= 5)
       // a pairing you clearly didn't like waits until only the loosest tiers are left
       && (ti >= 4 || x.p.L > -0.6));
     if (!ok.length) continue;
