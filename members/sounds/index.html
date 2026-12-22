@@ -3873,6 +3873,20 @@ function retryLoad(d) {
   }, 600 * r.n);
   return true;
 }
+// A stream that stops arriving while the deck still counts as playing (owner, 22 Dec: on a phone the
+// second record sat at 0:01 with the pause button showing): no error ever comes, so after 10 s with no
+// progress the record is asked for again from where it was
+setInterval(() => {
+  for (const d of decks) {
+    const on = d === audio || d === fading?.to;
+    if (!on || d.paused || d._seeking || !d.getAttribute("src") || d.ended) { d._still = null; continue; }
+    const ct = d.currentTime;
+    if (!d._still || Math.abs(ct - d._still.ct) > 0.05) { d._still = { ct, t: Date.now() }; continue; }
+    if (Date.now() - d._still.t < 10000) continue;
+    d._still = null;
+    if (trackOn(d)) { logNote(trackOn(d), null, "retry", `the stream stalled at ${Math.round(pos(d))} s`); retryLoad(d); }
+  }
+}, 2000);
 // the spare deck failing to load is fine: the next song then loads the ordinary way (unless it was
 // moved part-way in, on the decks: then it's asked for again)
 decks.forEach(d => d.addEventListener("error", () => { if (d !== audio && !((+d.dataset.off || 0) > 0 && retryLoad(d))) clearDeck(d); }));
