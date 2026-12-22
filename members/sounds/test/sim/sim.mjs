@@ -649,6 +649,21 @@ const SCENARIOS = {
       return s;
     } finally { fault.guess = false; }
   },
+  // owner, 22 Dec: "I can't see the Set & log from my mobile". The log opens from the Queue panel, and on a
+  // phone it tells what happened between records (straight on, streams asked again)
+  async phoneLog(b) {
+    const s = await page(b, SETS.plain, { phone: true });
+    check(await s.p.evaluate(() => document.getElementById("kmix").hidden), "no DJ button on a phone", {});
+    await s.p.evaluate(() => deiseTest.retry()); await sleep(2500);
+    await s.p.evaluate(() => deiseTest.seekTo(150 - 3)); await sleep(6000);
+    const i = await s.info();
+    check(i.at === 1, `next record on (${i.at})`, i);
+    await s.p.evaluate(() => { document.getElementById("bq").click(); document.getElementById("qlogb").click(); }); await sleep(500);
+    const st = await s.p.evaluate(() => { const box = document.getElementById("mxlog"), r = box.getBoundingClientRect(); return { inQ: box.parentNode.id, shown: !box.hidden && r.height > 50, items: [...document.querySelectorAll("#mxll li")].map(li => li.textContent.replace(/\s+/g, " ").trim()) }; });
+    check(st.inQ === "qlog" && st.shown, `log open in the queue panel (${st.inQ}, ${st.shown})`, st);
+    check(st.items.some(x => /straight on/.test(x)) && st.items.some(x => /asked again/.test(x)), `log tells what happened (${st.items.join(" | ")})`, st);
+    return s;
+  },
   // Blend on this iPhone: both decks go through the sound graph and the jukebox blends
   async phoneBlend(b) {
     const s = await page(b, SETS.plain, { phone: true, ls: { "deise-phoneblend": "on", "deise-xfade": "8", "deise-xfade-auto": "1" } });

@@ -600,6 +600,8 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
 .mx-styles p{font-size:13px;color:#aaa;margin:0 0 6px}
 .mx-recout{flex-basis:100%;order:10;text-align:center;margin:4px 0 0;font-size:13px}
 .mx-recout a{color:#ffd25e}
+#qlog .mx-log{padding:10px;border:1px solid #444;border-radius:10px;background:#1a1a1e;color:#eee}
+.qlogb{min-height:34px;border-radius:8px;border:1px solid var(--line);background:#222;color:var(--gold2);padding:0 14px;cursor:pointer;font:inherit}
 .mx-log canvas{display:block;width:100%;height:120px;background:#0d0d11;border-radius:6px;margin-bottom:10px}
 .mx-log ol{list-style:none;margin:6px 0 0;padding:0;max-height:260px;overflow:auto;text-align:left}
 .mx-log li{display:flex;gap:8px;align-items:center;padding:5px 6px;border-bottom:1px solid #2a2a30;font-size:13px}
@@ -920,6 +922,8 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
     <div class="blend"><label for="xfade">Blend songs</label><input id="xfade" type="range" min="0" max="61" step="1" value="61"><output id="xfadev" for="xfade">5 s</output>
       <small id="xfaden">The next song fades in as this one fades out. 0 = straight after, no gap. The DJ decks set their own blends.</small>
       <label id="pbl" hidden><input type="checkbox" id="pblon"> Blend on this iPhone (try-out: the music may stop when the screen locks)</label></div>
+    <div class="blend" id="qlogw"><button type="button" class="qlogb" id="qlogb" aria-expanded="false" aria-controls="mxlog">Mix log</button>
+      <small>What happened between records (mixes, skips, records that ran out), to copy and send when something goes wrong.</small><div id="qlog"></div></div>
     <div class="blend" id="bpmtools" hidden><label for="ptempo">Pick for me</label><select id="ptempo">
       <option value="">Any speed</option><option value="chill">Chilled (80 → 95 BPM)</option><option value="groove">Groove (95 → 118 BPM)</option>
       <option value="upbeat">Upbeat (118 → 135 BPM)</option><option value="fast">Fast (135 → 150 BPM)</option></select>
@@ -3441,8 +3445,11 @@ function logMix(a, b, p, secs) {
   mixLog.unshift(e); mixLog = mixLog.slice(0, 300);
   saveLog();
 }
+// what happened between records when no mix was made (phones, the jukebox without the Auto DJ), and
+// streams asked for again: so the log tells the whole story when something skips
+function logNote(a, b, move, why) { if (a) logMix(a, b || a, { style: move, why }, 0); }
 function saveLog() { try { localStorage.setItem(LOG_KEY, JSON.stringify(mixLog)); } catch {} if (!$("mxlog").hidden) drawLog(); }
-const MOVE_NAME = { spec: "long blend", drums: "drums-led", short8: "short blend", half8: "half-time", echo: "echo-out", sweep: "filter sweep", breakdown: "breakdown", fade: "plain fade", cut: "cut" };
+const MOVE_NAME = { next: "straight on", skip: "skipped", retry: "stream asked again", spec: "long blend", drums: "drums-led", short8: "short blend", half8: "half-time", echo: "echo-out", sweep: "filter sweep", breakdown: "breakdown", fade: "plain fade", cut: "cut" };
 function drawLog() {
   $("mxll").innerHTML = mixLog.length ? mixLog.slice(0, 100).map((e, i) => `<li><span class="w">${esc(e.a)} → ${esc(e.b)}<small>${new Date(e.at).toLocaleTimeString("en-IE", { hour: "2-digit", minute: "2-digit" })} · ${esc(MOVE_NAME[e.move] || e.move)}${e.bars ? `, ${e.bars} bars` : ""} (${e.secs} s)${e.bass ? ` · bass ${esc(e.bass)}` : ""}${e.riser ? " · riser" : ""}${e.loop ? " · outro loop" : ""} · ${esc(e.bpm.join("→"))} BPM ${esc(e.key.join("→"))} · ${esc(e.why)}</small></span>
     <button type="button" data-vote="${i}" data-v="1" aria-pressed="${e.vote === 1}" aria-label="Good mix">👍</button><button type="button" data-vote="${i}" data-v="-1" aria-pressed="${e.vote === -1}" aria-label="Bad mix">👎</button></li>`).join("") : `<li><span class="w">No Auto mixes yet.</span></li>`;
@@ -3470,8 +3477,15 @@ $("mxlforget").addEventListener("click", () => {
   $("mxlforget").textContent = "Forget what it learned";
   if (learnServer) call("dj-forget").catch(() => {});
 });
+$("qlogb").addEventListener("click", () => {
+  const box = $("mxlog"), show = box.hidden || box.parentNode !== $("qlog");
+  if (show) $("qlog").append(box);
+  box.hidden = !show; $("qlogb").setAttribute("aria-expanded", String(show));
+  if (show) { drawLog(); drawLearned(); box.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+});
 $("mxlogb").addEventListener("click", () => {
-  const box = $("mxlog"), show = box.hidden;
+  const box = $("mxlog"), show = box.hidden || box.parentNode === $("qlog");
+  if (box.parentNode === $("qlog")) { $("mxoptm").parentNode.parentNode.after(box); $("qlogb").setAttribute("aria-expanded", "false"); }
   box.hidden = !show; $("mxlogb").setAttribute("aria-expanded", String(show));
   if (show) { drawLog(); drawLearned(); box.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
 });
@@ -3834,6 +3848,7 @@ onDeck("playing", () => { playingUi(); report("start"); if (now()) { if (history
 onDeck("pause", () => { if (audio._seeking) return; audio._pausedAt = Date.now(); noBeat(); endFade(); playingUi(); });
 onDeck("ended", async () => {
   if (handMix()) return;
+  if (!fading && !mixer.on && queue[at + 1]) logNote(now(), queue[at + 1], "next", canFade ? `the record ended; the jukebox blend (${$("xfadev").textContent}) didn't start${lastWhy ? ` [${lastWhy}]` : ""}` : "the record ended; no blending on this device (straight on)");
   if (at + 1 >= queue.length && keepOn()) await keepGoing(true);
   if (at + 1 < queue.length) goTo(at + 1, "blend"); else { report("stop"); reported = null; playingUi(); }
 });
@@ -3843,8 +3858,9 @@ onDeck("ended", async () => {
 function retryLoad(d) {
   const t = trackOn(d); if (!t || !d.dataset.tid || !d.getAttribute("src")) return false;
   const nowT = Date.now(), r = d._retry && d._retry.id === t.id && nowT - d._retry.t0 < 60e3 ? d._retry : (d._retry = { id: t.id, t0: nowT, n: 0 });
-  if (r.n >= 3) return false;
+  if (r.n >= 3) { if (d === audio) logNote(t, null, "skip", "the stream failed 3 times in a minute"); return false; }
   r.n++;
+  logNote(t, null, "retry", `the stream stopped (error ${d.error?.code || "?"}${d === audio ? "" : ", waiting deck"}); asked again from ${Math.round(pos(d))} s`);
   const at0 = pos(d), was = d._seeking || !d.paused || d === audio, rate = d.playbackRate, hand = d.dataset.hand;
   d._seeking = true;
   setTimeout(() => {
@@ -3869,7 +3885,7 @@ onDeck("error", () => {
   // (a record that won't start at all is skipped as before)
   if (((+audio.dataset.off || 0) > 0 || pos() > 1) && retryLoad(audio)) return;
   if (handMix()) { $("mxnote").textContent = "That record wouldn't play. Try loading it again."; return; }
-  if (++fails < 3 && at + 1 < queue.length) return setTimeout(() => goTo(at + 1), 800);
+  if (++fails < 3 && at + 1 < queue.length) { logNote(now(), queue[at + 1], "skip", `the record wouldn't play (error ${audio.error?.code || "?"} at ${Math.round(pos())} s), so the next one`); return setTimeout(() => goTo(at + 1), 800); }
   fails = 0; $("sNow").textContent = "Couldn't play that"; $("sNowA").textContent = "Try again, or reconnect the player";
 });
 let seeking = false, factsTry = 0, lastWhy = "";
