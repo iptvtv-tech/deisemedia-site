@@ -1880,7 +1880,8 @@ function specPlan(a, b) {
   // (else where you usually bring this record in when you mix by hand, on its nearest bar)
   const lin = learner.points(songKey(b)).in, lp1 = lin != null && DJ.synced(fb) ? (() => { const bb = 240 / fb.bpm, f0 = fb.bar ?? fb.beat ?? 0; return Math.max(f0, f0 + Math.round((lin - f0) / bb) * bb); })() : null;
   // (where you dragged the waiting record's waveform to beats everything)
-  const startB = inPick?.id === b.id ? inPick.at : marks && DJ.synced(fb) && fb.cue_in != null ? (fb.bar ?? fb.beat ?? 0) + fb.cue_in * 240 / fb.bpm
+  const picked = inPick?.id === b.id || (marks && DJ.synced(fb) && fb.cue_in != null) || (hot1 != null && DJ.synced(fb)) || lp1 != null;
+  let startB = inPick?.id === b.id ? inPick.at : marks && DJ.synced(fb) && fb.cue_in != null ? (fb.bar ?? fb.beat ?? 0) + fb.cue_in * 240 / fb.bpm
     : hot1 != null && DJ.synced(fb) ? hot1 : lp1 != null ? lp1 : firstOne(b);
   if (pl.type === "blend") {
     // how long: the listener's fixed length (Custom), else the DJ's, fitted to the records like djay does:
@@ -1938,6 +1939,14 @@ function specPlan(a, b) {
     }
     if (k < 2) { planWhy = `no room for ${bars} bars before the end (k ${k}, end ${end.toFixed(1)}, from ${from.toFixed(1)})`; return null; }
     planWhy = "";
+    // the new record's intro longer than the blend: it comes in later, so its beat is fully in when the old
+    // record leaves (owner's log, 30 Dec: Dreamin' -> Stop 4 Love, 16 bars into a 24-bar thin intro: "LONG
+    // BLEND AND THE BEAT FADES OUT AGAIN"). Not when you chose where it comes in (mark, hot cue, habit, drag).
+    let lateIn = 0;
+    if (!picked && DJ.synced(fb) && fb.sec?.i > bars && !loop) {
+      const barB0 = 240 / fb.bpm, f0 = fb.bar ?? fb.beat ?? 0, skip = fb.sec.i - bars;
+      if (f0 + fb.sec.i * barB0 < (fb.len || 999) * 0.5) { startB = f0 + skip * barB0; lateIn = skip; }
+    }
     // tempos 4-8% apart: the old record eases toward the new one (never past 3%) over the phrase before
     const ease = pl.ease && djs("tempo") !== "sync" ? Math.min(1.03, Math.max(0.97, fb.bpm * pl.m / fa.bpm)) : 0;
     let why = fixed ? `${pl.why}, ${bars} bars as set` : fitted ? `${pl.why}, fitted to the intro and outro` : bars < pl.bars ? `${pl.why}, shortened to fit the end of the record` : pl.why;
@@ -1945,6 +1954,7 @@ function specPlan(a, b) {
     if (learnt && bars === yours) why += `, ${bars} bars as you usually mix`;
     if (lout != null && hot4 == null) why += ", mixing out where you usually do";
     if (exit) why += `, ${exit.why}`;
+    if (lateIn) why += `, the new record comes in ${lateIn} bars into its intro so its beat is in when the old one leaves`;
     const move = pl.move === "drums" ? "drums" : bars >= 16 ? "spec" : pl.move === "spec" ? "short8" : pl.move;
     // the bass hand-over: a fast drop on the new record's drop, or a slow fade when both basslines roll
     const atA = barAt(k), lenA = bars * barA;
@@ -3478,7 +3488,9 @@ function logMix(a, b, p, secs) {
   const e = { at: Date.now(), a: `${a.artist} – ${a.name}`, b: `${b.artist} – ${b.name}`, ka: songKey(a), kb: songKey(b), aa: artistKey(a), ba: artistKey(b),
     move: p?.nolap || p?.style || "fade", bars: p?.bars || 0, secs: Math.round(p?.len || secs || 0),
     bass: p?.bass?.kind || "", riser: !!p?.riser, loop: !!p?.loop, why: p?.why || (lastWhy ? `${fadeWhy(a, b)} [${lastWhy}${planWhy ? `; ${planWhy}` : ""}]` : fadeWhy(a, b)),
-    bpm: [a.f?.bpm || 0, b.f?.bpm || 0].map(v => Math.round(v * 10) / 10), key: [a.f?.mkey || "", b.f?.mkey || ""], vote: 0 };
+    bpm: [a.f?.bpm || 0, b.f?.bpm || 0].map(v => Math.round(v * 10) / 10), key: [a.f?.mkey || "", b.f?.mkey || ""], vote: 0,
+    // how hard the DJ had to look for b (0 = everything fitted ... 7 = anything at all), for reading logs
+    tier: b.dj?.tier ?? null };
   mixLog.unshift(e); mixLog = mixLog.slice(0, 300);
   saveLog();
 }
@@ -3499,7 +3511,7 @@ $("mxll").addEventListener("click", e => {
   if (x.ka && x.kb) learnAdd({ lid: `vote-${x.at}`, t: "vote", a: x.ka, b: x.kb, aa: x.aa, ba: x.ba, v: x.vote });
 });
 $("mxlcopy").addEventListener("click", () => {
-  const txt = mixLog.map(e => [new Date(e.at).toISOString(), e.vote > 0 ? "GOOD" : e.vote < 0 ? "BAD" : "", e.a, e.b, e.move, e.bars, e.secs, e.bass, e.riser ? "riser" : "", e.loop ? "loop" : "", e.bpm.join("->"), e.key.join("->"), e.why].join("\t")).join("\n");
+  const txt = mixLog.map(e => [new Date(e.at).toISOString(), e.vote > 0 ? "GOOD" : e.vote < 0 ? "BAD" : "", e.a, e.b, e.move, e.bars, e.secs, e.bass, e.riser ? "riser" : "", e.loop ? "loop" : "", e.bpm.join("->"), e.key.join("->"), e.why, e.tier == null ? "" : `pick ${e.tier}`].join("\t")).join("\n");
   navigator.clipboard?.writeText(txt).then(() => { $("mxlcopy").textContent = "Copied"; setTimeout(() => { $("mxlcopy").textContent = "Copy the log"; }, 1500); }, () => {});
 });
 let clearAsk = 0;

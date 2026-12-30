@@ -10,6 +10,9 @@ t({ bars: 16, lift: 2 }, "drop", 0.5);                                       // 
 t({ bars: 16, move: "drums", dropsB: [0.5] }, "bar", 0.5, 2);                // key clash: clean swap over 2 bars
 t({ bars: 8, keyKind: "lift" }, "bar", 0.5, 2);
 t({ bars: 16, aBass: () => true, bBass: () => null }, "even", 0.5, 4);       // bass not known for the new record
+// the new record's bass comes in late (a thin intro): the old one keeps its bass until then (owner, 30 Dec)
+t({ bars: 16, aBass: () => true, bBass: s => s >= 0.7 }, "late", 0.75, 2);
+t({ bars: 16, aBass: () => true, bBass: () => false }, "late", 0.92, 1);
 t({ bars: 8, aBass: () => true, bBass: () => true }, "slow", 0.5, 4);        // never longer than half the blend
 console.log("bass moves: all checks passed");
 

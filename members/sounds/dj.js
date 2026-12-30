@@ -215,6 +215,13 @@ export function bassMove({ bars = 32, move = "spec", keyKind = "", lift = 0, hal
   if (at(0.5).every(v => v === false)) return res(0.5, 2, "gone", "the old record's bass had already stopped");
   // both records rolling on a steady bassline: the classic long, slow bass fade
   if (at(0.5).every(v => v === true) && bt(0.5).every(v => v === true)) return res(0.5, 8, "slow", "a slow bass fade over 8 bars (both basslines rolling)");
+  // the new record's bass isn't rolling in the middle of the blend (a thin intro): the old record keeps its
+  // bass until the new one's comes in, then a 2-bar swap; if it never does inside the blend, at the very end
+  // (owner's log, 30 Dec: all 4 "even" swaps 👎, "the beat fades out"; the slow fades 👍)
+  if (!bt(0.5).every(v => v === true) && bt(0.5).some(v => v != null)) {
+    for (let s = 0.55; s <= 0.9 + 1e-9; s += 0.05) if (bt(s).every(v => v === true)) return res(+s.toFixed(2), 2, "late", "the old record kept its bass until the new one's came in");
+    return res(0.92, 1, "late", "the old record kept its bass to the end: the new one's wasn't in yet");
+  }
   return res(0.5, 4, "even", "bass faded over 4 bars");
 }
 
