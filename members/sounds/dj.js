@@ -91,7 +91,9 @@ export const steady = f => f?.steady !== false;
 // is far more likely the scan's mistake than a real drift (it flagged 14 of 48 Daft Punk songs). For these
 // the scan's "drifts" is ignored; a "drifts" set by hand on Track Check still wins, and a blend whose beats
 // really do slide apart is caught while it plays and echoed out. Disco and funk keep the test (real drummers).
-export const MACHINE_STYLES = new Set(["house", "french-house", "tech-house", "techno", "trance", "garage", "dance", "electronica", "breaks", "dnb"]);
+// (electro and ambient-idm came out of electronica on 30 Dec; without them here, Justice, Mylo, Hot Chip,
+// LCD Soundsystem and Kraftwerk were treated as live drums: 8-bar loose blends, owner's log 30 Dec 17:03)
+export const MACHINE_STYLES = new Set(["house", "french-house", "tech-house", "techno", "trance", "garage", "dance", "electronica", "electro", "ambient-idm", "breaks", "dnb"]);
 export const isMachine = t => stylesOf(t).some(s => MACHINE_STYLES.has(s));
 // dance-floor records (machine styles plus disco): two of them always get a proper blend, never under 16 bars
 export const isFloor = t => isMachine(t) || stylesOf(t).includes("disco");
