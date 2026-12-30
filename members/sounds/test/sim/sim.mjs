@@ -201,7 +201,7 @@ const SCENARIOS = {
     check(i2.decks[d].pos - p0 > 1.5, "click jumped ahead", i2);
     return s;
   },
-  // scan v8's 3-band waveform: the big display draws bass (blue), mids (amber) and highs (white)
+  // scan v8's 3-band waveform: the big display draws bass (blue), mids (amber) and highs (cream)
   async wave3(b) {
     const s = await page(b, SETS.plain, { w3: true });
     await sleep(2500);
@@ -211,9 +211,9 @@ const SCENARIOS = {
       const n = { blue: 0, amber: 0, white: 0 };
       for (let i = 0; i < im.length; i += 4) {
         const [r, gg, bb] = [im[i], im[i + 1], im[i + 2]];
-        if (r === 0x2b && gg === 0x6c && bb === 0xff) n.blue++;
-        else if (r === 0xff && gg === 0xa6 && bb === 0x30) n.amber++;
-        else if (r === 255 && gg === 255 && bb === 255) n.white++;
+        if (r === 0x2d && gg === 0x6b && bb === 0xff) n.blue++;
+        else if (r === 0xff && gg === 0x9f && bb === 0x2e) n.amber++;
+        else if (r === 0xf3 && gg === 0xe6 && bb === 0xd3) n.white++;
       }
       return n;
     }, i0.onAir);

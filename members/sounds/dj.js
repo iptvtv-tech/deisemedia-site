@@ -330,6 +330,20 @@ export const MIN_SECS = 120;
 // nothing over 15 minutes: extended mixes fit, whole live sets and DJ mixes (an 87-minute Daft Punk live
 // track, 21 Dec) don't
 export const MAX_SECS = 15 * 60;
+// The beat first (owner, 30 Dec: "energy going up and down, album tracks that aren't for dancing, and the
+// beat dropping off. the beat is everything"). From the track picture the function sends f.bg, the
+// longest stretch without bass as a % of the song, and f.bc, the share with it. In his 367 voted mixes,
+// pairs where a record lost its bass for over a fifth of its length were 27% good (53% when the beat ran
+// through); a record whose beat drops out for more than BEAT_GAP_MAX only comes when nothing else fits,
+// and within a tier records with the beat on through BEAT_ON_MIN of the song come first.
+export const BEAT_GAP_MAX = 15, BEAT_ON_MIN = 75;
+// energy (1-10) from one record to the next: at most this far apart before the loosest tiers
+export const ENERGY_STEP = 2;
+// album tracks that aren't for dancing: interludes, intros, skits, outros, reprises (the owner's log,
+// 29-30 Dec: "Mj Fm Interlude" picked 5 times, 👎 every time)
+export const NOT_FOR_DANCING = /\b(interlude|intro|introduction|skit|outro|reprise|segue|prelude)\b/i;
+const thinBeat = c => c?.f?.bg != null && c.f.bg > BEAT_GAP_MAX;
+const beatOn = c => c?.f?.bc == null || c.f.bc >= BEAT_ON_MIN;
 export function pick(prev, cands, ctx) {
   const now = ctx.at ?? Date.now();
   const recentSong = (k, win) => ctx.played.some(x => x.k === k && now - x.at < win);
@@ -345,7 +359,7 @@ export function pick(prev, cands, ctx) {
     // same artist, same length and tempo as the one before
     if (prev?.f?.bpm && ctx.artistKey(c) === ctx.artistKey(prev) && Math.abs((c.secs || 0) - (prev.secs || 0)) < 3 && Math.abs(c.f.bpm - prev.f.bpm) < 1.5) continue;
     // interludes and skits (under 2 minutes) only when nothing else is left (owner, 20 Dec)
-    const short = (c.secs || c.f.len || 999) < MIN_SECS;
+    const short = (c.secs || c.f.len || 999) < MIN_SECS || NOT_FOR_DANCING.test(c.name || "");
     const st = stylesOf(c);
     if (!st.length && ctx.untagged === "skip") continue;
     // styles left out on the Styles list: a song with no known style can't show it's in one that's on
@@ -354,7 +368,8 @@ export function pick(prev, cands, ctx) {
     const p = parts(prev, c, ctx);
     // what the listener taught the DJ (learn.js): -1 … 1 for this record after the last one
     p.L = ctx.learn ? Math.max(-1, Math.min(1, ctx.learn(prev, c) || 0)) : 0;
-    pool.push({ c, p, score: total(p) + W_LEARN * p.L + (ctx.rand ? ctx.rand() * 0.004 : 0), k: ctx.songKey(c), a: ctx.artistKey(c), tagged: st.length > 0, short });
+    p.pe = prev ? Math.abs(energyOf(prev) - energyOf(c)) : 0;
+    pool.push({ c, p, score: total(p) + W_LEARN * p.L + (ctx.rand ? ctx.rand() * 0.004 : 0), k: ctx.songKey(c), a: ctx.artistKey(c), tagged: st.length > 0, short, thin: thinBeat(c) });
   }
   const big = x => x.p.gap > 0.15 || x.p.S === 0;
   // tiers: [song window, artist rule, least style match, energy rule, key rule, untagged allowed].
@@ -376,7 +391,8 @@ export function pick(prev, cands, ctx) {
   for (let ti = 0; ti < tiers.length; ti++) {
     const [win, artistRule, styleMin, energyRule, keyRule, untaggedOk, gapMax] = tiers[ti], last = ti >= tiers.length - 2;
     const ok = pool.filter(x => !recentSong(x.k, win) && (!artistRule || !recentArtist(x.a, 30 * 60e3))
-      && x.p.S >= styleMin && x.p.H >= styleMin && x.p.gap <= gapMax && (ti >= 3 || x.p.B) && (last || !x.short) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
+      && x.p.S >= styleMin && x.p.H >= styleMin && x.p.gap <= gapMax && (ti >= 3 || x.p.B) && (last || !x.short) && (last || !x.thin) && (last || x.p.pe <= ENERGY_STEP)
+      && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
       && (untaggedOk || x.tagged || ctx.untagged === "play") && (!big(x) || last)
       // a pairing you clearly didn't like waits until only the loosest tiers are left
       && (ti >= 4 || x.p.L > -0.6));
@@ -384,7 +400,9 @@ export function pick(prev, cands, ctx) {
     // within a tier, songs within 6% of the tempo come first (owner's logs, 22 Dec: pairs 7-9% apart were
     // 👎 even eased, 5-6% were 👍); 6-8% only when the tier has nothing closer
     const near = ok.filter(x => x.p.gap <= 0.06);
-    let best = (near.length ? near : ok).reduce((b, x) => x.score > b.score ? x : b);
+    // and of those, records with the beat on all the way through
+    const pool1 = near.length ? near : ok, strong = pool1.filter(x => beatOn(x.c));
+    let best = (strong.length ? strong : pool1).reduce((b, x) => x.score > b.score ? x : b);
     // two styles that aren't neighbours: a bridge first (a song that neighbours both), if there is one
     let bridge = false;
     if (prev && best.p.S < 0.7) {
