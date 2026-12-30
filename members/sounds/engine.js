@@ -258,7 +258,7 @@ export function choose(cands, seeds, n, { exclude = new Set(), rand = Math.rando
 // dj(): the Auto DJ's options when it should pick ({ off, untagged }), or null (the jukebox's own picks)
 // local(): the night's song list (songlist.js) when this browser has it: random picks, decades,
 // artists and genres are then answered here at once instead of by Jellyfin
-export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => null, local = () => null }) {
+export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => null, local = () => null, tempoIndex = () => null }) {
   const items = async extra => {
     const here = local()?.items(extra);
     if (here) return here.map(track);
@@ -362,10 +362,40 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
     return got.flatMap(r => r.status === "fulfilled" ? r.value : []);
   }
 
-  async function candidates(seeds, withTempo = false) {
+  // The whole library by tempo (owner, 30 Dec: "the DJ jumped tempo when it ran out of close matches"):
+  // with every measured song's BPM here (tempoIndex: song key -> [[length, BPM]]), every song within 8%
+  // of the set's tempo (or at half or double time) is a candidate, whatever its style, so the picker can
+  // find a neighbour or a bridge before it has to jump. Up to `n` of them, at random.
+  let byKey = null, byKeyFor = null;
+  function tempoPool(bpm, n = 500) {
+    const ix = tempoIndex(), here = local();
+    if (!ix || !here || !bpm) return [];
+    const all = here.items({});
+    if (!all) return [];
+    if (byKeyFor !== all.length) { byKey = all.map(i => { const t = track(i); return [t, songKey(t)]; }); byKeyFor = all.length; }
+    const off = dj()?.off, out = [];
+    for (const [t, k] of byKey) {
+      const rows = ix.get(k);
+      if (!rows) continue;
+      const r = rows.find(([len]) => !t.secs || Math.abs(len - t.secs) <= 3);
+      if (!r || !r[1]) continue;
+      const g = Math.min(...[1, 2, 0.5].map(m => Math.abs(r[1] * m / bpm - 1)));
+      if (g > 0.08) continue;
+      if (off?.size) { const st = DJ.stylesOf(t); if (!st.length || st.every(x => off.has(x))) continue; }
+      out.push(t);
+    }
+    for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+    // fresh copies: the picker writes onto the songs it takes (t.f, t.dj)
+    return out.slice(0, n).map(t => ({ ...t, f: undefined }));
+  }
+
+  async function candidates(seeds, withTempo = false, tempo = 0) {
     const jobs = [];
     // the Auto DJ: songs of the same and neighbouring styles from the whole library
     if (dj()) jobs.push(stylePool(seeds));
+    // and every measured song near the set's tempo, any style (the picker keeps the style rules)
+    const bpm = tempo || [...seeds].reverse().find(t => t?.f?.bpm)?.f.bpm;
+    if (dj() && bpm) jobs.push(Promise.resolve(tempoPool(bpm)));
     // with a set tempo, a bigger random pick from the whole library, so enough songs fit the tempo
     if (withTempo) jobs.push(items({ SortBy: "Random", Limit: 300 }));
     // Jellyfin's Instant Mix takes 10-30 s on the busy seedbox; with the song list here, songs of
@@ -411,7 +441,7 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
     async mixFrom(seeds, n = 30, exclude = new Set(), { fresh = false, tempo = true, measuredOnly = false } = {}) {
       seeds = [].concat(seeds).filter(Boolean);
       const ex = new Set([...exclude, ...seeds.map(s => s.id)]);
-      const all = await candidates(seeds, tempo);
+      const all = await candidates(seeds, tempo, !fresh && set?.target || 0);
       if (!tempo) return choose(all, seeds, n, { exclude: ex });
       if (fresh || !set) set = newSet(seedBpm(seeds));
       if (dj()) return djSet(all, seeds, n, set, ex, measuredOnly);

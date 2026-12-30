@@ -1029,7 +1029,30 @@ const songList = makeSongList({ fetchList: async ver => {
   return /octet-stream/.test(res.headers.get("content-type") || "") ? res.arrayBuffer() : res.json();
 } });
 window.deiseSongs = songList;
-const engine = makeEngine({ api: p => jf.api(p), uid, lib: () => lib(), q, local: () => songList.ready ? songList : null, facts: async keys => {
+// Every measured song's tempo (the members' function's facts-all, about 1.5 MB), so the Auto DJ can look
+// across the whole library for songs near the set's tempo, not just the set's own styles (owner, 30 Dec).
+// Loaded once in the background when the DJ first picks, again after 6 hours; until then (or if the
+// function hasn't got facts-all yet) the DJ picks as before.
+let tempoIx = null, tempoIxAt = 0, tempoIxLoading = null, tempoIxOff = false;
+function tempoIndex() {
+  if (!tempoIxOff && !tempoIxLoading && Date.now() - tempoIxAt > 6 * 3600e3) tempoIxLoading = (async () => {
+    const ix = new Map();
+    try {
+      let hand = [];
+      for (let page = 0; page < 30; page++) {
+        const r = await call("facts-all", { page });
+        if (r.fixes) hand = r.fixes;
+        for (const [k, len, bpm, conf] of r.rows || []) if (bpm && (conf ?? 1) >= 0.1) (ix.get(k) || ix.set(k, []).get(k)).push([len, bpm]);
+        if (!r.more) break;
+      }
+      for (const [k, bpm, skip] of hand) { if (skip) ix.delete(k); else if (bpm && ix.has(k)) ix.get(k).forEach(x => { x[1] = bpm; }); }
+      tempoIx = ix; tempoIxAt = Date.now();
+    } catch (e) { if (/unknown action/i.test(e?.message || "")) tempoIxOff = true; else tempoIxAt = Date.now() - 5.5 * 3600e3; }
+    finally { tempoIxLoading = null; }
+  })();
+  return tempoIx;
+}
+const engine = makeEngine({ api: p => jf.api(p), uid, lib: () => lib(), q, local: () => songList.ready ? songList : null, tempoIndex, facts: async keys => {
   if (factsOff || Date.now() < factsWait) return null;
   try {
     const r = await call("music-facts", { keys });

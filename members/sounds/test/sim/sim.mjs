@@ -67,6 +67,7 @@ async function page(browser, set, opts = {}) {
     switch (body.action) {
       case "home": return ok({ name: "Sim", server: JF, admin: false, music: { library: "lib" }, games: {}, kids: { open: false } });
       case "music-facts": return ok({ facts: (body.keys || []).filter(k => facts.has(k)).map(k => ({ k, ...facts.get(k) })), fixes: [] });
+      case "facts-all": return ok({ rows: [...facts].map(([k, f]) => [k, f.len, f.bpm, f.bpm_conf]), more: false, fixes: [] });
       case "music-wave": { const t = set.find(x => songKey({ artist: x.Artists[0], name: x.Name }) === body.k); return ok({ wave: "zz".repeat(200), w3: opts.w3 && t ? w3Of(t) : null }); }
       case "music-styles": return ok({ styles: [{ id: "house", name: "House", near: [], g: "house", bpm: [118, 135], e: 7 }, { id: "funk", name: "Funk", near: [], g: "funk", bpm: [90, 130], e: 6 }], artists: {}, albums: {}, untagged: "guess" });
       default: return ok({});
