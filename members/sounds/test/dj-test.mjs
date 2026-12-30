@@ -110,6 +110,12 @@ for (let run = 0; run < 1000; run++) {
     }
   }
 }
+// the styles split out of electronica (30 Dec) are machine-made too: the scan's "drifts" doesn't count,
+// a "drifts" set by hand still does
+DJ.setStyles([{ id: "electro", near: [], g: "electro" }, { id: "ambient-idm", near: [], g: "idm" }]);
+check(DJ.steadyFor({ f: { bpm: 124, steady: false }, genres: ["Electro"] }), "electro is machine-steady");
+check(DJ.steadyFor({ f: { bpm: 124, steady: false }, genres: ["IDM"] }), "ambient-idm is machine-steady");
+check(!DJ.steadyFor({ f: { bpm: 124, steady: false, steadyHand: true }, genres: ["Electro"] }), "a hand 'drifts' still wins");
 console.log("transitions:", JSON.stringify(counts));
 console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
 process.exit(fails ? 1 : 0);
