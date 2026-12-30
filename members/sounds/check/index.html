@@ -68,6 +68,7 @@ canvas.wave{width:100%;height:110px;display:block;background:#140407;border-radi
   <main>
     <div class="wrap">
       <section class="tc" id="tc"><p>Loading…</p></section>
+      <section class="card arts" id="libc" hidden style="margin-top:20px"></section>
       <section class="card arts" id="artc" hidden style="margin-top:20px"></section>
       <section class="card styles" id="stylesc" hidden style="margin-top:20px"></section>
     </div>
@@ -163,7 +164,7 @@ function drawPage() {
   $("tc").innerHTML = `
   <div>
     <h1>Track Check</h1>
-    <p class="muted">${songs.length.toLocaleString("en-IE")} songs measured · ${re.toLocaleString("en-IE")} by the new scan · ${look.toLocaleString("en-IE")} need a look · ${fixes.size} fixed by hand. <a href="/members/sounds/">Back to the jukebox</a> · <button class="linkbtn" id="stylesb" type="button">Styles list</button> · <button class="linkbtn" id="artsb" type="button">Styles by artist (fix all)</button></p>
+    <p class="muted">${songs.length.toLocaleString("en-IE")} songs measured · ${re.toLocaleString("en-IE")} by the new scan · ${look.toLocaleString("en-IE")} need a look · ${fixes.size} fixed by hand. <a href="/members/sounds/">Back to the jukebox</a> · <button class="linkbtn" id="stylesb" type="button">Styles list</button> · <button class="linkbtn" id="artsb" type="button">Styles by artist (fix all)</button> · <button class="linkbtn" id="libb" type="button">Library by style</button></p>
     <div class="bar"><span class="seg" role="group" aria-label="Show">${[["look", "Need a look"], ["nostyle", "No style set"], ["hand", "Fixed by hand"], ["checked", "Checked"], ["all", "All"]].map(([v, l]) => `<button type="button" data-view="${v}" aria-pressed="${v === view}">${l}</button>`).join("")}</span>
       <input type="search" id="find" placeholder="Artist or title" value="${esc(find)}" aria-label="Find a song"></div>
     <div class="bulk" id="bulk" hidden></div>
@@ -612,6 +613,145 @@ document.addEventListener("click", async e => {
 });
 document.addEventListener("input", e => {
   if (e.target.id === "artfind") { artFind = e.target.value; artShown = 120; clearTimeout(drawArtists.t); drawArtists.t = setTimeout(() => { drawArtists(); const f = $("artfind"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }, 250); }
+});
+
+// ── the library by style (owner, 30 Dec: "a way to read the styles and genre for mixing") ──
+// How many measured songs each style holds and where their style comes from, the tempo spread against the
+// style's usual range, the genre tags behind "no style", the newest albums with their styles (set them
+// here as they come in), and finer styles to split the broad Electronica with. Nothing is written until a
+// button is pressed; artist and album styles go through the same saves as "Styles by artist".
+const SPLIT = [
+  { id: "ambient-idm", name: "Ambient and IDM", near: ["chill", "electronica"], half: false, bpm: [80, 140], e: 4, g: "idm|braindance|glitch|ambient techno|ambient electronic|intelligent dance|downtempo electronic" },
+  { id: "electro", name: "Electro and electroclash", near: ["french-house", "breaks", "dance", "new-wave", "electronica"], half: false, bpm: [110, 132], e: 7, g: "electro|electroclash|nu-electro|nu electro|french electro|electropunk|nu rave|indie dance|dance-punk" },
+];
+let libNew = null, libMsg = "";
+const srcOf = s => s.fix?.style ? "hand" : DJ.setStyleOf(s) ? "artist or album" : DJ.guessStyle(s.genres) ? "tags" : "none";
+const median = a => { if (!a.length) return 0; const b = [...a].sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
+function libStats() {
+  const by = new Map(), noneTags = new Map(), noneArts = new Map();
+  for (const s of songs) {
+    const st = DJ.styleOf(s) || "", src = srcOf(s);
+    if (!by.has(st)) by.set(st, { n: 0, src: {}, bpm: [], out: 0, arts: new Map() });
+    const g = by.get(st); g.n++; g.src[src] = (g.src[src] || 0) + 1;
+    const rng = DJ.styleInfo(st)?.bpm;
+    if (s.f.bpm && (s.f.bpm_conf ?? 1) >= 0.3) { g.bpm.push(s.f.bpm); if (rng && ![s.f.bpm, s.f.bpm * 2, s.f.bpm / 2].some(b => b >= rng[0] * 0.92 && b <= rng[1] * 1.08)) g.out++; }
+    g.arts.set(s.artist, (g.arts.get(s.artist) || 0) + 1);
+    if (!st) { for (const t of s.genres.length ? s.genres : ["(no genre tag)"]) noneTags.set(t, (noneTags.get(t) || 0) + 1); noneArts.set(s.artist, (noneArts.get(s.artist) || 0) + 1); }
+  }
+  return { by, noneTags, noneArts };
+}
+const top = (m, n) => [...m].sort((x, y) => y[1] - x[1]).slice(0, n);
+function drawLib() {
+  const c = $("libc"); c.hidden = false;
+  const { by, noneTags, noneArts } = libStats();
+  const rows = [...by].filter(([st]) => st).sort((x, y) => y[1].n - x[1].n);
+  const none = by.get("");
+  const row = ([st, g]) => {
+    const si = DJ.styleInfo(st), med = median(g.bpm), outP = g.bpm.length ? Math.round(g.out / g.bpm.length * 100) : 0;
+    return `<tr><td><b>${esc(si?.name || st)}</b></td><td>${g.n.toLocaleString("en-IE")}</td>
+      <td class="muted">${["hand", "artist or album", "tags"].map(k => g.src[k] ? `${k === "hand" ? "by hand" : k === "tags" ? "from tags" : "by artist/album"} ${g.src[k].toLocaleString("en-IE")}` : "").filter(Boolean).join(" · ")}</td>
+      <td>${med ? Math.round(med) : "–"}${si?.bpm ? ` <small class="muted">(usual ${si.bpm[0]}–${si.bpm[1]})</small>` : ""}</td>
+      <td${outP >= 25 ? ` class="bad"` : ""}>${g.bpm.length ? `${outP}%` : "–"}</td>
+      <td class="muted">${top(g.arts, 5).map(([a, n]) => `${esc(a)} ${n}`).join(", ")}</td></tr>`;
+  };
+  const have = new Set(DJ.styles().map(x => x.id)), todo = SPLIT.filter(x => !have.has(x.id));
+  c.innerHTML = `<h2>Library by style</h2>
+  <p class="muted">Every measured song by the style the DJ gives it, and where that style comes from: set by hand on a song, set for its artist or album ("Styles by artist"), or guessed from its genre tags. "Off tempo" = songs whose BPM sits outside the style's usual range (half and double time count as fitting): a high share means songs filed under the wrong style.</p>
+  <div style="overflow:auto"><table><thead><tr><th>Style</th><th>Songs</th><th>Where it comes from</th><th>Middle BPM</th><th>Off tempo</th><th>Biggest artists</th></tr></thead><tbody>
+  ${rows.map(row).join("")}
+  ${none ? `<tr><td><b>No style</b></td><td>${none.n.toLocaleString("en-IE")}</td><td colspan="4" class="muted">The DJ only plays these when nothing with a style fits. Their genre tags: ${top(noneTags, 12).map(([t, n]) => `${esc(t)} ${n}`).join(", ")}</td></tr>` : ""}
+  </tbody></table></div>
+  ${none ? `<h3>Biggest artists with no style</h3><p class="muted">Set them in "Styles by artist": pressing a name opens it there.</p><p>${top(noneArts, 30).map(([a, n]) => `<button class="sm" data-libart="${esc(a)}" type="button">${esc(a)} · ${n}</button>`).join(" ")}</p>` : ""}
+  ${todo.length ? `<h3>Split Electronica into finer styles</h3>
+  <p class="muted">Electronica holds ambient and IDM records (Aphex Twin, Boards of Canada) together with electro and big beat, so a set can go from one to the other (your log, 29 Dec: 15 👎 in a row). These styles would be added, each with its own genre words, and Electronica would keep only "electronica" and "electronic":</p>
+  <ul>${todo.map(x => `<li><b>${esc(x.name)}</b>: genre words ${esc(x.g.split("|").join(", "))}; neighbours ${x.near.map(n => esc(DJ.styleInfo(n)?.name || n)).join(", ")}; ${x.bpm[0]}–${x.bpm[1]} BPM</li>`).join("")}</ul>
+  <p class="muted">${splitPreview()}</p>
+  <div class="ctl"><button class="sm big gold" id="libsplit" type="button">Add these styles</button></div>` : ""}
+  ${elecArtists()}
+  <h3>Newest albums</h3>
+  <p class="muted">The 60 albums added to Jellyfin most recently, with the style their songs get now. Pick a style and press Set to give that album its own (it beats the artist's style and the tags).</p>
+  ${libNew ? `<ul class="al">${libNew.map(newRow).join("")}</ul>` : `<p><button class="sm" id="libnew" type="button">Show the newest albums</button></p>`}
+  <p class="msg" id="libm">${esc(libMsg)}</p>`;
+}
+// what the split would do: songs whose style would change from their genre tags alone
+function splitPreview() {
+  const old = DJ.styles(), next = splitList();
+  const was = songs.map(s => DJ.styleOf(s));
+  DJ.setStyles(next);
+  const moved = {}; songs.forEach((s, i) => { const now = DJ.styleOf(s); if (now !== was[i] && SPLIT.some(x => x.id === now)) moved[now] = (moved[now] || 0) + 1; });
+  DJ.setStyles(old);
+  const parts = SPLIT.map(x => `${moved[x.id] || 0} songs to ${x.name}`);
+  return `From their genre tags: ${parts.join(", ")}. Artists you've set to Electronica keep it until you move them below.`;
+}
+function splitList() {
+  const have = new Set(DJ.styles().map(x => x.id)), add = SPLIT.filter(x => !have.has(x.id));
+  // Electronica drops the words the new styles take, and every style a new one names as a neighbour
+  // names it back (neighbours work both ways)
+  return [...DJ.styles().map(x => {
+    const back = add.filter(y => y.near.includes(x.id)).map(y => y.id);
+    const g = x.id === "electronica" ? (String(x.g || "").split("|").filter(w => !/^(idm|electro)$/.test(w.trim())).join("|") || "electronica|electronic") : x.g;
+    return { ...x, g, near: [...new Set([...(x.near || []), ...back])] };
+  }), ...add];
+}
+// artists set to Electronica, with what their songs' own genre tags suggest now
+function elecArtists() {
+  if (!SPLIT.every(x => DJ.styleInfo(x.id))) return "";
+  const list = [...DJ.artistStyles()].filter(([, v]) => v === "electronica").map(([k]) => {
+    const own = songs.filter(s => DJ.artistKey(s.artist) === k), votes = {};
+    for (const s of own) { const g = DJ.guessStyle(s.genres); if (g) votes[g] = (votes[g] || 0) + 1; }
+    const sug = Object.entries(votes).sort((x, y) => y[1] - x[1])[0]?.[0] || "electronica";
+    return { k, name: own[0]?.artist || k, n: own.length, sug, votes };
+  }).sort((x, y) => y.n - x.n);
+  if (!list.length) return "";
+  return `<h3>Artists set to Electronica</h3><p class="muted">Pick a finer style for each (suggested from their songs' genre tags), then press Save.</p>
+  <ul class="al">${list.map(a => `<li><div class="row"><span></span><span><b>${esc(a.name)}</b><small>${a.n} measured songs${Object.keys(a.votes).length ? ` · tags: ${Object.entries(a.votes).map(([s, n]) => `${esc(DJ.styleInfo(s)?.name || s)} ${n}`).join(", ")}` : ""}</small></span>${stSel(a.sug, `data-elec="${esc(a.k)}" aria-label="Style for ${esc(a.name)}"`)}<span></span></div></li>`).join("")}</ul>
+  <div class="ctl"><button class="sm gold" id="elecsave" type="button">Save these artists</button></div>`;
+}
+const albStyle = a => DJ.albumStyles().get(a.Id) || DJ.artistStyles().get(DJ.artistKey(a.AlbumArtist || "")) || DJ.guessStyle(cleanG(a.Genres)) || "";
+function newRow(a) {
+  const own = DJ.albumStyles().get(a.Id), st = albStyle(a);
+  const how = own ? "set for the album" : DJ.artistStyles().get(DJ.artistKey(a.AlbumArtist || "")) ? "from the artist" : st ? "from tags" : "no style";
+  return `<li><div class="row"><span>${own ? `<span class="on" title="Set">✓</span>` : ""}</span>
+    <span><b>${esc(a.Name)}</b><small>${esc(a.AlbumArtist || "no artist tag")} · ${a.ChildCount || 0} songs · added ${esc(String(a.DateCreated || "").slice(0, 10))}${cleanG(a.Genres).length ? ` · ${esc(cleanG(a.Genres).join(", "))}` : ""} · ${how}</small></span>
+    ${stSel(st, `data-nalb="${esc(a.Id)}" aria-label="Style for ${esc(a.Name)}"`)}
+    <span><button class="sm${own ? "" : " gold"}" data-nset="${esc(a.Id)}" type="button">Set</button></span></div></li>`;
+}
+async function loadNew() {
+  const r = await jf.api(`/Items?${q({ userId: jf.session.userId, ParentId: lib(), Recursive: "true", IncludeItemTypes: "MusicAlbum", SortBy: "DateCreated", SortOrder: "Descending", Fields: "Genres,ChildCount,DateCreated", EnableImages: "false", EnableUserData: "false", Limit: 60 })}`);
+  libNew = r.Items || [];
+  drawLib();
+}
+document.addEventListener("click", async e => {
+  const t = e.target;
+  if (t.id === "libb") { if (!songs.length) return; drawLib(); $("libc").scrollIntoView({ behavior: "smooth" }); return; }
+  if (!t.closest("#libc")) return;
+  try {
+    if (t.dataset.libart) {
+      artFind = t.dataset.libart; artView = "all"; artShown = 120;
+      if (!arts) await loadArtists(); else { $("artc").hidden = false; drawArtists(); }
+      $("artc").scrollIntoView({ behavior: "smooth" }); return;
+    }
+    if (t.id === "libnew") { t.disabled = true; t.textContent = "Asking Jellyfin…"; await loadNew(); return; }
+    if (t.id === "libsplit") {
+      t.disabled = true; libMsg = "Saving…"; say($("libm"), libMsg);
+      const r = await call("styles-save", { styles: splitList(), untagged });
+      DJ.setStyles(r.styles); untagged = r.untagged; libMsg = "Added. The DJ uses the new styles from its next pick."; drawPage(); drawLib(); return;
+    }
+    if (t.id === "elecsave") {
+      const artists = {};
+      for (const sel of document.querySelectorAll("[data-elec]")) if (sel.value && sel.value !== "electronica") artists[sel.dataset.elec] = [sel.value, DJ.artistJfId(sel.dataset.elec)];
+      if (!Object.keys(artists).length) { libMsg = "Nothing changed: every artist is still on Electronica."; say($("libm"), libMsg); return; }
+      const r = await call("artist-styles-save", { artists, albums: {} });
+      DJ.setStyles(r.styles, { artists: r.artists || {}, albums: r.albums || {} });
+      libMsg = `Moved ${Object.keys(artists).length} artists out of Electronica.`; drawPage(); drawLib(); return;
+    }
+    if (t.dataset.nset) {
+      const id = t.dataset.nset, a = libNew?.find(x => x.Id === id), v = document.querySelector(`[data-nalb="${CSS.escape(id)}"]`)?.value || null;
+      const r = await call("artist-styles-save", { artists: {}, albums: { [id]: v } });
+      DJ.setStyles(r.styles, { artists: r.artists || {}, albums: r.albums || {} });
+      libMsg = v ? `Set ${a?.Name || "the album"} to ${DJ.styleInfo(v)?.name || v}.` : `${a?.Name || "The album"} is back to its artist's style or its tags.`; drawLib(); return;
+    }
+  } catch (err) { libMsg = /unknown action/i.test(err.message) ? "The members' function hasn't been updated for this yet." : err.message; say($("libm"), libMsg, true); }
 });
 
 // ── the styles list ──

@@ -11,6 +11,7 @@
 // ── styles ──
 let STYLES = [];
 const byId = new Map();
+const guessCache = new Map();   // genre tags -> guessed style (emptied when the styles change)
 // styles set for whole artists / albums on Track Check ("By artist"): artist key -> [style, Jellyfin id], album id -> style
 let byArtist = new Map(), byAlbum = new Map(), artistJf = new Map();
 export const artistKey = a => String(a || "").toLowerCase().replace(/^the\s+/, "").replace(/[^a-z0-9]/g, "");
@@ -21,14 +22,13 @@ export function setStyles(list, { artists, albums } = {}) {
   }
   if (albums) byAlbum = new Map(Object.entries(albums));
   STYLES = Array.isArray(list) ? list : [];
-  byId.clear();
+  byId.clear(); guessCache.clear();
   for (const s of STYLES) byId.set(s.id, { ...s, near: new Set(s.near || []), words: String(s.g || "").toLowerCase().split("|").map(w => w.trim()).filter(Boolean) });
 }
 export const styles = () => STYLES;
 export const styleInfo = id => byId.get(id) || null;
 // A style for a song with none set by hand, from its genre tags: the longest matching genre word wins
 // ("french house" beats "house", "house" beats "electronic")
-const guessCache = new Map();
 // Tags too wide to say what a song sounds like on their own (owner, 20 Dec): a song tagged only
 // "Electronic" or "Dance" gets no style from them (Air, Björk, Gorillaz and Chemical Brothers all say
 // "Electronic"), so it can't slip into a house mix; set those artists' styles on Track Check instead.

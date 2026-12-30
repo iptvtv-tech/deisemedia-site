@@ -1,0 +1,85 @@
+// The Auto DJ's candidates from the whole library by tempo (owner, 30 Dec): node members/sounds/test/pool-test.mjs
+// A made-up library where the set's own style has nothing near its tempo, but a bridge style does. With
+// every song's tempo known (tempoIndex) the picks must stay within 8%; without it the DJ has to jump.
+import * as DJ from "../dj.js";
+import { makeEngine, songKey, track } from "../engine.js";
+
+globalThis.localStorage ??= { getItem: () => null, setItem: () => {} };
+let fails = 0;
+const check = (ok, msg) => { if (!ok) { fails++; console.log("FAIL", msg); } };
+
+DJ.setStyles([
+  { id: "electronica", near: ["breaks", "french-house"], bpm: [90, 130], e: 5, g: "electronica" },
+  { id: "breaks", near: ["electronica"], bpm: [120, 140], e: 7, g: "breaks" },
+  { id: "french-house", near: ["house", "electronica"], bpm: [110, 128], e: 6, g: "french house" },
+  { id: "house", near: ["french-house"], bpm: [118, 128], e: 6, g: "house" },
+  { id: "rock", near: [], bpm: [90, 160], e: 7, g: "rock" },
+]);
+
+function lib() {
+  const songs = [], facts = new Map();
+  const add = (genre, bpm, n) => {
+    for (let i = 0; i < n; i++) {
+      const id = `${genre}${bpm}-${i}`, secs = 240 + (i % 50);
+      songs.push({ Id: id, Name: `${genre} song ${bpm} ${i}`, Artists: [`${genre} artist ${i % 40}`], ArtistItems: [{ Id: `a-${genre}-${i % 40}` }], RunTimeTicks: secs * 1e7, Genres: [genre], ProductionYear: 2000 });
+      const k = songKey(track(songs[songs.length - 1]));
+      facts.set(k, { k, len: secs, bpm: bpm + (i % 5) * 0.2, bpm_conf: 0.9, mkey: `${(i % 12) + 1}A`, key_conf: 0.9, e10: 6, steady: true });
+    }
+  };
+  add("electronica", 120, 1);       // the seed
+  add("electronica", 150, 60);      // the set's style: all far off its tempo
+  add("breaks", 150, 40);           // a neighbour: far off too
+  add("house", 121, 40);            // a bridge style (via French house): right on the tempo
+  add("rock", 100, 8000);           // the rest of the library: unrelated
+  return { songs, facts };
+}
+const { songs, facts } = lib();
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const local = {
+  items(extra = {}) {
+    let pool = songs;
+    if (extra.Ids) { const ids = new Set(String(extra.Ids).split(",")); pool = pool.filter(s => ids.has(s.Id)); }
+    if (extra.ArtistIds) { const ids = new Set(String(extra.ArtistIds).split(",")); pool = pool.filter(s => s.ArtistItems.some(a => ids.has(a.Id))); }
+    if (extra.AlbumIds || extra.Years) pool = pool.filter(() => false);
+    if (extra.Genres) { const g = new Set(String(extra.Genres).toLowerCase().split("|")); pool = pool.filter(s => s.Genres.some(x => g.has(x.toLowerCase()))); }
+    const n = +extra.Limit || pool.length;
+    return extra.SortBy === "Random" ? shuffle([...pool]).slice(0, n) : pool.slice(0, n);
+  },
+};
+const tempoIx = new Map([...facts.values()].map(f => [f.k, [[f.len, f.bpm]]]));
+async function run(withIndex) {
+  const engine = makeEngine({
+    api: async () => { throw new Error("no Jellyfin here"); }, uid: () => "u", lib: () => "lib", q: o => new URLSearchParams(o).toString(),
+    facts: async keys => keys.filter(k => facts.has(k)).map(k => facts.get(k)),
+    dj: () => ({ off: new Set(), untagged: "guess", learn: null }), local: () => local, tempoIndex: () => withIndex ? tempoIx : null,
+  });
+  const seed = track(songs[0]);
+  await engine.fillFacts([seed]);
+  const out = await engine.mixFrom(seed, 6, new Set(), { fresh: true, measuredOnly: true });
+  return out.slice(1);
+}
+let jumps = 0, within = 0;
+for (let r = 0; r < 20; r++) {
+  const picks = await run(true);
+  check(picks.length >= 3, `run ${r}: picks came (${picks.length})`);
+  const first = picks[0];
+  check(first && Math.abs(first.f.bpm / 120 - 1) <= 0.08, `run ${r}: the first pick is within 8% of 120 (${first?.f?.bpm} ${first?.name})`);
+  check(first && DJ.styleOf(first) === "house", `run ${r}: it's the bridge style on the tempo (${DJ.styleOf(first)})`);
+  const old = (await run(false))[0];
+  if (old && Math.abs(old.f.bpm / 120 - 1) > 0.08) jumps++; else within++;
+}
+console.log(`without the tempo index the first pick jumped tempo in ${jumps} of 20 runs (so the test can tell)`);
+check(jumps >= 5, "without the index many first picks have to jump");
+// the pool keeps the listener's switched-off styles out
+{
+  const engine = makeEngine({
+    api: async () => { throw new Error("no"); }, uid: () => "u", lib: () => "lib", q: o => new URLSearchParams(o).toString(),
+    facts: async keys => keys.filter(k => facts.has(k)).map(k => facts.get(k)),
+    dj: () => ({ off: new Set(["house"]), untagged: "guess", learn: null }), local: () => local, tempoIndex: () => tempoIx,
+  });
+  const seed = track(songs[0]); await engine.fillFacts([seed]);
+  const out = await engine.mixFrom(seed, 6, new Set(), { fresh: true, measuredOnly: true });
+  check(!out.slice(1).some(t => DJ.styleOf(t) === "house"), "a style switched off never comes from the tempo pool");
+}
+console.log(fails ? `${fails} failed` : "tempo pool: all checks passed");
+process.exit(fails ? 1 : 0);
