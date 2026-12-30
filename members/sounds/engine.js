@@ -96,7 +96,14 @@ export function djChoose(cands, seeds, n, set, { exclude = new Set(), off = new 
     else if (set.target) {
       set.log = (set.log || []).filter(x => at - x.at < 10 * 60e3);
       const floor = set.log.length ? Math.min(...set.log.map(x => x.bpm)) : set.target;
-      set.target = Math.min(set.max, set.target + set.step, floor + 4);
+      // a set below or above its home style's tempos heads there 3% a record (owner's log, 30 Dec: a house
+      // set started on Da Funk at 111 BPM hovered at 111-116 with few house records there, mixed in clashing
+      // keys and then jumped 10% to 126; eased 5% mixes are 👍)
+      const home = DJ.styles().find(x => x.id === set.home?.[0]), lo = home?.bpm?.[0], hi = home?.bpm?.[1];
+      if (lo && set.target < lo * 0.99) set.target = Math.min(lo, set.target * 1.03);
+      else if (hi && set.target > hi * 1.01) set.target = Math.max(hi, set.target / 1.03);
+      else set.target = Math.min(set.max, set.target + set.step, floor + 4);
+      if (lo && set.max < lo) set.max = lo;
     }
     (set.log = set.log || []).push({ at, bpm: set.target });
     prev = c;

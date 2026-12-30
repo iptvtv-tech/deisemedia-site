@@ -23,6 +23,9 @@ function mk(n, { secs = 150, o = null, i = 16, d = [], key = "8A", live = false 
 }
 const SETS = {
   plain: [mk(1), mk(2), mk(3), mk(4)],
+  // the old record runs its beat to the end (no outro), the new one has a 24-bar intro (owner's log, 30 Dec:
+  // Dreamin' -> Stop 4 Love, "the beat fades out")
+  lateIn: [mk(1, { o: 0 }), mk(2, { secs: 200, i: 24 }), mk(3)],
   // the first record's outro is only 4 bars long: the blend needs the outro loop
   loop: [mk(1, { o: Math.floor((150 - FIRST) / BAR) - 4 }), mk(2), mk(3)],
   // the second record drops 8 bars in: bass drop + riser
@@ -119,6 +122,17 @@ const SCENARIOS = {
     const i1 = await until(s, i => !i.fading, 80000, "the mix to finish");
     check(i1.at === 1 && i1.onAir !== i0.decks.findIndex(d => d.tid === "t1"), "the new record is on air", i1);
     check(!/fade/.test(i1.lastMove), `a real blend, not a plain fade (${i1.lastMove})`, i1);
+    return s;
+  },
+  // a new record whose intro is longer than the blend comes in later: its beat is in when the old one leaves
+  async lateIn(b) {
+    const s = await page(b, SETS.lateIn);
+    const i0 = await toMix(s);
+    const p = i0.plan, want = FIRST + (24 - p.bars) * BAR;
+    check(Math.abs(p.startB - want) < 0.05, `comes in ${24 - p.bars} bars into its intro (startB ${p.startB?.toFixed(2)}, want ${want.toFixed(2)})`, i0);
+    check(/comes in \d+ bars into its intro/.test(p.why), "the log says why", i0);
+    const i1 = await until(s, i => !i.fading, 80000, "the mix to finish");
+    check(i1.at === 1 && !/fade/.test(i1.lastMove), `a real blend (${i1.lastMove})`, i1);
     return s;
   },
   // scrub the NEW record during the mix (owner, 21 Dec: "skipped in the middle of a good mix"): it moves by

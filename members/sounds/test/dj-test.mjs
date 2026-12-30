@@ -138,6 +138,19 @@ check(!DJ.steadyFor({ f: { bpm: 124, steady: false, steadyHand: true }, genres: 
   check(once([hs(2, { name: "Interlude" })])?.id === "b2", "an interlude still comes when it's all there is");
   check(!DJ.NOT_FOR_DANCING.test("Introspection") && !DJ.NOT_FOR_DANCING.test("Outrage") && DJ.NOT_FOR_DANCING.test("Skit #2"), "whole words only");
 }
+// a house set started below house tempos (owner's log, 30 Dec: Da Funk at 111 BPM) heads up into
+// 118-128 about 3% a record instead of hovering and then jumping
+{
+  DJ.setStyles([{ id: "house", near: [], bpm: [118, 128], e: 6, g: "house|deep house" }]);
+  const r2 = DJ.seeded(7), hl = [];
+  for (let i = 0; i < 400; i++) hl.push({ id: "h" + i, name: "Up " + i, artist: "Climb " + i, genres: ["Deep House"], secs: 360,
+    f: { bpm: 108 + r2() * 22, bpm_conf: 0.9, bar: 0.5, mkey: `${1 + Math.floor(r2() * 12)}A`, key_conf: 0.9, e10: 6, steady: true, len: 360 } });
+  const seed = { id: "s", name: "Da Funk", artist: "Daft", genres: ["Deep House"], secs: 330, f: { bpm: 111, bpm_conf: 0.9, bar: 0.5, mkey: "9B", key_conf: 0.9, e10: 6, steady: true, len: 330 } };
+  const set = newSet(111), out = djChoose(hl, [seed], 6, set, { off: new Set() });
+  const seq = [seed, ...out].map(t => t.f.bpm);
+  check(seq[4] >= 117, `reaches house tempo by the 4th record: ${seq.map(Math.round)}`);
+  for (let i = 1; i < seq.length; i++) check(DJ.tempoGap(seq[i - 1], seq[i]).gap <= 0.06, `no tempo jump on the way: ${seq.map(Math.round)}`);
+}
 console.log("transitions:", JSON.stringify(counts));
 console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
 process.exit(fails ? 1 : 0);
