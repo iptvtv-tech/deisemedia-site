@@ -116,6 +116,28 @@ DJ.setStyles([{ id: "electro", near: [], g: "electro" }, { id: "ambient-idm", ne
 check(DJ.steadyFor({ f: { bpm: 124, steady: false }, genres: ["Electro"] }), "electro is machine-steady");
 check(DJ.steadyFor({ f: { bpm: 124, steady: false }, genres: ["IDM"] }), "ambient-idm is machine-steady");
 check(!DJ.steadyFor({ f: { bpm: 124, steady: false, steadyHand: true }, genres: ["Electro"] }), "a hand 'drifts' still wins");
+// the beat first (30 Dec): with anything else that fits, no record whose beat drops out for over 15% of
+// it, no interludes/intros/skits, energy at most 2 steps from the last record, beat-all-through first
+{
+  // (every call gets new songs: the DJ remembers what it played and won't repeat a song within hours)
+  let u = 0;
+  DJ.setStyles([{ id: "house", near: [], bpm: [118, 128], e: 6, g: "house|deep house" }]);
+  const hs = (i, extra = {}, fx = {}) => ({ id: "b" + i, name: "Groove " + i + "." + ++u, artist: "Beat " + i + "." + u, genres: ["Deep House"], secs: 360,
+    ...extra, f: { bpm: 124, bpm_conf: 0.9, bar: 0.5, mkey: "8A", key_conf: 0.9, e10: 6, steady: true, len: 360, bg: 3, bc: 90, ...fx } });
+  const seed = hs(0);
+  const once = cands => djChoose(cands, [seed], 1, newSet(124), { off: new Set() })[0];
+  for (let r = 0; r < 20; r++) {
+    const ok = () => hs(9, {}, { bpm: 125 });
+    check(once([hs(1, {}, { bg: 30 }), ok()]).id === "b9", "a record whose beat drops out for 30% loses to one that keeps it");
+    check(once([hs(2, { name: "Mj Fm Interlude" }), ok()]).id === "b9", "an interlude never comes when a dance record fits");
+    check(once([hs(3, { name: "Intro" }), hs(4, { name: "Outro (Reprise)" }), ok()]).id === "b9", "intros, outros, reprises stay out");
+    check(once([hs(5, {}, { e10: 10 }), ok()]).id === "b9", "energy 6 -> 10 loses to a record within 2 steps");
+    check(once([hs(6, {}, { bc: 50 }), hs(7, {}, { bc: 95, bpm: 124.5 })]).id === "b7", "beat all the way through comes first");
+  }
+  check(once([hs(1, {}, { bg: 30 })])?.id === "b1", "a thin-beat record still comes when it's all there is");
+  check(once([hs(2, { name: "Interlude" })])?.id === "b2", "an interlude still comes when it's all there is");
+  check(!DJ.NOT_FOR_DANCING.test("Introspection") && !DJ.NOT_FOR_DANCING.test("Outrage") && DJ.NOT_FOR_DANCING.test("Skit #2"), "whole words only");
+}
 console.log("transitions:", JSON.stringify(counts));
 console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
 process.exit(fails ? 1 : 0);
