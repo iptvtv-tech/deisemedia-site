@@ -2442,6 +2442,27 @@ async function goTo(i, how = "jump") {
   drawStrips(); drawBar(); drawQueue(); markNow();
   jukeMeta(); drawNowArtist(t);
   if (at >= queue.length - 2 && keepOn()) keepGoing();
+  checkNext();
+}
+// the next record still on the server? Asked as soon as it's next, so a record whose id has gone (a FLAC
+// swapped for its AAC copy since the song list was built) is swapped for its current copy minutes before the
+// mix, not a second before it (owner's log, 31 Dec 22:59: "Not Enough" found again just before the mix,
+// still loading, an echo-out instead of a blend: "bad mix due to skipped track")
+async function checkNext() {
+  const n = queue[at + 1];
+  if (!n?.id || n._checked || n._failed || handMix() || !jf.ok) return;
+  n._checked = true;
+  try {
+    const r = await jf.api(`/Items?${q({ userId: uid(), Ids: n.id, EnableImages: "false", EnableUserData: "false" })}`);
+    if (!Array.isArray(r?.Items) || r.Items.length || queue[at + 1] !== n) return;
+  } catch { return; }
+  n._failed = true;
+  const copy = await otherCopy(n);
+  if (!copy || queue[at + 1] !== n) return;
+  logNote(n, copy, "retry", "the next record's file had moved, so its current copy (found early)");
+  queue[at + 1] = copy; withFacts([copy]); noBeat();
+  if (other().dataset.tid === n.id) clearDeck(other());
+  drawQueue();
 }
 // Who's on the jukebox: the artist's photo, facts and the start of their bio, beside the jukebox
 let nowArtistId = null;

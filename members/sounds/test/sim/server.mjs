@@ -88,7 +88,8 @@ export function startServer({ port = 8765, tracks }) {
       if (/^\/Items\b/.test(p) || /^\/Users\/[^/]+\/Items/.test(p)) {
         const ids = u.searchParams.get("Ids");
         const term = (u.searchParams.get("SearchTerm") || "").toLowerCase();
-        let list = ids ? tracks.filter(t => ids.split(",").includes(t.Id)) : tracks;
+        // (an id whose file has gone isn't on the server any more)
+        let list = ids ? tracks.filter(t => ids.split(",").includes(t.Id) && !fault.gone.has(t.Id)) : tracks;
         if (term) list = list.filter(t => t.Name.toLowerCase().includes(term) && !fault.gone.has(t.Id));
         return json(res, { Items: list.map(({ audio, ...t }) => t), TotalRecordCount: list.length });
       }
