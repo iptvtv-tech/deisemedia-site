@@ -217,7 +217,10 @@ export function bassMove({ bars = 32, move = "spec", keyKind = "", lift = 0, hal
   // the old record's bass has already gone (a breakdown or a bass-less outro): the new bass just comes in
   if (off2(at(0.5))) return res(0.5, 2, "gone", "the old record's bass had already stopped");
   // both records rolling on a steady bassline: the classic long, slow bass fade
-  if (on2(at(0.5)) && on2(bt(0.5))) return res(0.5, 8, "slow", "a slow bass fade over 8 bars (both basslines rolling)");
+  // (in a blend of 32 bars or more, round bar 20 instead of 16: owner's log, 31 Dec, two 👍 32-bar slow fades:
+  // "bass dropped off too early", "transition was a little fast, as it was mixing perfect")
+  if (on2(at(0.5)) && on2(bt(0.5))) return bars >= 32 && on2(at(0.625)) ? res(0.625, 8, "slow", "a slow bass fade over 8 bars round bar 20 (both basslines rolling)")
+    : res(0.5, 8, "slow", "a slow bass fade over 8 bars (both basslines rolling)");
   // the new record's bass isn't rolling in the middle of the blend (a thin intro): the old record keeps its
   // bass until the new one's comes in, then a 2-bar swap; if it never does inside the blend, at the very end
   // (owner's log, 30 Dec: all 4 "even" swaps 👎, "the beat fades out"; the slow fades 👍)
