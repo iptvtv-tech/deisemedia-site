@@ -155,6 +155,23 @@ const SCENARIOS = {
 
   // two dance records: the blend is as long as the longer of the old record's outro (16 bars) and the new
   // one's intro (32), starting before the outro (owner's logs, 31 Dec: 32-bar blends 8 of 10 👍)
+  // the same with hand mixes of about 16 bars learnt (owner's log, 31 Dec 22:45-22:54: every blend "16 bars as
+  // you usually mix", none at 32): two dance records still go by their own intro and outro
+  async longFitLearnt(b) {
+    const now = Date.now(), mix = n => ({ lid: "mix-" + n, t: "mix", a: "x|a" + n, b: "x|b" + n, aa: "x", ba: "x", at: now - n * 60e3, bars: [14, 16, 18][n], bass: false, secs: 50 });
+    const s = await page(b, [mk(1), mk(2, { i: 32 }), mk(3)], { ls: { "deise-lessons": JSON.stringify([mix(0), mix(1), mix(2)]) } });
+    const i0 = await toMix(s);
+    check(i0.plan.bars === 32, `32 bars, the new record's intro, whatever the hand mixes say (${i0.plan.bars}: ${i0.plan.why})`, i0);
+    return s;
+  },
+  // a new record whose beat drifts comes in on its first beat, not 16 bars into its intro (owner's log, 31 Dec
+  // 22:52: H Foundation "Hear Dis Sound", steady false, "beats clashed at the start")
+  async lateInDrift(b) {
+    const s = await page(b, [mk(1, { o: 0 }), Object.assign(mk(2, { secs: 200, i: 24, bassFrom: 24 }), { fact: { ...mk(2, { secs: 200, i: 24 }).fact, steady: false, bpm_conf: 0.9 } }), mk(3)]);
+    const i0 = await until(s, i => i.plan?.ok, 20000, "a plan");
+    check(!/comes in \d+ bars into its intro/.test(i0.plan.why), `no late start on a drifting beat (${i0.plan.why})`, i0);
+    return s;
+  },
   async longFit(b) {
     const s = await page(b, [mk(1), mk(2, { i: 32 }), mk(3)]);
     const i0 = await toMix(s);
@@ -613,7 +630,9 @@ const SCENARIOS = {
     const lessons = [1, 2, 3].map(n => ({ lid: `m${n}`, t: "mix", at: Date.now(), a: k1, b: k2, aa: "simartist", ba: "simartist", out, in: inn, bars: 8, secs: 15, bass: true }));
     const s = await page(b, SETS.plain, { ls: { "deise-lessons": JSON.stringify(lessons) } });
     const i = await until(s, i => i.plan?.ok, 15000, "a plan");
-    check(i.plan.bars === 8, `your usual 8 bars (${i.plan.bars})`, i);
+    // (two dance records on a steady grid go by their own intro and outro, not your usual length: owner's log,
+    // 31 Dec 22:45-22:54, every blend held to 16 bars by 5 hand mixes)
+    check(i.plan.bars >= 16, `two dance records: their own length, not your usual 8 bars (${i.plan.bars})`, i);
     check(Math.abs(i.plan.at - out) < 0.05, `mixes out where you do (${i.plan.at} vs ${out})`, i);
     check(Math.abs(i.plan.startB - (FIRST + 4 * BAR)) < 0.05, `brings the next one in where you do, on its bar (${i.plan.startB})`, i);
     check(await s.p.evaluate(() => deiseTest.learnFit(0, 1)) > 0.5, "the pairing scores as liked", {});
