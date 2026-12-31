@@ -11,8 +11,10 @@ t({ bars: 16, move: "drums", dropsB: [0.5] }, "bar", 0.5, 2);                // 
 t({ bars: 8, keyKind: "lift" }, "bar", 0.5, 2);
 t({ bars: 16, aBass: () => true, bBass: () => null }, "even", 0.5, 4);       // bass not known for the new record
 // the new record's bass comes in late (a thin intro): the old one keeps its bass until then (owner, 30 Dec)
-t({ bars: 16, aBass: () => true, bBass: s => s >= 0.7 }, "late", 0.75, 2);
+t({ bars: 16, aBass: () => true, bBass: s => s >= 0.7 }, "late", 0.7, 2);
 t({ bars: 16, aBass: () => true, bBass: () => false }, "late", 0.92, 1);
+// one quiet moment on the new record isn't "no bass": 2 of 3 looks decide (owner's log, 31 Dec)
+t({ bars: 16, aBass: () => true, bBass: s => Math.abs(s - 0.45) > 0.01 }, "slow", 0.5, 8);
 t({ bars: 8, aBass: () => true, bBass: () => true }, "slow", 0.5, 4);        // never longer than half the blend
 console.log("bass moves: all checks passed");
 

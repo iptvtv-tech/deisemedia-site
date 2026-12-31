@@ -13,11 +13,11 @@ const PORT = 8765, JF = `http://localhost:${PORT}/jf`, API = "https://gxtawdtcao
 const BPM = 128, BAR = 240 / BPM, FIRST = 0.5;
 
 // tracks: secs long, sections in bars (i intro end, o outro start, d drops); all house in 8A
-function mk(n, { secs = 150, o = null, i = 16, d = [], key = "8A", live = false } = {}) {
+function mk(n, { secs = 150, o = null, i = 16, d = [], key = "8A", live = false, bassFrom = 0 } = {}) {
   const bars = Math.floor((secs - FIRST) / BAR);
   return { Id: `t${n}`, Name: `Track ${n}`, Artists: ["Sim Artist"], AlbumArtist: "Sim Artist", Album: "Sim", AlbumId: "alb", ArtistItems: [{ Id: "art" }],
     Genres: ["House"], RunTimeTicks: secs * 1e7, IndexNumber: n, ProductionYear: 2020, UserData: {},
-    audio: { bpm: BPM, secs, first: FIRST, pitch: 180 + 30 * n, live },
+    audio: { bpm: BPM, secs, first: FIRST, pitch: 180 + 30 * n, live }, bassFrom,
     fact: { len: secs, ends: secs - 0.2, bpm: BPM, bpm_conf: 0.9, beat: FIRST, bar: FIRST, mkey: key, key_conf: 0.9, e10: 6, energy: 60, steady: true,
       lufs: -9, lead_in: FIRST, sec: { i, o: o ?? bars - 16, n: bars, d, b: [] } } };
 }
@@ -25,7 +25,7 @@ const SETS = {
   plain: [mk(1), mk(2), mk(3), mk(4)],
   // the old record runs its beat to the end (no outro), the new one has a 24-bar intro (owner's log, 30 Dec:
   // Dreamin' -> Stop 4 Love, "the beat fades out")
-  lateIn: [mk(1, { o: 0 }), mk(2, { secs: 200, i: 24 }), mk(3)],
+  lateIn: [mk(1, { o: 0 }), mk(2, { secs: 200, i: 24, bassFrom: 24 }), mk(3)],
   // the first record's outro is only 4 bars long: the blend needs the outro loop
   loop: [mk(1, { o: Math.floor((150 - FIRST) / BAR) - 4 }), mk(2), mk(3)],
   // the second record drops 8 bars in: bass drop + riser
@@ -71,7 +71,7 @@ async function page(browser, set, opts = {}) {
       case "home": return ok({ name: "Sim", server: JF, admin: false, music: { library: "lib" }, games: {}, kids: { open: false } });
       case "music-facts": return ok({ facts: (body.keys || []).filter(k => facts.has(k)).map(k => ({ k, ...facts.get(k) })), fixes: [] });
       case "facts-all": return ok({ rows: [...facts].map(([k, f]) => [k, f.len, f.bpm, f.bpm_conf]), more: false, fixes: [] });
-      case "music-wave": { const t = set.find(x => songKey({ artist: x.Artists[0], name: x.Name }) === body.k); return ok({ wave: "zz".repeat(200), w3: opts.w3 && t ? w3Of(t) : null }); }
+      case "music-wave": { const t = set.find(x => songKey({ artist: x.Artists[0], name: x.Name }) === body.k); return ok({ wave: t?.bassFrom ? [...Array(200)].map((_, k) => (k + 0.5) * t.audio.secs / 200 < FIRST + t.bassFrom * BAR ? "z0" : "zz").join("") : "zz".repeat(200), w3: opts.w3 && t ? w3Of(t) : null }); }
       case "music-styles": return ok({ styles: [{ id: "house", name: "House", near: [], g: "house", bpm: [118, 135], e: 7 }, { id: "funk", name: "Funk", near: [], g: "funk", bpm: [90, 130], e: 6 }], artists: {}, albums: {}, untagged: "guess" });
       default: return ok({});
     }
@@ -128,8 +128,9 @@ const SCENARIOS = {
   async lateIn(b) {
     const s = await page(b, SETS.lateIn);
     const i0 = await toMix(s);
-    const p = i0.plan, want = FIRST + (24 - p.bars) * BAR;
-    check(Math.abs(p.startB - want) < 0.05, `comes in ${24 - p.bars} bars into its intro (startB ${p.startB?.toFixed(2)}, want ${want.toFixed(2)})`, i0);
+    // its bass comes in 24 bars in: skip whole 8-bar phrases so it arrives by the middle of the blend
+    const p = i0.plan, skip = Math.min(16, Math.ceil((24 - p.bars / 2) / 8) * 8), want = FIRST + skip * BAR;
+    check(Math.abs(p.startB - want) < 0.05, `comes in ${skip} bars into its intro (startB ${p.startB?.toFixed(2)}, want ${want.toFixed(2)})`, i0);
     check(/comes in \d+ bars into its intro/.test(p.why), "the log says why", i0);
     const i1 = await until(s, i => !i.fading, 80000, "the mix to finish");
     check(i1.at === 1 && !/fade/.test(i1.lastMove), `a real blend (${i1.lastMove})`, i1);
@@ -284,6 +285,18 @@ const SCENARIOS = {
     const i1 = await s.info();
     check(Math.abs(i1.decks[i1.onAir].pos - (i0.plan.at - 8)) < 1, `jumped to 8 s before (${i1.decks[i1.onAir].pos.toFixed(1)} vs ${i0.plan.at})`, i1);
     await until(s, i => i.fading, 12000, "the mix to start");
+    return s;
+  },
+  // owner, 31 Dec: Hear next mix on converted streams (each jump is a new request) with a slow
+  // server gave a plain fade, "the songs are too short to blend"
+  async hearLive(b) {
+    const s = await page(b, [mk(1, { live: true, secs: 200 }), mk(2, { live: true }), mk(3, { live: true })]);
+    const i0 = await until(s, i => i.plan?.ok, 20000, "a plan");
+    await s.p.evaluate(() => deiseTest.hear()); await sleep(3000);
+    let i = await s.info();
+    const jumped = Math.abs(i.decks[i.onAir].pos - (i0.plan.at - 8)) < 4;
+    check(i.at === 0 && (jumped || /can't jump/.test(i.msg)), `no skip: jumped, or said it can't yet (at ${i.at}, pos ${i.decks[i.onAir].pos.toFixed(1)}, msg "${i.msg}")`, i);
+    // (not played through: the stand-in's 200 s converted stream reports 150 s in headless Chrome)
     return s;
   },
   // the owner's real pair: Hear next mix must give the planned move, not a plain fade
