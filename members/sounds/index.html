@@ -3985,10 +3985,19 @@ setInterval(() => {
 }, 2000);
 // the spare deck failing to load is fine: the next song then loads the ordinary way (unless it was
 // moved part-way in, on the decks: then it's asked for again)
-decks.forEach(d => d.addEventListener("error", () => { if (d !== audio && !((+d.dataset.off || 0) > 0 && retryLoad(d))) clearDeck(d); }));
+decks.forEach(d => d.addEventListener("error", async () => {
+  if (d === audio || ((+d.dataset.off || 0) > 0 && retryLoad(d))) return;
+  const n = queue[at + 1], tid = d.dataset.tid;
+  clearDeck(d);
+  // the next record's file has gone (see otherCopy): find its current copy now, so the mix still happens
+  if (!n || n.id !== tid || n._failed || handMix()) return;
+  n._failed = true;
+  const copy = await otherCopy(n);
+  if (copy && queue[at + 1] === n) { logNote(n, copy, "retry", "the next record wouldn't load, so another copy of it"); queue[at + 1] = copy; withFacts([copy]); noBeat(); preloadNext(); }
+}));
 let fails = 0;
 onDeck("playing", () => { fails = 0; hookAnalyser(); if (actx?.state === "suspended") actx.resume().catch(() => {}); });
-onDeck("error", () => {
+onDeck("error", async () => {
   if (!now()) return;
   // The server wouldn't let the page read the sound: play it plainly, with the meters on their own
   if (audio.crossOrigin && !hooked.has(audio)) { realMeters = false; audio.removeAttribute("crossorigin"); audio.dataset.off = "0"; audio.src = streamUrl(now()); audio.play().catch(() => {}); return; }
@@ -4000,18 +4009,30 @@ onDeck("error", () => {
   // gone (a FLAC replaced by its AAC copy before the night's library scan). Play another copy of the
   // same song if the library has one, else go on to the next (once: the error can come twice)
   const bad = now(); if (bad._failed) return; bad._failed = true;
-  const copy = otherCopy(bad);
+  const copy = await otherCopy(bad);
+  if (now() !== bad) return;   // something else started meanwhile
   if (copy) { logNote(bad, copy, "retry", `the record wouldn't play (error ${audio.error?.code || "?"}), so another copy of it`); queue[at] = copy; return setTimeout(() => goTo(at), 300); }
   if (handMix()) { $("mxnote").textContent = "That record wouldn't play. Try loading it again."; return; }
   if (++fails < 3 && at + 1 < queue.length) { logNote(now(), queue[at + 1], "skip", `the record wouldn't play (error ${audio.error?.code || "?"} at ${Math.round(pos())} s), so the next one`); return setTimeout(() => goTo(at + 1), 800); }
   fails = 0; $("sNow").textContent = "Couldn't play that"; $("sNowA").textContent = "Try again, or reconnect the player";
 });
-// the same song (same name, artist and length within 3 s) under another id, not tried yet
-function otherCopy(t) {
-  if (!songList.ready || !t?.name) return null;
+// the same song (same name, artist and length within 3 s) under another id, not tried yet: from the
+// song list in this browser, else asked of the server (owner's log, 31 Dec: the night's song list was
+// built at 03:15 while FLACs were still being swapped for their AAC copies, which get new ids; the
+// list's ids for those songs answer "not found" all day, and the new copies are only on the server)
+async function otherCopy(t) {
+  if (!t?.name) return null;
   const k = songKey(t), tried = (t._tried ||= new Set([t.id]));
-  const c = (songList.searchSongs(t.name, 40) || []).map(track)
-    .find(x => !tried.has(x.id) && songKey(x) === k && Math.abs((x.secs || 0) - (t.secs || 0)) < 3);
+  const same = x => !tried.has(x.id) && songKey(x) === k && Math.abs((x.secs || 0) - (t.secs || 0)) < 3;
+  let c = songList.ready ? (songList.searchSongs(t.name, 40) || []).map(track).find(same) : null;
+  if (!c && jf.ok) {
+    try {
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+      const r = await jf.api(songsQuery({ SearchTerm: t.name, Limit: 40, EnableTotalRecordCount: "false" }), { signal: ctl.signal });
+      clearTimeout(timer);
+      c = (r?.Items || []).map(track).find(same) || null;
+    } catch { c = null; }
+  }
   if (!c) return null;
   tried.add(c.id); c._tried = tried; c.f ??= t.f; if (t.dj) c.dj = t.dj;
   return c;

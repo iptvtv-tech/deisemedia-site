@@ -25,6 +25,9 @@ const SETS = {
   plain: [mk(1), mk(2), mk(3), mk(4)],
   // the old record runs its beat to the end (no outro), the new one has a 24-bar intro (owner's log, 30 Dec:
   // Dreamin' -> Stop 4 Love, "the beat fades out")
+  // the next record's file has gone; the server has it again as a new copy (new id)
+  gone: [mk(1), mk(2), mk(3)],
+  goneCopy: [Object.assign(mk(2), { Id: "t2new" })],
   lateIn: [mk(1, { o: 0 }), mk(2, { secs: 200, i: 24, bassFrom: 24 }), mk(3)],
   // the first record's outro is only 4 bars long: the blend needs the outro loop
   loop: [mk(1, { o: Math.floor((150 - FIRST) / BAR) - 4 }), mk(2), mk(3)],
@@ -298,6 +301,20 @@ const SCENARIOS = {
     check(i.at === 0 && (jumped || /can't jump/.test(i.msg)), `no skip: jumped, or said it can't yet (at ${i.at}, pos ${i.decks[i.onAir].pos.toFixed(1)}, msg "${i.msg}")`, i);
     // (not played through: the stand-in's 200 s converted stream reports 150 s in headless Chrome)
     return s;
+  },
+  // owner's log, 31 Dec: records "wouldn't play (error 4 at 0 s)" all day: the night's song list had ids of
+  // FLACs since swapped for AAC copies with new ids. The next record is found again as its new copy, and
+  // the mix still happens
+  async goneNext(b) {
+    fault.gone = new Set(["t2"]);
+    try {
+      const s = await page(b, SETS.gone);
+      const i1 = await until(s, i => i.at === 1, 120000, "the next record");
+      const q = await s.p.evaluate(() => deiseTest.queue());
+      check(q[1]?.id === "t2new", `the next record is its new copy (${JSON.stringify(q)})`, i1);
+      check(i1.decks[i1.onAir].tid === "t2new" && !/fade/.test(i1.lastMove || ""), `mixed into the new copy (${i1.lastMove}: ${i1.lastWhy})`, i1);
+      return s;
+    } finally { fault.gone = new Set(); }
   },
   // the owner's real pair: Hear next mix must give the planned move, not a plain fade
   async hearReal(b) {
