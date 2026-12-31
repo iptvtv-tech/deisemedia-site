@@ -211,15 +211,18 @@ export function bassMove({ bars = 32, move = "spec", keyKind = "", lift = 0, hal
   // a big energy lift: a fast drop on the phrase in the middle
   if (lift >= 2) return res(0.5, 1, "drop", "bass dropped in over a bar for the energy lift");
   const at = s => [s - 0.05, s, s + 0.05].map(aBass), bt = s => [s - 0.05, s, s + 0.05].map(bBass);
+  // "on" / "off" round a point: 2 of the 3 looks agree (one dip, a drum fill, doesn't count; owner's log,
+  // 31 Dec: Make It Mine V2.5 got a "late" hand-over from one quiet moment though its bass was rolling)
+  const on2 = v => v.filter(x => x === true).length >= 2, off2 = v => v.filter(x => x === false).length >= 2;
   // the old record's bass has already gone (a breakdown or a bass-less outro): the new bass just comes in
-  if (at(0.5).every(v => v === false)) return res(0.5, 2, "gone", "the old record's bass had already stopped");
+  if (off2(at(0.5))) return res(0.5, 2, "gone", "the old record's bass had already stopped");
   // both records rolling on a steady bassline: the classic long, slow bass fade
-  if (at(0.5).every(v => v === true) && bt(0.5).every(v => v === true)) return res(0.5, 8, "slow", "a slow bass fade over 8 bars (both basslines rolling)");
+  if (on2(at(0.5)) && on2(bt(0.5))) return res(0.5, 8, "slow", "a slow bass fade over 8 bars (both basslines rolling)");
   // the new record's bass isn't rolling in the middle of the blend (a thin intro): the old record keeps its
   // bass until the new one's comes in, then a 2-bar swap; if it never does inside the blend, at the very end
   // (owner's log, 30 Dec: all 4 "even" swaps 👎, "the beat fades out"; the slow fades 👍)
-  if (!bt(0.5).every(v => v === true) && bt(0.5).some(v => v != null)) {
-    for (let s = 0.55; s <= 0.9 + 1e-9; s += 0.05) if (bt(s).every(v => v === true)) return res(+s.toFixed(2), 2, "late", "the old record kept its bass until the new one's came in");
+  if (off2(bt(0.5))) {
+    for (let s = 0.55; s <= 0.9 + 1e-9; s += 0.05) if (on2(bt(s))) return res(+s.toFixed(2), 2, "late", "the old record kept its bass until the new one's came in");
     return res(0.92, 1, "late", "the old record kept its bass to the end: the new one's wasn't in yet");
   }
   return res(0.5, 4, "even", "bass faded over 4 bars");

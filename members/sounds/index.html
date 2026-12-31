@@ -1950,11 +1950,22 @@ function specPlan(a, b) {
     // record leaves (owner's log, 30 Dec: Dreamin' -> Stop 4 Love, 16 bars into a 24-bar thin intro: "LONG
     // BLEND AND THE BEAT FADES OUT AGAIN"). Not when you chose where it comes in (mark, hot cue, habit, drag).
     let lateIn = 0;
-    if (!picked && DJ.synced(fb) && fb.sec?.i > bars && !loop) {
-      // (at most 16 bars skipped: owner's log, 31 Dec, Cold Earth -> Flight Path Estate came in 40 bars into
-      // its intro, 👎; a long intro is part of the record)
-      const barB0 = 240 / fb.bpm, f0 = fb.bar ?? fb.beat ?? 0, skip = Math.min(16, fb.sec.i - bars);
-      if (f0 + fb.sec.i * barB0 < (fb.len || 999) * 0.5) { startB = f0 + skip * barB0; lateIn = skip; }
+    if (!picked && DJ.synced(fb) && !loop) {
+      // where the new record's bass really comes in (its track picture: 3 slices running well up), else
+      // where the scan says its intro ends (owner's logs, 31 Dec: the scan's intro end was missing or short
+      // on Telephasic Workshop, Cold Earth, Running Up That Hill: the bass came in 38-63 s in, after the
+      // 16-bar blend, and those mixes were 👎). It comes in so its bass arrives by the middle of the blend,
+      // in whole 8-bar phrases, at most 16 bars skipped (Cold Earth -> Flight Path Estate came in 40 bars
+      // into its intro, 👎; a long intro is part of the record)
+      const barB0 = 240 / fb.bpm, f0 = fb.bar ?? fb.beat ?? 0, LB0 = bassLine(b);
+      let bassIn = null;
+      if (LB0) for (let i = 0; i + 2 < LB0.n; i++) if (LB0.on(i) && LB0.on(i + 1) && LB0.on(i + 2)) { bassIn = i * LB0.dt; break; }
+      if (bassIn == null && fb.sec?.i > 0) bassIn = f0 + fb.sec.i * barB0;
+      const late = bassIn != null ? bassIn - (startB + bars * barB0 / 2) : 0;
+      if (late > 0 && bassIn < (fb.len || 999) * 0.5) {
+        const skip = Math.min(16, Math.ceil(late / barB0 / 8) * 8);
+        startB += skip * barB0; lateIn = skip;
+      }
     }
     // tempos 4-8% apart: the old record eases toward the new one (never past 3%) over the phrase before
     const ease = pl.ease && djs("tempo") !== "sync" ? Math.min(1.03, Math.max(0.97, fb.bpm * pl.m / fa.bpm)) : 0;
