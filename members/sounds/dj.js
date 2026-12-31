@@ -305,7 +305,11 @@ export const W = { K: 0.35, T: 0.25, E: 0.25, S: 0.15 };
 export function parts(prev, c, ctx) {
   const ks = keyScore(prev?.f, c.f);
   const half = halfStyle(prev) && halfStyle(c);
-  const tg = tempoGap(ctx.tempo || prev?.f?.bpm, c.f?.bpm, half);
+  // the gap counts from the record it's mixed out of as well as from where the set is heading, whichever is
+  // further (owner's log, 30 Dec 19:02-19:04: 124 -> 130 -> 120.5 -> 131.4, each close to the set's tempo
+  // but 8% from the record before)
+  const tgT = tempoGap(ctx.tempo || prev?.f?.bpm, c.f?.bpm, half), tgP = prev?.f?.bpm ? tempoGap(prev.f.bpm, c.f?.bpm, half) : tgT;
+  const tg = tgP.gap > tgT.gap ? tgP : tgT;
   const T = Math.max(0, 1 - tg.gap / 0.08);
   const E = Math.max(0, 1 - Math.abs(energyOf(c) - ctx.energy) / 2);
   const S = prev ? styleRel(stylesOf(prev), stylesOf(c)) : ctx.seedStyles?.length ? styleRel(ctx.seedStyles, stylesOf(c)) : 1;

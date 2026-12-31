@@ -148,8 +148,21 @@ check(!DJ.steadyFor({ f: { bpm: 124, steady: false, steadyHand: true }, genres: 
   const seed = { id: "s", name: "Da Funk", artist: "Daft", genres: ["Deep House"], secs: 330, f: { bpm: 111, bpm_conf: 0.9, bar: 0.5, mkey: "9B", key_conf: 0.9, e10: 6, steady: true, len: 330 } };
   const set = newSet(111), out = djChoose(hl, [seed], 6, set, { off: new Set() });
   const seq = [seed, ...out].map(t => t.f.bpm);
-  check(seq[4] >= 117, `reaches house tempo by the 4th record: ${seq.map(Math.round)}`);
+  check(seq[5] >= 117, `reaches house tempo by the 5th record: ${seq.map(Math.round)}`);
   for (let i = 1; i < seq.length; i++) check(DJ.tempoGap(seq[i - 1], seq[i]).gap <= 0.06, `no tempo jump on the way: ${seq.map(Math.round)}`);
+}
+// no zig-zag round the set's tempo (owner's log, 30 Dec: 130 -> 120.5 -> 131.4): a record 8% from the one
+// before loses to one close to both, even when both are near the set's tempo
+{
+  DJ.setStyles([{ id: "house", near: [], bpm: [118, 128], e: 6, g: "house|deep house" }]);
+  let u = 0;
+  const hz = (bpm, mkey = "8A") => ({ id: "z" + bpm, name: "Zig " + ++u, artist: "Zag " + u, genres: ["Deep House"], secs: 360,
+    f: { bpm, bpm_conf: 0.9, bar: 0.5, mkey, key_conf: 0.9, e10: 6, steady: true, len: 360 } });
+  for (let r = 0; r < 10; r++) {
+    const set = newSet(125); set.target = 125;
+    const got = djChoose([hz(120.5), hz(128.5, "9A")], [hz(130)], 1, set, { off: new Set() })[0];
+    check(got?.f.bpm === 128.5, `from 130: 128.5 (near both) before 120.5 (near the set, 8% from the record): got ${got?.f.bpm}`);
+  }
 }
 console.log("transitions:", JSON.stringify(counts));
 console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
