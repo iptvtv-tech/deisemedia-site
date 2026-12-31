@@ -609,6 +609,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
 .mx-log li small{display:block;color:#999}
 .mx-log li button{min-width:34px;min-height:30px;border-radius:6px;border:1px solid #444;background:#222;cursor:pointer}
 .mx-log li button[aria-pressed="true"]{background:#3a2a0a;border-color:#ffd25e}
+.mx-log li button[data-out][aria-pressed="true"]{background:#3a0f0f;border-color:#e0533d}
 .mxl-tools{display:flex;gap:6px;justify-content:center}
 .mx-midi ol{list-style:none;margin:6px 0 0;padding:0;max-height:200px;overflow:auto;text-align:left;font-size:12px;color:#bbb}
 #mxlearn[aria-pressed="true"]{background:#3a2a0a;border-color:#ffd25e;color:#ffd25e}
@@ -3538,10 +3539,44 @@ function saveLog() { try { localStorage.setItem(LOG_KEY, JSON.stringify(mixLog))
 const MOVE_NAME = { next: "straight on", skip: "skipped", retry: "stream asked again", spec: "long blend", drums: "drums-led", short8: "short blend", half8: "half-time", echo: "echo-out", sweep: "filter sweep", breakdown: "breakdown", fade: "plain fade", cut: "cut" };
 function drawLog() {
   $("mxll").innerHTML = mixLog.length ? mixLog.slice(0, 100).map((e, i) => `<li><span class="w">${esc(e.a)} → ${esc(e.b)}<small>${new Date(e.at).toLocaleTimeString("en-IE", { hour: "2-digit", minute: "2-digit" })} · ${esc(MOVE_NAME[e.move] || e.move)}${e.bars ? `, ${e.bars} bars` : ""} (${e.secs} s)${e.bass ? ` · bass ${esc(e.bass)}` : ""}${e.riser ? " · riser" : ""}${e.loop ? " · outro loop" : ""} · ${esc(e.bpm.join("→"))} BPM ${esc(e.key.join("→"))} · ${esc(e.why)}</small></span>
-    <button type="button" data-vote="${i}" data-v="1" aria-pressed="${e.vote === 1}" aria-label="Good mix">👍</button><button type="button" data-vote="${i}" data-v="-1" aria-pressed="${e.vote === -1}" aria-label="Bad mix">👎</button></li>`).join("") : `<li><span class="w">No Auto mixes yet.</span></li>`;
+    <button type="button" data-vote="${i}" data-v="1" aria-pressed="${e.vote === 1}" aria-label="Good mix">👍</button><button type="button" data-vote="${i}" data-v="-1" aria-pressed="${e.vote === -1}" aria-label="Bad mix">👎</button>${data?.admin && e.kb && e.move !== "retry" ? `<button type="button" data-out="${i}" aria-pressed="${keptOut.has(e.kb)}" title="${keptOut.has(e.kb) ? "Kept out of DJ sets: press to let it back in" : "Keep this record out of DJ sets (the jukebox still plays it)"}" aria-label="Keep ${esc(e.b)} out of DJ sets">🚫</button>` : ""}</li>`).join("") : `<li><span class="w">No Auto mixes yet.</span></li>`;
   drawTimeline();
 }
-$("mxll").addEventListener("click", e => {
+// Keep a record out of DJ sets (owner, 31 Dec: slow songs like Daft Punk "Within" measure like dance
+// records, so no rule finds them; he hears it and presses 🚫 on that mix). Saved for every copy of the
+// song on the server (the same "The DJ never plays this" as Track Check), taken out of the queue now;
+// the jukebox still plays it. Press again to let it back in.
+const OUT_KEY = "deise-keptout";
+let keptOut = new Set();
+try { keptOut = new Set(JSON.parse(localStorage.getItem(OUT_KEY) || "[]")); } catch {}
+async function keepOut(k, name, on) {
+  await call("track-fix", { k, fix: on ? { skip: true, note: `kept out from the mix log ${new Date().toISOString().slice(0, 10)}` } : { skip: false } });
+  on ? keptOut.add(k) : keptOut.delete(k);
+  try { localStorage.setItem(OUT_KEY, JSON.stringify([...keptOut])); } catch {}
+  for (const t of queue) if (songKey(t) === k && t.f) t.f = { ...t.f, skip: on || undefined };
+  if (on) {
+    let gone = 0;
+    for (let j = queue.length - 1; j > at; j--) {
+      const t = queue[j];
+      if (songKey(t) !== k) continue;
+      if (other().dataset.tid === t.id && !other().paused) continue;   // (already mixing in: let it play)
+      if (other().dataset.tid === t.id) clearDeck(other());
+      queue.splice(j, 1); gone++;
+    }
+    if (gone) { drawStrips(); drawQueue(); preloadNext(); }
+  }
+  plan = null;
+  flash(on ? `${name} is kept out of DJ sets now.` : `${name} can come back into DJ sets.`);
+}
+$("mxll").addEventListener("click", async e => {
+  const o = e.target.closest("[data-out]");
+  if (o) {
+    const x = mixLog[+o.dataset.out]; if (!x?.kb) return;
+    o.disabled = true;
+    try { await keepOut(x.kb, x.b, !keptOut.has(x.kb)); } catch (err) { flash(`Couldn't save that: ${err.message}`); }
+    o.disabled = false; drawLog();
+    return;
+  }
   const b = e.target.closest("[data-vote]"); if (!b) return;
   const x = mixLog[+b.dataset.vote]; if (!x) return;
   x.vote = x.vote === +b.dataset.v ? 0 : +b.dataset.v; saveLog();
@@ -3843,7 +3878,7 @@ const djSurface = Object.freeze({
 });
 window.deiseDJ = djSurface;
 // test hook for the simulations in members/sounds/test/sim (only with ?djtest in the address)
-if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = { gainFor,
+if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = { gainFor, keepOut: (k, n, on) => keepOut(k, n, on), queueIds: () => queue.map(t => t.id),
   play: items => playList(items.map(track), 0),
   found: items => { $("view").insertAdjacentHTML("beforeend", `<div id="simfound">${trackList("found", items.map(track), true)}</div>`); },
   queue: () => queue.map(t => ({ id: t.id, tier: t.dj?.tier ?? null })), open: () => { mixMode = "auto"; openMixer(true); },
