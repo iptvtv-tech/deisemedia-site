@@ -401,6 +401,19 @@ const SCENARIOS = {
   // owner's log, 31 Dec: records "wouldn't play (error 4 at 0 s)" all day: the night's song list had ids of
   // FLACs since swapped for AAC copies with new ids. The next record is found again as its new copy, and
   // the mix still happens
+  // the next record's id gone: found as soon as it's next, minutes before the mix (owner's log, 31 Dec 22:59:
+  // "Not Enough" found a second before the mix, an echo-out instead of a blend)
+  async goneEarly(b) {
+    fault.gone = new Set(["t2"]);
+    try {
+      const s = await page(b, SETS.gone);
+      await sleep(4000);
+      const q = await s.p.evaluate(() => deiseTest.queue());
+      const log = await s.p.evaluate(() => deiseTest.log().map(e => e.why).join(" | "));
+      check(q[1]?.id === "t2new" && /found early/.test(log), `swapped for its current copy early (${JSON.stringify(q)}; ${log.slice(0, 200)})`, await s.info());
+      return s;
+    } finally { fault.gone = new Set(); }
+  },
   async goneNext(b) {
     fault.gone = new Set(["t2"]);
     try {
