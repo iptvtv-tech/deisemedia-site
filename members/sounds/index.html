@@ -1142,6 +1142,7 @@ const grid = (items, card) => items.length ? `<div class="albums">${items.map(ca
 const shelf = (title, inner, extra = "") => inner ? `<section class="shelf"><h3>${esc(title)}${extra}</h3>${inner}</section>` : "";
 const row = (items, card) => items.length ? `<div class="row">${items.map(card).join("")}</div>` : "";
 const lists = {};   // song lists on screen, by name, for their play / ♥ / mix / + buttons
+const DJ_FOLLOWS = new Set(["found", "top", "played"]);   // lists where a song played starts a DJ set (Auto)
 const songCard = (key, i) => t => `<button class="alb song" type="button" data-l="${key}" data-i="${i.n++}"><span class="cv">${sleeve(t.album || t.name, t.artist)}${trackArt(t, 300)}</span><b>${esc(t.name)}</b><small>${esc(t.artist)}</small></button>`;
 const songRow = (key, list) => { lists[key] = list; const i = { n: 0 }; return row(list, songCard(key, i)); };
 const trackList = (key, list, withAlbum = false) => { lists[key] = list; return `<ol class="tracks">${list.map((t, i) => `<li data-tid="${esc(t.id)}"><button class="tp" type="button" data-l="${key}" data-i="${i}"><span class="n">${withAlbum ? "" : (t.n ?? i + 1)}</span><span class="t">${esc(t.name)}<small>${esc(withAlbum ? [t.artist, t.album].filter(Boolean).join(" · ") : t.artist)}</small></span><span class="d">${mins(t.secs)}</span></button>
@@ -1592,9 +1593,15 @@ $("view").addEventListener("click", e => {
   if ((b = d("[data-tm]"))) return timeMachine(+b.dataset.tm);
   if ((b = d("[data-tab]"))) return go({ kind: b.dataset.tab }, false);
   if (d("#back")) return back();
-  if ((b = d("[data-mix]"))) { const [l, i] = listAt(b.dataset.mix); return mixAndPlay(async () => [l[i], ...await engine.mixFrom(l[i], 30, undefined, { fresh: true, measuredOnly: mixer.on })], l[i]); }
+  const mixOn = (l, i) => mixAndPlay(async () => [l[i], ...await engine.mixFrom(l[i], 30, undefined, { fresh: true, measuredOnly: mixer.on })], l[i]);
+  if ((b = d("[data-mix]"))) { const [l, i] = listAt(b.dataset.mix); return mixOn(l, i); }
   if ((b = d("[data-addq]"))) { const [l, i] = listAt(b.dataset.addq); addToQueue([l[i]]); b.textContent = "✓"; return; }
-  if ((b = d("[data-l]"))) return playList(lists[b.dataset.l], +b.dataset.i);
+  // with the Auto DJ mixing, one song played from search results, an artist's top songs or Played most
+  // starts a DJ set from it; the rest of that list isn't a set (owner, 31 Dec: played a Tom Petty bootleg
+  // from search with only house on, and the next search results played: Tom Petty at 158 BPM...).
+  // Albums and playlists still play as they are.
+  if ((b = d("[data-l]"))) return DJ_FOLLOWS.has(b.dataset.l) && mixer.on && mixMode !== "manual" && (mixMode === "auto" || xfade === XF_AUTO) && DJ.styles().length
+    ? mixOn(lists[b.dataset.l], +b.dataset.i) : playList(lists[b.dataset.l], +b.dataset.i);
   if ((b = d("[data-playl]"))) return playList(lists[b.dataset.playl], 0);
   if ((b = d("[data-shufl]"))) return playList(shuffled(lists[b.dataset.shufl]), 0);
   if ((b = d("[data-queuel]"))) return addToQueue(lists[b.dataset.queuel]);
@@ -1944,7 +1951,9 @@ function specPlan(a, b) {
     // BLEND AND THE BEAT FADES OUT AGAIN"). Not when you chose where it comes in (mark, hot cue, habit, drag).
     let lateIn = 0;
     if (!picked && DJ.synced(fb) && fb.sec?.i > bars && !loop) {
-      const barB0 = 240 / fb.bpm, f0 = fb.bar ?? fb.beat ?? 0, skip = fb.sec.i - bars;
+      // (at most 16 bars skipped: owner's log, 31 Dec, Cold Earth -> Flight Path Estate came in 40 bars into
+      // its intro, 👎; a long intro is part of the record)
+      const barB0 = 240 / fb.bpm, f0 = fb.bar ?? fb.beat ?? 0, skip = Math.min(16, fb.sec.i - bars);
       if (f0 + fb.sec.i * barB0 < (fb.len || 999) * 0.5) { startB = f0 + skip * barB0; lateIn = skip; }
     }
     // tempos 4-8% apart: the old record eases toward the new one (never past 3%) over the phrase before
@@ -2406,7 +2415,9 @@ let topping = null;
 function keepGoing(wait = false) {
   if (gathering) return wait ? gathering : null;   // a mix is still being gathered (mixAndPlay)
   if (!topping) {
-    const seeds = queue.slice(Math.max(0, at - 2), at + 1);
+    // the last three records queued, so the next pick follows the record it will be mixed out of (owner's
+    // log, 31 Dec: Lightspan was picked to follow Robot Rock at 114 but came after Groove Armada at 130)
+    const seeds = queue.slice(-3);
     topping = engine.mixFrom(seeds, 12, new Set([...queue.map(t => t.id), ...queue.map(songKey)]), { measuredOnly: mixer.on })
       .then(more => { if (more.length) { queue.push(...more); drawStrips(); drawQueue(); } })
       .catch(() => {}).finally(() => { topping = null; });
@@ -3807,7 +3818,9 @@ const djSurface = Object.freeze({
 window.deiseDJ = djSurface;
 // test hook for the simulations in members/sounds/test/sim (only with ?djtest in the address)
 if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = {
-  play: items => playList(items.map(track), 0), open: () => { mixMode = "auto"; openMixer(true); },
+  play: items => playList(items.map(track), 0),
+  found: items => { $("view").insertAdjacentHTML("beforeend", `<div id="simfound">${trackList("found", items.map(track), true)}</div>`); },
+  queue: () => queue.map(t => ({ id: t.id, tier: t.dj?.tier ?? null })), open: () => { mixMode = "auto"; openMixer(true); },
   seek: (s, secs) => seekDeck(decks[s], secs), next: () => goTo(at + 1),
   hot: (s, n) => hotPress(s, n), hotClear: (s, n) => hotClear(s, n), loop: (s, bars) => loopPress(s, bars), jump: (s, dir) => jumpPress(s, dir), hear: () => $("mxhear").click(),
   log: () => mixLog, openLog: () => $("mxlogb").click(), vote: (i, v) => document.querySelector(`#mxll [data-vote="${i}"][data-v="${v}"]`)?.click(),
