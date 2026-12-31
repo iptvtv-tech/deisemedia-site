@@ -27,6 +27,8 @@ const SETS = {
   // Dreamin' -> Stop 4 Love, "the beat fades out")
   // the next record's file has gone; the server has it again as a new copy (new id)
   gone: [mk(1), mk(2), mk(3)],
+  // a quiet master next to loud ones (owner's log, 31 Dec: Gass "Darkside" -18.7 LUFS, "last rhythm" -24.4)
+  quiet: [mk(1), Object.assign(mk(2), { fact: { ...mk(2).fact, lufs: -19.6 } }), Object.assign(mk(3), { fact: { ...mk(3).fact, lufs: -26 } })],
   goneCopy: [Object.assign(mk(2), { Id: "t2new" })],
   lateIn: [mk(1, { o: 0 }), mk(2, { secs: 200, i: 24, bassFrom: 24 }), mk(3)],
   // the first record's outro is only 4 bars long: the blend needs the outro loop
@@ -118,6 +120,18 @@ async function toMix(s, lead = 6) {
 }
 
 const SCENARIOS = {
+  // loudness evened out both ways on the decks: loud records down (at most 6 dB), quiet ones up (at most 8)
+  async quietGain(b) {
+    const s = await page(b, SETS.quiet);
+    const i0 = await toMix(s);
+    const g = await s.p.evaluate(() => deiseDJ.state().decks.map(d => d.knobs.gain));
+    const on = i0.decks.findIndex(d => d.tid === "t1"), nx = 1 - on;
+    check(g[on] === -5, `the loud record (-9 LUFS) comes down 5 dB (${g[on]})`, i0);
+    check(g[nx] === 6, `the quiet one (-19.6 LUFS) goes up 6 dB (${g[nx]})`, i0);
+    const caps = await s.p.evaluate(() => [deiseTest.gainFor(-26), deiseTest.gainFor(-3), deiseTest.gainFor(null)]);
+    check(caps[0] === 8 && caps[1] === -6 && caps[2] === 0, `at most +8 / -6, none when not measured (${caps})`, i0);
+    return s;
+  },
   // a mix on its own, nothing touched
   async baseline(b) {
     const s = await page(b, SETS.plain);
