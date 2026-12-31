@@ -1901,7 +1901,7 @@ function specPlan(a, b) {
     // as long as the old record's outro or the new one's intro (whichever is shorter), in whole phrases,
     // never longer than the rules allow and never under 16 bars between two dance records (8 otherwise)
     const fixed = +djs("len") || 0;
-    let bars = fixed || pl.bars, fitted = false;
+    let bars = fixed || pl.bars, fitted = false, longFit = false;
     // your usual blend length from your hand mixes (3 or more) shortens the DJ's
     const yours = fixed ? null : phraseOf(learner.style().bars), learnt = yours != null && yours < bars;
     if (learnt) bars = yours;
@@ -1909,9 +1909,14 @@ function specPlan(a, b) {
       const outA = sec?.n != null && sec?.o != null && sec.o > 0 ? sec.n - sec.o : null, inB = fb?.sec?.i > 0 ? fb.sec.i : null;
       const nat = [outA, inB].filter(v => v != null);
       if (nat.length) {
-        const n = Math.min(...nat), minB = DJ.isFloor(a) && DJ.isFloor(b) ? 16 : 8;
+        // two dance records on a steady grid: as long as the LONGER of the two (owner's logs, 31 Dec from 20:00:
+        // 32-bar blends 8 of 10 👍, 16-bar ones under half; "transition was a little fast, as it was mixing
+        // perfect"); the old record then starts its blend before its outro if it must. Otherwise the shorter.
+        const both = DJ.isFloor(a) && DJ.isFloor(b) && syncA && DJ.synced(fb);
+        const n = both ? Math.max(...nat) : Math.min(...nat), minB = DJ.isFloor(a) && DJ.isFloor(b) ? 16 : 8;
         const fit = Math.max(minB, [32, 16, 8].find(x => x <= n) || 8);
         if (fit < bars) { bars = fit; fitted = true; }
+        longFit = both && Math.min(...nat) < bars;
       }
     }
     // where the old record mixes out: Track Check's mark, else your hot cue 4 (on the bar nearest it), else its outro
@@ -1935,6 +1940,11 @@ function specPlan(a, b) {
     // an outro too short for the blend: two dance records on a steady grid loop the old record's last clean
     // 8 bars instead of cutting the blend short (owner said go, 21 Dec). Only on a copy the deck can jump
     // about in (not a converted stream)
+    // (a blend longer than the old record's outro starts that much before it, at most 32 bars, on an 8-bar phrase)
+    if (longFit && !exit && k != null && syncA && barAt(k) + bars * barA > end) {
+      const k2 = Math.floor(Math.floor((end - first) / barA - bars) / 8) * 8;
+      if (k2 >= 2 && k2 >= k - 32 && barAt(k2) > from) k = k2;
+    }
     let loop = null;
     if (!exit && k != null && k >= 2 && syncA && DJ.isFloor(a) && DJ.isFloor(b) && !live(audio) && barAt(k) + bars * barA > end) {
       const lv = waveLevel(a);
@@ -2372,8 +2382,16 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
       if (!manual) setTimeout(() => rampRate(d), Math.max(secs * 1000, 3200));
     }
     return true;
-  }, () => { blending = false; if (audio === d) audio = from; return false; });
+  }, e => {
+    blending = false; if (audio === d) audio = from;
+    // (said in the log, so a mix that never happened shows why: owner, 31 Dec: "I didn't hear the second
+    // record" after Hear next mix, with nothing in the log)
+    logNote(t, null, "retry", `the next record wouldn't start (${e?.name || "error"}; ${deckState(d)}), so it was loaded again`);
+    return false;
+  });
 }
+// a deck's state in a few words, for the log
+const deckState = d => `ready ${d.readyState}, net ${d.networkState}, ${d.paused ? "paused" : "playing"} at ${Math.round((d.currentTime || 0) * 10) / 10} s${d.error ? `, error ${d.error.code}` : ""}${d._seeking ? ", moving" : ""}${live(d) ? ", converted stream" : ""}`;
 async function goTo(i, how = "jump") {
   if (!jf.ok || i < 0 || i >= queue.length) return;
   // Manual DJ: "play this" puts the record on a free deck; you start it yourself
@@ -3878,7 +3896,7 @@ const djSurface = Object.freeze({
 });
 window.deiseDJ = djSurface;
 // test hook for the simulations in members/sounds/test/sim (only with ?djtest in the address)
-if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = { gainFor, keepOut: (k, n, on) => keepOut(k, n, on), queueIds: () => queue.map(t => t.id),
+if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = { gainFor, failNextPlay: i => { const d = decks[i]; d.play = () => { delete d.play; return Promise.reject(new DOMException("refused", "AbortError")); }; }, keepOut: (k, n, on) => keepOut(k, n, on), queueIds: () => queue.map(t => t.id),
   play: items => playList(items.map(track), 0),
   found: items => { $("view").insertAdjacentHTML("beforeend", `<div id="simfound">${trackList("found", items.map(track), true)}</div>`); },
   queue: () => queue.map(t => ({ id: t.id, tier: t.dj?.tier ?? null })), open: () => { mixMode = "auto"; openMixer(true); },
@@ -4007,6 +4025,16 @@ function retryLoad(d, quiet = false) {
 setInterval(() => {
   for (const d of decks) {
     const on = d === audio || d === fading?.to;
+    // the incoming record of an Auto mix that sits paused (its start was refused or never came): started
+    // again once, then asked for again, and said in the log (owner, 31 Dec: after Hear next mix the second
+    // record was never heard, twice, with no retry in the log)
+    if (on && d === fading?.to && !fading.manual && d.paused && d.getAttribute("src") && !d.ended && !d._seeking) {
+      d._mixPaused = (d._mixPaused || 0) + 1;
+      if (d._mixPaused === 2) { logNote(trackOn(d), null, "retry", `the next record sat still in the mix (${deckState(d)}); started again`); d.play().catch(() => {}); }
+      else if (d._mixPaused === 4) { logNote(trackOn(d), null, "retry", `the next record still wouldn't play (${deckState(d)}); asked again`); const t = trackOn(d), r = d.playbackRate; loadDeck(d, t, Math.max(0, pos(d))); d.preservesPitch = true; d.playbackRate = r; d.play().catch(() => {}); }
+      continue;
+    }
+    d._mixPaused = 0;
     if (!on || d.paused || d._seeking || !d.getAttribute("src") || d.ended) { d._still = null; continue; }
     const ct = d.currentTime;
     if (!d._still || Math.abs(ct - d._still.ct) > 0.05) { d._still = { ct, t: Date.now() }; continue; }
@@ -4025,7 +4053,7 @@ setInterval(() => {
       if (at + 1 < queue.length) goTo(at + 1);
       continue;
     }
-    logNote(t, null, "retry", `the stream stalled at ${Math.round(pos(d))} s${jumped ? ` (${Math.round((Date.now() - d._jumpAt) / 1000)} s after a jump)` : ""}; asked again`);
+    logNote(t, null, "retry", `the stream stalled at ${Math.round(pos(d))} s${jumped ? ` (${Math.round((Date.now() - d._jumpAt) / 1000)} s after a jump)` : ""}${d === fading?.to ? " in the mix" : ""} (${deckState(d)}); asked again`);
     d._jumpAt = 0;
     retryLoad(d, true);
   }
