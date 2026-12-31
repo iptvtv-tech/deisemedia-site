@@ -106,6 +106,13 @@ for (let i = 0; i < 30; i++) {
   const k = songKey(track(songs[songs.length - 1]));
   facts.set(k, { k, len: 47, bpm: 119, bpm_conf: 0.9, mkey: "8A", key_conf: 0.9, e10: 2, steady: true });
 }
+// one artist with hundreds of copies at opener speed (owner, 31 Dec 23:11: "Daft Punk starts every mix")
+for (let i = 0; i < 300; i++) {
+  songs.push({ Id: `big-${i}`, Name: `Big song ${i}`, Artists: ["Big Artist"], ArtistItems: [{ Id: "a-big" }], RunTimeTicks: 250 * 1e7, Genres: ["french house"], ProductionYear: 2000 });
+  const k = songKey(track(songs[songs.length - 1]));
+  facts.set(k, { k, len: 250, bpm: 119.5, bpm_conf: 0.9, mkey: "8A", key_conf: 0.9, e10: 5, steady: true });
+}
+let bigOpens = 0;
 // House + French house on: the set opens and stays where the two overlap (owner's log, 31 Dec: it opened
 // at 112 and slid to 105, every mix 👎); nothing from below both styles' speeds
 for (let r = 0; r < 10; r++) {
@@ -118,8 +125,10 @@ for (let r = 0; r < 10; r++) {
   const out = (await engine.anything(12, "", { measuredOnly: true, onSeed: s => { seed = s[0]; } })) || [];
   check(seed && seed.f.bpm >= 118 * 0.96 && seed.f.bpm <= 118 + 10 / 3 + 1.3, `run ${r}: House + French house opens at house speed (${seed?.f?.bpm})`);
   check(seed && seed.secs >= 120, `run ${r}: the set opens on a whole record, not an interlude (${seed?.name}, ${seed?.secs} s)`);
+  if (seed?.artist === "Big Artist") bigOpens++;
   check(out.length >= 6 && out.every(t => t.f?.bpm >= 110 * 0.98 && t.f?.bpm < 131), `run ${r}: House + French house stays in 110-128 (${out.map(t => Math.round(t.f?.bpm)).join(" ")})`);
 }
+check(bigOpens <= 6, `an artist with 300 copies opened ${bigOpens} of 10 sets (artist first, then a song)`);
 // one copy of a song measured far from its other copies takes theirs (Daft Punk "Teachers": 112 vs 123 x3)
 {
   const rows = [[173, 123.18], [174, 123.2], [182, 112.33], [354, 123.17]].map(([len, bpm]) => ({ k: "daftpunk|teachers", len, bpm }));
