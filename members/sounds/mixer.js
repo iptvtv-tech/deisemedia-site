@@ -226,7 +226,9 @@ export function makeMixer({ ctx, out, decks }) {
         x = b === 0 ? 1 - k : k;
         const up = style === "spec" ? (k < 0.25 ? 0.7 * Math.sin(lin(0, 0.25) * Math.PI / 2) : 0.7 + 0.3 * lin(0.25, 0.5))
           : Math.sin(lin(0, 0.5) * Math.PI / 2);
-        const down = Math.cos(lin(0.5, 1) * Math.PI / 2);
+        // (a late bass hand-over, past the middle: the old record holds its level and mids until just before it)
+        const h = style === "spec" && swap > 0.55 && swap < 0.7 && bwSet != null ? swap - 0.55 : 0;
+        const down = Math.cos(lin(0.5 + h, 1) * Math.PI / 2);
         const swapped = k >= swap;
         // fx (some long blends on the dance floor, not every one: owner, 21 Dec): a half-beat echo on the
         // old record's last 2 bars (fed until the end, then its tail rings out) and a gentle high-pass sweep
@@ -242,8 +244,8 @@ export function makeMixer({ ctx, out, decks }) {
           });
           apply(from, {
             lo: loOut,
-            mid: k < 0.8 ? glide(0, -10, 0.5, 0.8) : glide(-10, -18, 0.8, 1),
-            hi: k < 0.5 ? glide(0, -4, 0.25, 0.5) : k < 0.85 ? glide(-4, -12, 0.5, 0.85) : glide(-12, KILL, 0.85, 1),
+            mid: k < 0.8 ? glide(0, -10, 0.5 + h, 0.8) : glide(-10, -18, 0.8, 1),
+            hi: k < 0.5 + h ? glide(0, -4, 0.25, 0.5 + h) : k < 0.85 ? glide(-4, -12, 0.5 + h, 0.85) : glide(-12, KILL, 0.85, 1),
             filt: fx ? 0.35 * lin(0.8, 1) : 0,
             fader: ui[a].fader * down,
           });

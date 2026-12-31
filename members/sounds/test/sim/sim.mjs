@@ -73,7 +73,8 @@ async function page(browser, set, opts = {}) {
     const body = JSON.parse(route.request().postData() || "{}");
     const ok = o => route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(o) });
     switch (body.action) {
-      case "home": return ok({ name: "Sim", server: JF, admin: false, music: { library: "lib" }, games: {}, kids: { open: false } });
+      case "track-fix": (opts.fixes || []).push(body); return ok({ ok: true, saved: 1 });
+      case "home": return ok({ name: "Sim", server: JF, admin: !!opts.admin, music: { library: "lib" }, games: {}, kids: { open: false } });
       case "music-facts": return ok({ facts: (body.keys || []).filter(k => facts.has(k)).map(k => ({ k, ...facts.get(k) })), fixes: [] });
       case "facts-all": return ok({ rows: [...facts].map(([k, f]) => [k, f.len, f.bpm, f.bpm_conf]), more: false, fixes: [] });
       case "music-wave": { const t = set.find(x => songKey({ artist: x.Artists[0], name: x.Name }) === body.k); return ok({ wave: t?.bassFrom ? [...Array(200)].map((_, k) => (k + 0.5) * t.audio.secs / 200 < FIRST + t.bassFrom * BAR ? "z0" : "zz").join("") : "zz".repeat(200), w3: opts.w3 && t ? w3Of(t) : null }); }
@@ -120,6 +121,26 @@ async function toMix(s, lead = 6) {
 }
 
 const SCENARIOS = {
+  // 🚫 in the mix log keeps a record out of DJ sets: saved on the server, gone from the queue
+  async keepOut(b) {
+    const fixes = [];
+    const s = await page(b, [mk(1), mk(2), mk(3), mk(4)], { admin: true, fixes });
+    await toMix(s);
+    await until(s, i => !i.fading && i.at === 1, 80000, "the first mix to finish");
+    await s.p.evaluate(() => deiseTest.openLog()); await sleep(300);
+    const btn = s.p.locator('#mxll [data-out="0"]');
+    check(await btn.count() === 1, "a 🚫 button on the mix", {});
+    await btn.click(); await sleep(500);
+    check(fixes.length === 1 && fixes[0].fix?.skip === true && fixes[0].k === "simartist|track2", `saved as "never plays" for Track 2 (${JSON.stringify(fixes)})`, fixes);
+    check(await s.p.locator('#mxll [data-out="0"]').getAttribute("aria-pressed") === "true", "the button shows it's kept out", {});
+    // a record further down the queue goes from it straight away
+    await s.p.evaluate(() => deiseTest.keepOut("simartist|track4", "Sim Artist – Track 4", true)); await sleep(300);
+    const q = await s.p.evaluate(() => deiseTest.queueIds());
+    check(!q.includes("t4") && q.includes("t3"), `Track 4 left the queue, Track 3 stays (${q})`, q);
+    await btn.click(); await sleep(500);
+    check(fixes.length === 3 && fixes[2].fix?.skip === false, "pressed again: let back in", fixes);
+    return s;
+  },
   // loudness evened out both ways on the decks: loud records down (at most 6 dB), quiet ones up (at most 8)
   async quietGain(b) {
     const s = await page(b, SETS.quiet);
