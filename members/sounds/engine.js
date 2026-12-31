@@ -426,6 +426,20 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
   // a song the listener's Styles list allows: any song while every style is on; once some are off, only
   // songs in a style that's still on (songs with no known style stay out then: owner, 20 Dec)
   const styleOn = t => { const off = dj()?.off; if (!off?.size) return true; const st = DJ.stylesOf(t); return st.length > 0 && !st.every(x => off.has(x)); };
+  const shuffled = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  function warmUp(ok, range) {
+    const played = new Set(playedAt.get().map(x => x.k));
+    let c = ok.filter(t => !played.has(songKey(t)));
+    if (!c.length) c = ok;
+    if (range && c.some(t => t.f?.bpm)) {
+      const top = range[0] + (range[1] - range[0]) / 3;
+      const low = c.filter(t => t.f?.bpm && t.f.bpm <= top * 1.01);
+      c = low.length ? low : [...c].filter(t => t.f?.bpm).sort((a, b) => a.f.bpm - b.f.bpm).slice(0, 3);
+    }
+    const calm = c.filter(t => DJ.energyOf(t) <= 6);
+    if (calm.length) c = calm;
+    return c[Math.floor(Math.random() * c.length)];
+  }
   // the tempos the chosen styles live at (null when none of them says)
   const styleSpeeds = want => {
     const r = DJ.styles().filter(x => want.has(x.id) && x.bpm?.[0] && x.bpm?.[1]);
@@ -489,6 +503,9 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
     // "Pick for me": random songs from the whole library, without the duplicate copies.
     // With a speed chosen, the set starts at the low end of that speed and builds to the top;
     // "any speed" builds slowly from wherever the first song is.
+    // the first song of a Pick for me set: an opener (owner, 31 Dec: house only, the set opened at 126 BPM
+    // on its most energetic record, and the same record opened the next set too). Not played in the last
+    // 12 hours, in the lowest third of the speeds when a speed range is set, calm rather than peak energy.
     async anything(n = 50, tempo = "", { measuredOnly = false, onSeed = null } = {}) {
       // with styles left out on the Styles list: songs of the styles still on, from the whole library
       // (before, 200 random songs: mostly rock and pop, so a house-only pick ran dry and let anything in)
@@ -507,12 +524,14 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
         // that's on, or straight from the song list when this browser has it
         const arts = [...DJ.artistStyles()].filter(([, v]) => want.has(v)).map(([k]) => DJ.artistJfId(k)).filter(Boolean);
         for (let i = arts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arts[i], arts[j]] = [arts[j], arts[i]]; }
-        let few = local() ? (await pool).slice(0, 80)
+        // (80 at random from the pool: a pool smaller than its cap comes in library order, so the same
+        // few songs opened every set)
+        let few = local() ? shuffled(await pool).slice(0, 80)
           : arts.length ? await items({ ArtistIds: arts.slice(0, 12).join(","), SortBy: "Random", Limit: 30 }).catch(() => []) : [];
         if (!few.length) few = (await pool).slice(0, 24);
         await fillFacts(few).catch(() => {});
         const ok = few.filter(range || measuredOnly ? fits : t => styleOn(t) && (t.secs || 0) <= DJ.MAX_SECS);
-        if (ok.length) { seeds = [ok[0]]; onSeed(seeds); }
+        if (ok.length) { seeds = [warmUp(ok, range)]; onSeed(seeds); }
       } else if (onSeed) seeds = await quickSeed({}, onSeed, range || measuredOnly ? fits : null);
       const got = await fillFacts(await pool);
       if (seeds.length) {

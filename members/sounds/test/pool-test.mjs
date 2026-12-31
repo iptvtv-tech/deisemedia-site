@@ -30,6 +30,7 @@ function lib() {
   add("electronica", 150, 60);      // the set's style: all far off its tempo
   add("breaks", 150, 40);           // a neighbour: far off too
   add("house", 175, 40);            // "house" measured at double time or mis-filed (owner's log, 31 Dec)
+  add("house", 127, 6);             // house at the top of its speeds: not an opener
   add("house", 121, 40);            // a bridge style (via French house): right on the tempo
   add("rock", 100, 8000);           // the rest of the library: unrelated
   return { songs, facts };
@@ -93,6 +94,7 @@ for (let r = 0; r < 10; r++) {
   let seed = null;
   const out = (await engine.anything(12, "", { measuredOnly: true, onSeed: s => { seed = s[0]; } })) || [];
   check(seed && seed.f.bpm < 133, `run ${r}: the first song is at house speed (${seed?.f?.bpm})`);
+  check(seed && seed.f.bpm <= 118 + 10 / 3 + 1.3, `run ${r}: the first song is in the lowest third of house speeds, an opener (${seed?.f?.bpm})`);
   check(out.length >= 6 && out.every(t => t.f?.bpm < 133), `run ${r}: the set stays at house speeds (${out.map(t => Math.round(t.f?.bpm)).join(" ")})`);
 }
 console.log(fails ? `${fails} failed` : "tempo pool: all checks passed");
