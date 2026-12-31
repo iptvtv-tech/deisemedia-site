@@ -3499,7 +3499,15 @@ document.querySelectorAll("#mixer [data-jump]").forEach(b => b.addEventListener(
 $("mxhear").addEventListener("click", () => {
   const p = beatPlan(); if (!p || fading) return;
   const at0 = p.at - (p.pre || 0) - 8;
-  if (at0 > pos()) { seekDeck(audio, at0); lastWhy = "jumped to hear the next mix"; }
+  if (!(at0 > pos())) return;
+  // a record the server converts as it plays can only be moved by asking for a new stream, and that
+  // jump near the end has ended the record early (owner's log, 31 Dec: skipped, then a plain fade; the
+  // same in the simulator): only jump where the browser can move in place
+  if (inCopy(audio, at0) == null) {
+    flash("Hear next mix can't jump on this record: the server converts it as it plays. Use it on the next one.");
+    return;
+  }
+  seekDeck(audio, at0); lastWhy = "jumped to hear the next mix";
 });
 // ── the set: a timeline of tempo and energy, and a log of every Auto mix with thumbs (ideas 6 and 8) ──
 const LOG_KEY = "deise-mixlog";
@@ -3921,6 +3929,11 @@ onDeck("playing", () => { playingUi(); report("start"); if (now()) { if (history
 onDeck("pause", () => { if (audio._seeking) return; audio._pausedAt = Date.now(); noBeat(); endFade(); playingUi(); });
 onDeck("ended", async () => {
   if (handMix()) return;
+  // a stream that "ends" well before the song does (a converted stream cut short or answered empty,
+  // often just after a jump: owner's log, 31 Dec, Hear next mix skipped the record and fell back to a
+  // plain fade) is asked for again from where it was, not taken as the end of the record
+  const lenS = now()?.secs || 0;
+  if (!fading && lenS && pos() < lenS - 10 && retryLoad(audio, true)) return;
   if (!fading && !mixer.on && queue[at + 1]) logNote(now(), queue[at + 1], "next", canFade ? `the record ended; the jukebox blend (${$("xfadev").textContent}) didn't start${lastWhy ? ` [${lastWhy}]` : ""}` : "the record ended; no blending on this device (straight on)");
   if (at + 1 >= queue.length && keepOn()) await keepGoing(true);
   if (at + 1 < queue.length) goTo(at + 1, "blend"); else { report("stop"); reported = null; playingUi(); }
@@ -3981,10 +3994,28 @@ onDeck("error", () => {
   if (audio.crossOrigin && !hooked.has(audio)) { realMeters = false; audio.removeAttribute("crossorigin"); audio.dataset.off = "0"; audio.src = streamUrl(now()); audio.play().catch(() => {}); return; }
   // (a record that won't start at all is skipped as before)
   if (((+audio.dataset.off || 0) > 0 || pos() > 1) && retryLoad(audio)) return;
+  // a record that won't start: asked for once more (the server can refuse a moment while busy)
+  if (!now()._retried && !handMix()) { now()._retried = true; if (retryLoad(audio, true)) return; }
+  // owner's log, 31 Dec: "wouldn't play (error 4 at 0 s)" = the server has the song but its file has
+  // gone (a FLAC replaced by its AAC copy before the night's library scan). Play another copy of the
+  // same song if the library has one, else go on to the next (once: the error can come twice)
+  const bad = now(); if (bad._failed) return; bad._failed = true;
+  const copy = otherCopy(bad);
+  if (copy) { logNote(bad, copy, "retry", `the record wouldn't play (error ${audio.error?.code || "?"}), so another copy of it`); queue[at] = copy; return setTimeout(() => goTo(at), 300); }
   if (handMix()) { $("mxnote").textContent = "That record wouldn't play. Try loading it again."; return; }
   if (++fails < 3 && at + 1 < queue.length) { logNote(now(), queue[at + 1], "skip", `the record wouldn't play (error ${audio.error?.code || "?"} at ${Math.round(pos())} s), so the next one`); return setTimeout(() => goTo(at + 1), 800); }
   fails = 0; $("sNow").textContent = "Couldn't play that"; $("sNowA").textContent = "Try again, or reconnect the player";
 });
+// the same song (same name, artist and length within 3 s) under another id, not tried yet
+function otherCopy(t) {
+  if (!songList.ready || !t?.name) return null;
+  const k = songKey(t), tried = (t._tried ||= new Set([t.id]));
+  const c = (songList.searchSongs(t.name, 40) || []).map(track)
+    .find(x => !tried.has(x.id) && songKey(x) === k && Math.abs((x.secs || 0) - (t.secs || 0)) < 3);
+  if (!c) return null;
+  tried.add(c.id); c._tried = tried; c.f ??= t.f; if (t.dj) c.dj = t.dj;
+  return c;
+}
 let seeking = false, factsTry = 0, lastWhy = "";
 var planWhy = "";   // why the last plan for the next mix came out empty (for the log)
 onDeck("timeupdate", () => {

@@ -287,6 +287,18 @@ const SCENARIOS = {
     await until(s, i => i.fading, 12000, "the mix to start");
     return s;
   },
+  // owner, 31 Dec: Hear next mix on converted streams (each jump is a new request) with a slow
+  // server gave a plain fade, "the songs are too short to blend"
+  async hearLive(b) {
+    const s = await page(b, [mk(1, { live: true, secs: 200 }), mk(2, { live: true }), mk(3, { live: true })]);
+    const i0 = await until(s, i => i.plan?.ok, 20000, "a plan");
+    await s.p.evaluate(() => deiseTest.hear()); await sleep(3000);
+    let i = await s.info();
+    const jumped = Math.abs(i.decks[i.onAir].pos - (i0.plan.at - 8)) < 4;
+    check(i.at === 0 && (jumped || /can't jump/.test(i.msg)), `no skip: jumped, or said it can't yet (at ${i.at}, pos ${i.decks[i.onAir].pos.toFixed(1)}, msg "${i.msg}")`, i);
+    // (not played through: the stand-in's 200 s converted stream reports 150 s in headless Chrome)
+    return s;
+  },
   // the owner's real pair: Hear next mix must give the planned move, not a plain fade
   async hearReal(b) {
     const s = await page(b, SETS.real1);
