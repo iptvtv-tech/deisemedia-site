@@ -928,7 +928,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
       <option value="">Any speed</option><option value="chill">Chilled (80 → 95 BPM)</option><option value="groove">Groove (95 → 118 BPM)</option>
       <option value="upbeat">Upbeat (118 → 135 BPM)</option><option value="fast">Fast (135 → 150 BPM)</option></select>
       <small>Songs the server has measured blend on the beat (1-2-3-4) and follow each other by tempo, key and energy.</small></div>
-    <label id="evenl" hidden><input type="checkbox" id="evenon" checked> Even out loudness: loud songs are turned down to match the rest</label>
+    <label id="evenl" hidden><input type="checkbox" id="evenon" checked> Even out loudness: loud songs are turned down to match the rest (on the decks, quiet ones are turned up too)</label>
     <form id="savef"><label for="saven" hidden>Playlist name</label><input id="saven" placeholder="Save the queue as a playlist" maxlength="60"><button class="b" type="submit">Save</button></form>
     <p class="msg" id="savem" role="status"></p>
   </div>
@@ -1704,12 +1704,17 @@ try { evenOut = localStorage.getItem("deise-even") !== "off"; } catch {}
 const trackOn = d => d._t || queue.find(t => t.id === d.dataset.tid);
 const level = (d = audio) => { if (djOn()) return 1; const L = trackOn(d)?.f?.lufs; return evenOut && L != null && L > -14 ? Math.max(0.5, Math.pow(10, (-14 - L) / 20)) : 1; };
 const djOn = () => { try { return mixer.on; } catch { return false; } };   // (mixer is made further down)
-// On the decks the Auto DJ evens out loudness on the channel's GAIN knob, where you can see it
-// (turned down only, never up: songs louder than -14 LUFS come down to it)
+// On the decks the Auto DJ evens out loudness on the channel's GAIN knob, where you can see it: loud
+// songs come down to -14 LUFS (at most 6 dB) and quiet ones go up to it (at most 8 dB; the master limiter
+// holds the peaks). It used to only turn down, so a quiet master stayed quiet (owner's log, 31 Dec:
+// "dropped volume", "volume seems to drop off", "change of mood from soft to hard" on Gass "Darkside"
+// at -18.7, "last rhythm" at -24.4 and "Shuffle!" at -18.4 next to records at -8 to -11)
+const GAIN_UP = 8, GAIN_DOWN = 6;
+const gainFor = L => L == null ? 0 : Math.max(-GAIN_DOWN, Math.min(GAIN_UP, Math.round(-14 - L)));
 function autoGain(d) {
   if (!mixer.on || handMix()) return;
   const s = decks.indexOf(d), L = trackOn(d)?.f?.lufs;
-  const g = evenOut && L != null && L > -14 ? Math.max(-6, Math.round(-14 - L)) : 0;
+  const g = evenOut ? gainFor(L) : 0;
   if (s >= 0 && mixer.knobs(s).gain !== g) mixer.knob(s, "gain", g);
 }
 const vv = (d = audio) => vol * level(d);
@@ -2140,6 +2145,8 @@ function loadDeck(d, t, start = 0) {
   d.dataset.off = String(start);
   d.defaultPlaybackRate = 1; d.playbackRate = 1; delete d.dataset.hand;
   d.src = streamUrl(t, d, start);
+  // (the record's loudness on its GAIN knob as it loads: the set's first record was never evened out)
+  if (djOn()) autoGain(d);
 }
 // A deck reloaded part-way in (StartTimeTicks) holds the rest of the song from `off`. Phones (Safari
 // guesses a length for the converted stream) can then report a finite length: a later seek must move
@@ -3836,7 +3843,7 @@ const djSurface = Object.freeze({
 });
 window.deiseDJ = djSurface;
 // test hook for the simulations in members/sounds/test/sim (only with ?djtest in the address)
-if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = {
+if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = { gainFor,
   play: items => playList(items.map(track), 0),
   found: items => { $("view").insertAdjacentHTML("beforeend", `<div id="simfound">${trackList("found", items.map(track), true)}</div>`); },
   queue: () => queue.map(t => ({ id: t.id, tier: t.dj?.tier ?? null })), open: () => { mixMode = "auto"; openMixer(true); },
