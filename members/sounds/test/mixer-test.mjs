@@ -18,6 +18,13 @@ m.step(A, B, 0.5, { style: "eq3" }); assert(m.curveNow === "club", "eq3 club");
 assert(Math.abs(m.weight(0) - 1) < 1e-9 && Math.abs(m.weight(1) - 1) < 1e-9, "club: both full in the middle " + m.weight(0));
 m.step(A, B, 0.5, { style: "drop" }); assert(m.curveNow === "sharp", "drop sharp");
 m.settle(A, B); assert(m.curveNow === "smooth", "settle back to switch");
+// drums-led (keys clash): never a stretch with no mids at all (owner's log, 31 Dec: "killed the mid range")
+for (let k = 0; k <= 1.0001; k += 0.05) {
+  m.step(A, B, k, { style: "drums", swap: 0.5, bars: 16 });
+  const loudest = Math.max(m.knobs(0).mid, m.knobs(1).mid);
+  assert(loudest >= -12 || k > 0.95, `drums: some mids at ${k.toFixed(2)} (${m.knobs(0).mid}, ${m.knobs(1).mid})`);
+}
+m.settle(A, B);
 m.riser(0.5); m.riser(1); m.riser(0); console.log("riser ran");
 m.step(A, B, 0.3, { style: "filter" }); m.setCurve("linear"); assert(m.curveNow === "linear", "hand switch wins");
 m.cueSet(0, true); assert(m.cueOn(0) && !m.cueOn(1), "cue A on"); m.cueMix(1); m.cueVol(0.8); m.cueSet(0, false); assert(!m.cueOn(0), "cue A off");
