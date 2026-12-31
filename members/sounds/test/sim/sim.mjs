@@ -742,6 +742,20 @@ const SCENARIOS = {
     check(!(await s.p.evaluate(() => !document.getElementById("mixer").hidden)), "decks still hidden", {});
     return s;
   },
+  // a song played from search results with the Auto DJ on starts a DJ set from it, not the rest of the
+  // results (owner, 31 Dec: a Tom Petty bootleg from search, then Tom Petty at 158 BPM)
+  async searchDj(b) {
+    const s = await page(b, SETS.plain, { jukebox: true, ls: { "deise-mixer": "off" } });
+    await s.p.mouse.click(5, 5); await sleep(300);
+    const found = [SETS.plain[2], SETS.plain[0], SETS.plain[3], SETS.plain[1]];
+    await s.p.evaluate(items => deiseTest.found(items), found);
+    await s.p.click('#simfound [data-l="found"][data-i="0"]');
+    const q = await (async () => { for (let k = 0; k < 40; k++) { const q = await s.p.evaluate(() => deiseTest.queue()); if (q.length > 1) return q; await sleep(250); } return s.p.evaluate(() => deiseTest.queue()); })();
+    check(q[0]?.id === "t3", `the song you played comes first (${JSON.stringify(q)})`, {});
+    // (the stand-in library is tiny, so the DJ may find nothing to add: the old way queued the other results)
+    check(q.slice(1).every(x => x.tier != null), `what follows is the DJ's picks, not the rest of the results (${JSON.stringify(q)})`, {});
+    return s;
+  },
   // close the decks during an Auto mix: the mix carries on in the jukebox, out of sight
   async closeMid(b) {
     const s = await page(b, SETS.plain);
