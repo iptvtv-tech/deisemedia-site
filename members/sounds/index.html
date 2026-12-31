@@ -2434,7 +2434,8 @@ async function goTo(i, how = "jump") {
     clearDeck(other());
     loadDeck(audio, t);
     audio.volume = vv();
-    audio.play().catch(() => {});
+    // (said in the log when it won't: owner's log, 31 Dec 23:43, silence after a skip with nothing logged)
+    audio.play().catch(e => { if (now() === t && !handMix() && e?.name !== "AbortError") logNote(t, null, "retry", `the record wouldn't start (${e?.name || "error"}; ${deckState(audio)})`); });
   }
   if (mixOn() && how === "jump") mixer.toward(audio);
   withFacts(queue.slice(i, i + 2)).then(() => { if (now() === t && !fading) audio.volume = vv(); });
@@ -2454,15 +2455,28 @@ async function checkNext() {
   n._checked = true;
   try {
     const r = await jf.api(`/Items?${q({ userId: uid(), Ids: n.id, EnableImages: "false", EnableUserData: "false" })}`);
-    if (!Array.isArray(r?.Items) || r.Items.length || queue[at + 1] !== n) return;
+    if (!Array.isArray(r?.Items) || queue[at + 1] !== n) return;
+    // listed, but is its file there? (owner's log, 31 Dec 23:43: "The Funk Phenomena" was still listed, its
+    // FLAC gone, and the mix "didn't start"): its first two bytes asked for, 8 s at most
+    if (r.Items.length) {
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+      const st = await fetch(streamUrl(n, other()), { headers: { Range: "bytes=0-1" }, signal: ctl.signal }).then(x => { ctl.abort(); return x.status; }, () => 0);
+      clearTimeout(timer);
+      if (!(st >= 400) || queue[at + 1] !== n) return;
+    }
   } catch { return; }
   n._failed = true;
   const copy = await otherCopy(n);
-  if (!copy || queue[at + 1] !== n) return;
-  logNote(n, copy, "retry", "the next record's file had moved, so its current copy (found early)");
-  queue[at + 1] = copy; withFacts([copy]); noBeat();
+  if (queue[at + 1] !== n) return;
   if (other().dataset.tid === n.id) clearDeck(other());
-  drawQueue();
+  if (copy) {
+    logNote(n, copy, "retry", "the next record's file had moved, so its current copy (found early)");
+    queue[at + 1] = copy; withFacts([copy]);
+  } else if (at + 2 < queue.length) {
+    logNote(n, queue[at + 2], "skip", "the next record's file is missing, so the one after it (found early)");
+    queue.splice(at + 1, 1);
+  } else return;
+  noBeat(); drawQueue(); checkNext();
 }
 // Who's on the jukebox: the artist's photo, facts and the start of their bio, beside the jukebox
 let nowArtistId = null;

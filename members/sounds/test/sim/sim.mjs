@@ -403,6 +403,21 @@ const SCENARIOS = {
   // the mix still happens
   // the next record's id gone: found as soon as it's next, minutes before the mix (owner's log, 31 Dec 22:59:
   // "Not Enough" found a second before the mix, an echo-out instead of a blend)
+  // the next record still listed but its file gone, no other copy (owner's log, 31 Dec 23:43: "The Funk
+  // Phenomena", the mix "didn't start"): found as soon as it's next, and the one after it lined up instead
+  async missingEarly(b) {
+    fault.missing = new Set(["t2"]);
+    try {
+      const s = await page(b, SETS.plain);
+      await sleep(4000);
+      const q = await s.p.evaluate(() => deiseTest.queue());
+      const log = await s.p.evaluate(() => deiseTest.log().map(e => e.why).join(" | "));
+      check(["t2new", "t3"].includes(q[1]?.id) && /\(found early\)/.test(log), `its current copy (here one with the same name) or the record after it, lined up early (${JSON.stringify(q)}; ${log.slice(0, 200)})`, await s.info());
+      const i1 = await toMix(s);
+      check(i1.plan?.ok, "a planned mix into it", i1);
+      return s;
+    } finally { fault.missing = new Set(); }
+  },
   async goneEarly(b) {
     fault.gone = new Set(["t2"]);
     try {
