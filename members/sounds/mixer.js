@@ -203,9 +203,9 @@ export function makeMixer({ ctx, out, decks }) {
     //           bar 17 the bass swap (one bass line at a time); 18-32 the old one fades out, mids down from 25
     //  short8 – 8 bars: the new record's bass cut until the swap, a rising filter on the old one
     //  half8  – 8 bars for half/double time: the new record's drums (lows and highs) out until the swap
-    //  drums  – keys that clash: the old record's mids (chords, vocals) roll away over the first quarter
-    //           while the new one comes up on its highs alone (hats, percussion); bass swap halfway; only
-    //           then the new record's mids come up, as the old one fades. Two keys never play together.
+    //  drums  – keys that clash: the new record comes up on its highs alone (hats, percussion) under the
+    //           old one; round the middle the old record's mids (chords, vocals) roll away as the new one's
+    //           come up, bass swap halfway, then the old one fades. Two keys never play together for long.
     step(from, to, k, mix) {
       const { style = "short", swap = 0.5, sweep = false, bars = 0, beat = 0, fx = false, bw: bwSet = null } = typeof mix === "number" ? { swap: mix } : (mix || {});
       const a = side(from), b = side(to);
@@ -251,8 +251,11 @@ export function makeMixer({ ctx, out, decks }) {
           });
           this.echo(from, echoOut, beat / 2);
         } else if (style === "drums") {
-          apply(from, { mid: KILL * lin(0, 0.25), lo: loOut, hi: k < 0.5 ? 0 : glide(0, -12, 0.5, 1), fader: ui[a].fader * down });
-          apply(to, { mid: k < 0.5 ? KILL : glide(KILL, 0, 0.5, 0.75), hi: glide(-12, 0, 0, 0.5), lo: loIn, fader: ui[b].fader * up });
+          // (the mids hand over round the middle, one record's after the other's: the old record's used to go
+          // over the first quarter and the new one's only came from halfway, a quarter of the blend with no
+          // mids at all; owner's log, 31 Dec: "killed the mid range, volume dropped")
+          apply(from, { mid: k < 0.5 ? 0 : glide(0, KILL, 0.5, 0.6), lo: loOut, hi: k < 0.5 ? 0 : glide(0, -12, 0.5, 1), fader: ui[a].fader * down });
+          apply(to, { mid: k < 0.4 ? KILL : glide(KILL, 0, 0.4, 0.5), hi: glide(-12, 0, 0, 0.5), lo: loIn, fader: ui[b].fader * up });
           this.echo(from, echoOut, beat / 2);
         } else if (style === "short8") {
           apply(to, { lo: loIn, fader: ui[b].fader * up });
