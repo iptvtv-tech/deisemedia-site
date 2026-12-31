@@ -164,6 +164,26 @@ check(!DJ.steadyFor({ f: { bpm: 124, steady: false, steadyHand: true }, genres: 
     check(got?.f.bpm === 128.5, `from 130: 128.5 (near both) before 120.5 (near the set, 8% from the record): got ${got?.f.bpm}`);
   }
 }
+// owner's log, 31 Dec 22:13: after a quietly mastered house record ("Kiss Da Funk", 120 BPM, -19.9 LUFS, e10 2
+// but punchy) the DJ found nothing within its energy step and fell through to "Oh Yeah" at 137 BPM in a
+// House set (118-128). Now the step goes by the smaller of the two energy measures, and nothing from outside
+// the set's speeds comes before the last two tiers.
+{
+  DJ.setStyles([{ id: "house", near: [], bpm: [118, 128], e: 6, g: "house|deep house" }]);
+  let u = 0;
+  const hz = (bpm, e10, energy, mkey = "4B") => ({ id: "q" + ++u, name: "Quiet " + u, artist: "Quiet artist " + u, genres: ["Deep House"], secs: 300,
+    f: { bpm, bpm_conf: 0.9, bar: 0.5, mkey, key_conf: 0.9, e10, energy, steady: true, len: 300, lufs: -10 } });
+  check(DJ.energyStep({ f: { e10: 2, energy: 69 } }, { f: { e10: 9, energy: 65 } }) === 0, "a quiet master's step: punch and brightness count");
+  check(DJ.energyStep({ f: { e10: 2, energy: 20 } }, { f: { e10: 9, energy: 90 } }) === 6, "a real step stays a step");
+  for (let r = 0; r < 10; r++) {
+    const set = newSet(0, [118, 128]); set.target = 121;
+    const got = djChoose([hz(137, 3, 65), hz(121, 9, 66), hz(123, 8, 62)], [hz(120.1, 2, 69)], 1, set, { off: new Set() })[0];
+    check(got && got.f.bpm < 131 && got.dj.tier <= 4, `after a quiet master: a house record in the set's speeds (got ${got?.f.bpm} at pick ${got?.dj.tier})`);
+    const set2 = newSet(0, [118, 128]); set2.target = 121;
+    const got2 = djChoose([hz(137, 2, 69), hz(121, 9, 20, "10A")], [hz(120.1, 2, 69)], 1, set2, { off: new Set() })[0];
+    check(got2?.f.bpm === 121, `outside the set's speeds only in the last two tiers (got ${got2?.f.bpm} at pick ${got2?.dj.tier})`);
+  }
+}
 console.log("transitions:", JSON.stringify(counts));
 console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
 process.exit(fails ? 1 : 0);

@@ -253,9 +253,11 @@ export function makeMixer({ ctx, out, decks }) {
         } else if (style === "drums") {
           // (the mids hand over round the middle, one record's after the other's: the old record's used to go
           // over the first quarter and the new one's only came from halfway, a quarter of the blend with no
-          // mids at all; owner's log, 31 Dec: "killed the mid range, volume dropped")
-          apply(from, { mid: k < 0.5 ? 0 : glide(0, KILL, 0.5, 0.6), lo: loOut, hi: k < 0.5 ? 0 : glide(0, -12, 0.5, 1), fader: ui[a].fader * down });
-          apply(to, { mid: k < 0.4 ? KILL : glide(KILL, 0, 0.4, 0.5), hi: glide(-12, 0, 0, 0.5), lo: loIn, fader: ui[b].fader * up });
+          // mids at all; owner's log, 31 Dec: "killed the mid range, volume dropped"). Quickly, over a bar or so
+          // each, as the keys clash in a drums-led mix (owner's log, 31 Dec 22:04: "sound clashed together"
+          // with both records' mids up over 0.4-0.6, three bars of a 16-bar blend)
+          apply(from, { mid: k < 0.5 ? 0 : glide(0, KILL, 0.5, 0.55), lo: loOut, hi: k < 0.5 ? 0 : glide(0, -12, 0.5, 1), fader: ui[a].fader * down });
+          apply(to, { mid: k < 0.45 ? KILL : glide(KILL, 0, 0.45, 0.5), hi: glide(-12, 0, 0, 0.5), lo: loIn, fader: ui[b].fader * up });
           this.echo(from, echoOut, beat / 2);
         } else if (style === "short8") {
           apply(to, { lo: loIn, fader: ui[b].fader * up });

@@ -123,6 +123,25 @@ async function toMix(s, lead = 6) {
 const SCENARIOS = {
   // the incoming record's start is refused (play() rejects): the log says so and the record still comes in
   // (owner, 31 Dec: after Hear next mix the second record was never heard, with nothing in the log)
+  // owner's log, 31 Dec 22:23 (and 21:58): Hear next mix, then the next record "wouldn't start (NotSupportedError;
+  // ... error 4, converted stream)" and it stayed silent: its id was from before the night's AAC swap. Its
+  // current copy comes in instead, and the music never stops
+  async mixGone(b) {
+    // (as it most likely went: the record failed as it was got ready, and its current copy wasn't found then,
+    // the server being slow; by the mix the server answers again)
+    fault.gone = new Set(["t2", "t2new"]);
+    try {
+      const s = await page(b, SETS.gone);
+      await until(s, i => i.plan?.ok || i.decks.some(d => d.tid === "t2"), 20000, "the next record asked for");
+      await s.p.evaluate(() => deiseTest.hear()); await sleep(3000);
+      fault.gone = new Set(["t2"]);
+      const i1 = await until(s, i => i.at >= 1 && !i.decks[i.onAir].paused && i.decks[i.onAir].pos > 1 && i.decks[i.onAir].tid !== "t1", 40000, "a record playing after the mix");
+      const log = await s.p.evaluate(() => deiseTest.log().map(e => e.why).join(" | "));
+      console.log("   log:", log.slice(0, 400), "| on air:", i1.decks[i1.onAir].tid, "at", i1.at);
+      check(["t2new", "t3"].includes(i1.decks[i1.onAir].tid), `the current copy (or the record after) plays (${i1.decks[i1.onAir].tid})`, i1);
+      return s;
+    } finally { fault.gone = new Set(); }
+  },
   async mixRefused(b) {
     const s = await page(b, SETS.plain);
     const i0 = await until(s, i => i.plan?.ok, 15000, "a plan");

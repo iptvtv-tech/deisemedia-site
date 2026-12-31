@@ -2404,7 +2404,7 @@ async function goTo(i, how = "jump") {
   if (reported) report("stop");
   const before = now();
   at = i;
-  const t = now();
+  let t = now();
   if (setPlayed[setPlayed.length - 1] !== t) { setPlayed.push(t); if (setPlayed.length > 50) setPlayed.shift(); }
   recNote(t);
   setTimeout(drawTimeline, 1500);
@@ -2415,6 +2415,15 @@ async function goTo(i, how = "jump") {
   let done = false;
   if (how !== "jump" || (ready && audio.src)) done = await blendTo(i, how === "jump" ? 0 : blendSecs(), p, how === "jump", how === "manual");
   if (at !== i) return; // someone pressed something else meanwhile
+  // the next record's file wouldn't load (owner's log, 31 Dec 22:23: "Rescue Me" stayed silent, as "Not
+  // Enough" did at 21:58: the song list's ids for both were from before the night's AAC swap, and asking for
+  // the same id again only failed again): its current copy, else the record after it, never silence
+  if (!done && how !== "jump" && how !== "manual" && other().error) {
+    const bad = t, copy = await otherCopy(bad);
+    if (at !== i) return;
+    if (copy) { logNote(bad, copy, "retry", `the next record wouldn't load (error ${other().error?.code || "?"}), so its current copy`); queue[i] = t = copy; withFacts([copy]); }
+    else if (i + 1 < queue.length) { logNote(bad, queue[i + 1], "skip", `the next record wouldn't load (error ${other().error?.code || "?"}), so the one after it`); clearDeck(other()); return goTo(i + 1, "jump"); }
+  }
   if (!done) {
     endFade();
     clearDeck(other());
@@ -3896,7 +3905,9 @@ const djSurface = Object.freeze({
 });
 window.deiseDJ = djSurface;
 // test hook for the simulations in members/sounds/test/sim (only with ?djtest in the address)
-if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = { gainFor, failNextPlay: i => { const d = decks[i]; d.play = () => { delete d.play; return Promise.reject(new DOMException("refused", "AbortError")); }; }, keepOut: (k, n, on) => keepOut(k, n, on), queueIds: () => queue.map(t => t.id),
+if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = { gainFor, failNextPlay: i => { const d = decks[i]; d.play = () => { delete d.play; return Promise.reject(new DOMException("refused", "AbortError")); }; },
+  // the deck asks the server again as the mix starts (the sim's server answers "not found" for it by then)
+  reloadAtPlay: i => { const d = decks[i]; d.play = () => { delete d.play; d.src = d.src; return HTMLMediaElement.prototype.play.call(d); }; }, keepOut: (k, n, on) => keepOut(k, n, on), queueIds: () => queue.map(t => t.id),
   play: items => playList(items.map(track), 0),
   found: items => { $("view").insertAdjacentHTML("beforeend", `<div id="simfound">${trackList("found", items.map(track), true)}</div>`); },
   queue: () => queue.map(t => ({ id: t.id, tier: t.dj?.tier ?? null })), open: () => { mixMode = "auto"; openMixer(true); },
@@ -4083,7 +4094,8 @@ onDeck("error", async () => {
   // owner's log, 31 Dec: "wouldn't play (error 4 at 0 s)" = the server has the song but its file has
   // gone (a FLAC replaced by its AAC copy before the night's library scan). Play another copy of the
   // same song if the library has one, else go on to the next (once: the error can come twice)
-  const bad = now(); if (bad._failed) return; bad._failed = true;
+  // (a record that failed earlier, while it was got ready, is tried again now: the server may answer this time)
+  const bad = now(); if (bad._failed && Date.now() - (bad._failedAt || 0) < 5000) return; bad._failed = true; bad._failedAt = Date.now();
   const copy = await otherCopy(bad);
   if (now() !== bad) return;   // something else started meanwhile
   if (copy) { logNote(bad, copy, "retry", `the record wouldn't play (error ${audio.error?.code || "?"}), so another copy of it`); queue[at] = copy; return setTimeout(() => goTo(at), 300); }
