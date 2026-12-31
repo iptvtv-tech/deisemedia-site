@@ -128,17 +128,22 @@ const SCENARIOS = {
     await toMix(s);
     await until(s, i => !i.fading && i.at === 1, 80000, "the first mix to finish");
     await s.p.evaluate(() => deiseTest.openLog()); await sleep(300);
-    const btn = s.p.locator('#mxll [data-out="0"]');
-    check(await btn.count() === 1, "a 🚫 button on the mix", {});
+    const btn = s.p.locator('#mxll [data-out="0"][data-side="b"]');
+    check(await s.p.locator('#mxll [data-out="0"]').count() === 2, "a 🚫 beside each record's name", {});
+    check(await btn.count() === 1, "a 🚫 button for the incoming record", {});
     await btn.click(); await sleep(500);
     check(fixes.length === 1 && fixes[0].fix?.skip === true && fixes[0].k === "simartist|track2", `saved as "never plays" for Track 2 (${JSON.stringify(fixes)})`, fixes);
-    check(await s.p.locator('#mxll [data-out="0"]').getAttribute("aria-pressed") === "true", "the button shows it's kept out", {});
+    check(await btn.getAttribute("aria-pressed") === "true", "the button shows it's kept out", {});
+    check(await s.p.locator('#mxll [data-out="0"][data-side="a"]').getAttribute("aria-pressed") === "false", "the other record's button is untouched", {});
     // a record further down the queue goes from it straight away
     await s.p.evaluate(() => deiseTest.keepOut("simartist|track4", "Sim Artist – Track 4", true)); await sleep(300);
     const q = await s.p.evaluate(() => deiseTest.queueIds());
     check(!q.includes("t4") && q.includes("t3"), `Track 4 left the queue, Track 3 stays (${q})`, q);
     await btn.click(); await sleep(500);
     check(fixes.length === 3 && fixes[2].fix?.skip === false, "pressed again: let back in", fixes);
+    // the 🚫 beside the first name keeps out the record that went out
+    await s.p.locator('#mxll [data-out="0"][data-side="a"]').click(); await sleep(500);
+    check(fixes.length === 4 && fixes[3].k === "simartist|track1" && fixes[3].fix?.skip === true, `the outgoing record kept out (${JSON.stringify(fixes[3])})`, fixes);
     return s;
   },
   // loudness evened out both ways on the decks: loud records down (at most 6 dB), quiet ones up (at most 8)

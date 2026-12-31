@@ -609,7 +609,9 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
 .mx-log li small{display:block;color:#999}
 .mx-log li button{min-width:34px;min-height:30px;border-radius:6px;border:1px solid #444;background:#222;cursor:pointer}
 .mx-log li button[aria-pressed="true"]{background:#3a2a0a;border-color:#ffd25e}
-.mx-log li button[data-out][aria-pressed="true"]{background:#3a0f0f;border-color:#e0533d}
+.mx-log li button.out{min-width:0;min-height:0;padding:0 3px;margin:0 2px;font-size:11px;line-height:1.4;vertical-align:middle;opacity:.55}
+.mx-log li button.out:hover,.mx-log li button.out:focus-visible{opacity:1}
+.mx-log li button[data-out][aria-pressed="true"]{background:#3a0f0f;border-color:#e0533d;opacity:1}
 .mxl-tools{display:flex;gap:6px;justify-content:center}
 .mx-midi ol{list-style:none;margin:6px 0 0;padding:0;max-height:200px;overflow:auto;text-align:left;font-size:12px;color:#bbb}
 #mxlearn[aria-pressed="true"]{background:#3a2a0a;border-color:#ffd25e;color:#ffd25e}
@@ -3538,8 +3540,12 @@ function logNote(a, b, move, why) { if (a) logMix(a, b || a, { style: move, why 
 function saveLog() { try { localStorage.setItem(LOG_KEY, JSON.stringify(mixLog)); } catch {} if (!$("mxlog").hidden) drawLog(); }
 const MOVE_NAME = { next: "straight on", skip: "skipped", retry: "stream asked again", spec: "long blend", drums: "drums-led", short8: "short blend", half8: "half-time", echo: "echo-out", sweep: "filter sweep", breakdown: "breakdown", fade: "plain fade", cut: "cut" };
 function drawLog() {
-  $("mxll").innerHTML = mixLog.length ? mixLog.slice(0, 100).map((e, i) => `<li><span class="w">${esc(e.a)} → ${esc(e.b)}<small>${new Date(e.at).toLocaleTimeString("en-IE", { hour: "2-digit", minute: "2-digit" })} · ${esc(MOVE_NAME[e.move] || e.move)}${e.bars ? `, ${e.bars} bars` : ""} (${e.secs} s)${e.bass ? ` · bass ${esc(e.bass)}` : ""}${e.riser ? " · riser" : ""}${e.loop ? " · outro loop" : ""} · ${esc(e.bpm.join("→"))} BPM ${esc(e.key.join("→"))} · ${esc(e.why)}</small></span>
-    <button type="button" data-vote="${i}" data-v="1" aria-pressed="${e.vote === 1}" aria-label="Good mix">👍</button><button type="button" data-vote="${i}" data-v="-1" aria-pressed="${e.vote === -1}" aria-label="Bad mix">👎</button>${data?.admin && e.kb && e.move !== "retry" ? `<button type="button" data-out="${i}" aria-pressed="${keptOut.has(e.kb)}" title="${keptOut.has(e.kb) ? "Kept out of DJ sets: press to let it back in" : "Keep this record out of DJ sets (the jukebox still plays it)"}" aria-label="Keep ${esc(e.b)} out of DJ sets">🚫</button>` : ""}</li>`).join("") : `<li><span class="w">No Auto mixes yet.</span></li>`;
+  // (a 🚫 after each record's name: that record, and only that one, is kept out; owner, 31 Dec: "how does the
+  // button know which of the two tracks I want out?")
+  const out = (e, i, side) => { const k = side === "a" ? e.ka : e.kb, n = side === "a" ? e.a : e.b, on = keptOut.has(k);
+    return data?.admin && k && e.move !== "retry" ? ` <button type="button" class="out" data-out="${i}" data-side="${side}" aria-pressed="${on}" title="${on ? "Kept out of DJ sets: press to let it back in" : "Keep this record out of DJ sets (the jukebox still plays it)"}" aria-label="Keep ${esc(n)} out of DJ sets">🚫</button>` : ""; };
+  $("mxll").innerHTML = mixLog.length ? mixLog.slice(0, 100).map((e, i) => `<li><span class="w">${esc(e.a)}${out(e, i, "a")} → ${esc(e.b)}${out(e, i, "b")}<small>${new Date(e.at).toLocaleTimeString("en-IE", { hour: "2-digit", minute: "2-digit" })} · ${esc(MOVE_NAME[e.move] || e.move)}${e.bars ? `, ${e.bars} bars` : ""} (${e.secs} s)${e.bass ? ` · bass ${esc(e.bass)}` : ""}${e.riser ? " · riser" : ""}${e.loop ? " · outro loop" : ""} · ${esc(e.bpm.join("→"))} BPM ${esc(e.key.join("→"))} · ${esc(e.why)}</small></span>
+    <button type="button" data-vote="${i}" data-v="1" aria-pressed="${e.vote === 1}" aria-label="Good mix">👍</button><button type="button" data-vote="${i}" data-v="-1" aria-pressed="${e.vote === -1}" aria-label="Bad mix">👎</button></li>`).join("") : `<li><span class="w">No Auto mixes yet.</span></li>`;
   drawTimeline();
 }
 // Keep a record out of DJ sets (owner, 31 Dec: slow songs like Daft Punk "Within" measure like dance
@@ -3571,9 +3577,9 @@ async function keepOut(k, name, on) {
 $("mxll").addEventListener("click", async e => {
   const o = e.target.closest("[data-out]");
   if (o) {
-    const x = mixLog[+o.dataset.out]; if (!x?.kb) return;
+    const x = mixLog[+o.dataset.out], a = o.dataset.side === "a", k = a ? x?.ka : x?.kb; if (!k) return;
     o.disabled = true;
-    try { await keepOut(x.kb, x.b, !keptOut.has(x.kb)); } catch (err) { flash(`Couldn't save that: ${err.message}`); }
+    try { await keepOut(k, a ? x.a : x.b, !keptOut.has(k)); } catch (err) { flash(`Couldn't save that: ${err.message}`); }
     o.disabled = false; drawLog();
     return;
   }
