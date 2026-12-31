@@ -1903,7 +1903,10 @@ function specPlan(a, b) {
     const fixed = +djs("len") || 0;
     let bars = fixed || pl.bars, fitted = false, longFit = false;
     // your usual blend length from your hand mixes (3 or more) shortens the DJ's
-    const yours = fixed ? null : phraseOf(learner.style().bars), learnt = yours != null && yours < bars;
+    // (not between two dance records on a steady grid: their own intro and outro decide; owner's log, 31 Dec
+    // 22:45-22:54: every blend "16 bars as you usually mix", none at 32, from 5 hand mixes of 22-33 bars)
+    const floorPair = DJ.isFloor(a) && DJ.isFloor(b) && syncA && DJ.synced(fb);
+    const yours = fixed || floorPair ? null : phraseOf(learner.style().bars), learnt = yours != null && yours < bars;
     if (learnt) bars = yours;
     if (!fixed) {
       const outA = sec?.n != null && sec?.o != null && sec.o > 0 ? sec.n - sec.o : null, inB = fb?.sec?.i > 0 ? fb.sec.i : null;
@@ -1966,7 +1969,9 @@ function specPlan(a, b) {
     // record leaves (owner's log, 30 Dec: Dreamin' -> Stop 4 Love, 16 bars into a 24-bar thin intro: "LONG
     // BLEND AND THE BEAT FADES OUT AGAIN"). Not when you chose where it comes in (mark, hot cue, habit, drag).
     let lateIn = 0;
-    if (!picked && DJ.synced(fb) && !loop) {
+    // (only on a record whose beat the scan found steady: 16 bars in, a drifting beat is off the grid; owner's
+    // log, 31 Dec 22:52: into H Foundation "Hear Dis Sound", steady false, 16 bars in: "beats clashed at the start")
+    if (!picked && DJ.synced(fb) && fb.steady !== false && !loop) {
       // where the new record's bass really comes in (its track picture: 3 slices running well up), else
       // where the scan says its intro ends (owner's logs, 31 Dec: the scan's intro end was missing or short
       // on Telephasic Workshop, Cold Earth, Running Up That Hill: the bass came in 38-63 s in, after the
