@@ -450,7 +450,19 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
     }
     const calm = c.filter(t => DJ.energyOf(t) <= 6);
     if (calm.length) c = calm;
-    return c[Math.floor(Math.random() * c.length)];
+    // a proper dance record to mix out of: a steady beat that's on nearly all the way through (owner, 31 Dec
+    // 23:11: "Daft Punk starts every mix, which is a problem to continue from")
+    const solid = c.filter(t => t.f?.steady !== false && (t.f?.bc == null || t.f.bc >= DJ.BEAT_ON_MIN) && (t.f?.bg == null || t.f.bg <= DJ.BEAT_GAP_MAX));
+    if (solid.length) c = solid;
+    // the artist first, then one of their records: by song, an artist with hundreds of copies (Daft Punk, 577
+    // French house songs) opened nearly every set. Not one heard in the last 2 hours, if there's another
+    const recent = new Set(playedAt.get().filter(x => Date.now() - x.at < 2 * 3600e3).map(x => x.a));
+    const by = new Map();
+    for (const t of c) { const a = artistKey(t); (by.get(a) || by.set(a, []).get(a)).push(t); }
+    let arts = [...by.keys()].filter(a => !recent.has(a));
+    if (!arts.length) arts = [...by.keys()];
+    const mine = by.get(arts[Math.floor(Math.random() * arts.length)]);
+    return mine[Math.floor(Math.random() * mine.length)];
   }
   // the tempos the chosen styles live at (null when none of them says)
   // Several styles on: the set starts and builds where they overlap (owner's log, 31 Dec: House + French
