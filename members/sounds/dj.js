@@ -204,7 +204,7 @@ export function bassMove({ bars = 32, move = "spec", keyKind = "", lift = 0, hal
   // before, and up to half the blend instead of a quarter)
   const res = (at, len, kind, why) => ({ at, bars: Math.max(0.5, Math.min(len, bars / 2)), kind, why });
   // key changes, half time and the drums-led blend: a clean swap over 2 bars
-  if (move === "drums" || half || keyKind === "lift" || keyKind === "diag") return res(0.5, 2, "bar", "bass swapped over 2 bars (key or rhythm change)");
+  if (move === "drums" || half || keyKind === "lift" || keyKind === "diag") return res(0.5, 1, "bar", "bass swapped on one bar (key or rhythm change)"); // (2 bars from 22 Dec: 4 good / 6 bad on 31 Dec; owner picked 1 bar again)
   // the new record has a drop inside the blend: its bass slams in on that drop, as the record was made
   const near = dropsB.filter(x => x >= 0.3 && x <= 0.85).sort((x, y) => Math.abs(x - 0.5) - Math.abs(y - 0.5));
   if (near.length) return res(near[0], 1, "drop", "bass drops in on the new record's drop");
