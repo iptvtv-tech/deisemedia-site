@@ -29,6 +29,7 @@ function lib() {
   add("electronica", 120, 1);       // the seed
   add("electronica", 150, 60);      // the set's style: all far off its tempo
   add("breaks", 150, 40);           // a neighbour: far off too
+  add("house", 175, 40);            // "house" measured at double time or mis-filed (owner's log, 31 Dec)
   add("house", 121, 40);            // a bridge style (via French house): right on the tempo
   add("rock", 100, 8000);           // the rest of the library: unrelated
   return { songs, facts };
@@ -80,6 +81,19 @@ check(jumps >= 5, "without the index many first picks have to jump");
   const seed = track(songs[0]); await engine.fillFacts([seed]);
   const out = await engine.mixFrom(seed, 6, new Set(), { fresh: true, measuredOnly: true });
   check(!out.slice(1).some(t => DJ.styleOf(t) === "house"), "a style switched off never comes from the tempo pool");
+}
+// Pick for me at "any speed" with only house on stays at house speeds (owner's log, 31 Dec: it opened at
+// 178 BPM and the whole set ran 148-178)
+for (let r = 0; r < 10; r++) {
+  const engine = makeEngine({
+    api: async () => { throw new Error("no"); }, uid: () => "u", lib: () => "lib", q: o => new URLSearchParams(o).toString(),
+    facts: async keys => keys.filter(k => facts.has(k)).map(k => facts.get(k)),
+    dj: () => ({ off: new Set(["electronica", "breaks", "french-house", "rock"]), untagged: "guess", learn: null }), local: () => local, tempoIndex: () => tempoIx,
+  });
+  let seed = null;
+  const out = (await engine.anything(12, "", { measuredOnly: true, onSeed: s => { seed = s[0]; } })) || [];
+  check(seed && seed.f.bpm < 133, `run ${r}: the first song is at house speed (${seed?.f?.bpm})`);
+  check(out.length >= 6 && out.every(t => t.f?.bpm < 133), `run ${r}: the set stays at house speeds (${out.map(t => Math.round(t.f?.bpm)).join(" ")})`);
 }
 console.log(fails ? `${fails} failed` : "tempo pool: all checks passed");
 process.exit(fails ? 1 : 0);

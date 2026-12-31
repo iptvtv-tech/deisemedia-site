@@ -426,6 +426,11 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
   // a song the listener's Styles list allows: any song while every style is on; once some are off, only
   // songs in a style that's still on (songs with no known style stay out then: owner, 20 Dec)
   const styleOn = t => { const off = dj()?.off; if (!off?.size) return true; const st = DJ.stylesOf(t); return st.length > 0 && !st.every(x => off.has(x)); };
+  // the tempos the chosen styles live at (null when none of them says)
+  const styleSpeeds = want => {
+    const r = DJ.styles().filter(x => want.has(x.id) && x.bpm?.[0] && x.bpm?.[1]);
+    return r.length ? [Math.min(...r.map(x => x.bpm[0])), Math.max(...r.map(x => x.bpm[1]))] : null;
+  };
   const stylesWanted = () => { const off = dj()?.off; return off?.size ? new Set(DJ.styles().map(x => x.id).filter(id => !off.has(id))) : null; };
   function djSet(all, seeds, n, set, exclude, measuredOnly, tempo) {
     const out = djChoose(all, seeds, n, set, { exclude, ...dj() });
@@ -485,10 +490,12 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
     // With a speed chosen, the set starts at the low end of that speed and builds to the top;
     // "any speed" builds slowly from wherever the first song is.
     async anything(n = 50, tempo = "", { measuredOnly = false, onSeed = null } = {}) {
-      const range = TEMPOS[tempo];
       // with styles left out on the Styles list: songs of the styles still on, from the whole library
       // (before, 200 random songs: mostly rock and pop, so a house-only pick ran dry and let anything in)
       const want = dj() ? stylesWanted() : null;
+      // "any speed" with styles chosen = those styles' own speeds (owner's log, 31 Dec: house only, any
+      // speed, the set opened at 178 BPM and spent the whole half hour coming down through 150-170)
+      const range = TEMPOS[tempo] || (want ? styleSpeeds(want) : null);
       const pool = want ? poolFor(want, range ? 600 : 400) : items({ SortBy: "Random", Limit: range ? 400 : 200 });
       // a first song plays straight away (one in the chosen speed, or measured for the decks, and in a
       // style that's on), the rest follows it
