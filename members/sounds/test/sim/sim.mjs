@@ -329,6 +329,23 @@ const SCENARIOS = {
     check(i.at === 0 && i.decks[i.onAir].pos < 140, `no jump to the end of the record (at ${i.at}, pos ${i.decks[i.onAir].pos.toFixed(1)}, msg "${i.msg}")`, i);
     return s;
   },
+  // owner, 31 Dec 19:36: "stalling is when I use hear next mix or skip forward halfway through the track".
+  // The jump's request gets no answer: the record must be asked for again within a few seconds, not 10
+  async hearHang(b) {
+    const s = await page(b, SETS.plain);
+    await until(s, i => i.plan?.ok, 15000, "a plan");
+    await sleep(2000);
+    fault.rangeHang = 1;
+    try {
+      const t0 = Date.now();
+      await s.p.evaluate(() => deiseTest.hear());
+      const i0 = await s.info(), p0 = i0.decks[i0.onAir].pos;
+      const i1 = await until(s, i => i.decks[i.onAir].pos > p0 + 1, 15000, "playing again after the jump");
+      const secs = (Date.now() - t0) / 1000;
+      check(secs < 7, `going again ${secs.toFixed(1)} s after the jump (want under 7)`, i1);
+    } finally { fault.rangeHang = 0; }
+    return s;
+  },
   // the owner's real pair: Hear next mix must give the planned move, not a plain fade
   async hearReal(b) {
     const s = await page(b, SETS.real1);

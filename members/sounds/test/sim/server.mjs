@@ -35,7 +35,7 @@ export function makeWav({ bpm, secs, first = 0.5, pitch = 220 }) {
 //   (as the real Jellyfin does)
 //   fault.guess = true: a converted stream claims the whole song's length (a phone guessing it), even part-way in
 //   fault.stall = n: the next n converted streams send a second of sound, then nothing more (connection left open)
-export const fault = { fail: 0, cut: 0, slow: 0, slowAll: 0, whole: false, guess: false, stall: 0, gone: new Set() };
+export const fault = { fail: 0, cut: 0, slow: 0, slowAll: 0, whole: false, guess: false, stall: 0, gone: new Set(), rangeHang: 0 };
 export function startServer({ port = 8765, tracks }) {
   const wavs = new Map(tracks.map(t => [t.Id, makeWav(t.audio)]));
   const live = new Set(tracks.filter(t => t.audio.live).map(t => t.Id)), mp3s = new Map();
@@ -78,6 +78,9 @@ export function startServer({ port = 8765, tracks }) {
         const h = { "Content-Type": "audio/wav", "Accept-Ranges": "bytes", "Access-Control-Allow-Origin": "*" };
         if (!r) { res.writeHead(200, { ...h, "Content-Length": buf.length }); return res.end(buf); }
         const a = r[1] ? +r[1] : 0, b = r[2] ? Math.min(+r[2], buf.length - 1) : buf.length - 1;
+        // fault.rangeHang = n: the next n requests from part-way in never get an answer (a busy server, or
+        // the browser's request waiting behind other streams to the same host)
+        if (a > 100000 && fault.rangeHang > 0) { fault.rangeHang--; return; }
         res.writeHead(206, { ...h, "Content-Range": `bytes ${a}-${b}/${buf.length}`, "Content-Length": b - a + 1 });
         return res.end(buf.subarray(a, b + 1));
       }
