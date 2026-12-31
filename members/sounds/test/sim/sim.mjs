@@ -121,6 +121,31 @@ async function toMix(s, lead = 6) {
 }
 
 const SCENARIOS = {
+  // the incoming record's start is refused (play() rejects): the log says so and the record still comes in
+  // (owner, 31 Dec: after Hear next mix the second record was never heard, with nothing in the log)
+  async mixRefused(b) {
+    const s = await page(b, SETS.plain);
+    const i0 = await until(s, i => i.plan?.ok, 15000, "a plan");
+    await s.p.evaluate(i => deiseTest.failNextPlay(1 - i), i0.onAir);
+    await s.p.evaluate(([d, x]) => deiseTest.seek(d, x), [i0.onAir, i0.plan.at - 6]);
+    const i1 = await until(s, i => i.at === 1 && !i.decks[i.onAir].paused && i.decks[i.onAir].pos > 1, 20000, "the new record playing");
+    const log = await s.p.evaluate(() => deiseTest.log().map(e => e.why).join(" | "));
+    check(/wouldn't start \(AbortError; ready/.test(log), `said in the log (${log.slice(0, 300)})`, i1);
+    return s;
+  },
+
+  // two dance records: the blend is as long as the longer of the old record's outro (16 bars) and the new
+  // one's intro (32), starting before the outro (owner's logs, 31 Dec: 32-bar blends 8 of 10 👍)
+  async longFit(b) {
+    const s = await page(b, [mk(1), mk(2, { i: 32 }), mk(3)]);
+    const i0 = await toMix(s);
+    const outStart = FIRST + (Math.floor((150 - FIRST) / BAR) - 16) * BAR;
+    check(i0.plan.bars === 32, `32 bars, the new record's intro (${i0.plan.bars}: ${i0.plan.why})`, i0);
+    check(i0.plan.at < outStart - 1 && i0.plan.at + 32 * BAR <= 150, `starts before the old record's outro and ends with it (at ${i0.plan.at.toFixed(1)}, outro ${outStart.toFixed(1)})`, i0);
+    const i1 = await until(s, i => !i.fading, 90000, "the mix to finish");
+    check(i1.at === 1 && !/fade/.test(i1.lastMove), `a real blend (${i1.lastMove})`, i1);
+    return s;
+  },
   // 🚫 in the mix log keeps a record out of DJ sets: saved on the server, gone from the queue
   async keepOut(b) {
     const fixes = [];

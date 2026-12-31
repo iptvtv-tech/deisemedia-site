@@ -356,6 +356,8 @@ export const MAX_SECS = 15 * 60;
 export const BEAT_GAP_MAX = 15, BEAT_ON_MIN = 75;
 // energy (1-10) from one record to the next: at most this far apart before the loosest tiers
 export const ENERGY_STEP = 2;
+// (the first three tiers keep it to 1: owner's log, 31 Dec, "change of mood from soft to hard", "mood change
+// again", "change of energy too much" on steps of 2)
 // album tracks that aren't for dancing: interludes, intros, skits, outros, reprises (the owner's log,
 // 29-30 Dec: "Mj Fm Interlude" picked 5 times, 👎 every time)
 export const NOT_FOR_DANCING = /\b(interlude|intro|introduction|skit|outro|reprise|segue|prelude)\b/i;
@@ -415,7 +417,7 @@ export function pick(prev, cands, ctx) {
   for (let ti = 0; ti < tiers.length; ti++) {
     const [win, artistRule, styleMin, energyRule, keyRule, untaggedOk, gapMax] = tiers[ti], last = ti >= tiers.length - 2;
     const ok = pool.filter(x => !recentSong(x.k, win) && (!artistRule || !recentArtist(x.a, 30 * 60e3))
-      && x.p.S >= styleMin && x.p.H >= styleMin && x.p.gap <= gapMax && (ti >= 3 || x.p.B) && (last || !x.short) && (last || !x.thin) && (last || x.p.pe <= ENERGY_STEP)
+      && x.p.S >= styleMin && x.p.H >= styleMin && x.p.gap <= gapMax && (ti >= 3 || x.p.B) && (last || !x.short) && (last || !x.thin) && (last || x.p.pe <= (ti <= 2 ? 1 : ENERGY_STEP))
       && (ti >= 5 || x.inB) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
       && (untaggedOk || x.tagged || ctx.untagged === "play") && (!big(x) || last)
       // a pairing you clearly didn't like waits until only the loosest tiers are left
