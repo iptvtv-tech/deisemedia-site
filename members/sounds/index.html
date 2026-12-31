@@ -2170,7 +2170,7 @@ function seekTo(secs) {
   secs = Math.max(0, autoSeek(audio, secs));
   noBeat();
   const c = inCopy(audio, secs);
-  if (c != null) { audio.currentTime = c; return; }
+  if (c != null) { audio._jumpAt = Date.now(); audio.currentTime = c; return; }
   endFade(); clearDeck(other());
   loadDeck(audio, t, secs);
   audio.play().catch(() => {});
@@ -2182,7 +2182,7 @@ function seekDeck(d, secs) {
   secs = Math.max(0, Math.min(secs, (deckLen(d) || secs + 1) - 0.5));
   if (d === audio) noBeat();
   const c = inCopy(d, secs);
-  if (c != null) { d.currentTime = c; return; }
+  if (c != null) { d._jumpAt = Date.now(); d.currentTime = c; return; }
   const was = !d.paused, rate = d.playbackRate, hand = d.dataset.hand;
   d._seeking = true;
   loadDeck(d, t, secs);
@@ -3968,7 +3968,11 @@ setInterval(() => {
     if (!on || d.paused || d._seeking || !d.getAttribute("src") || d.ended) { d._still = null; continue; }
     const ct = d.currentTime;
     if (!d._still || Math.abs(ct - d._still.ct) > 0.05) { d._still = { ct, t: Date.now() }; continue; }
-    if (Date.now() - d._still.t < 10000) continue;
+    // just after a jump in the record (Hear next mix, skipping ahead): 3 s, not 10 (owner, 31 Dec: "stalling
+    // is when I use hear next mix or skip forward halfway through the track"; the jump's new request can
+    // wait behind the other streams to the same server)
+    const jumped = Date.now() - (d._jumpAt || 0) < 20000;
+    if (Date.now() - d._still.t < (jumped ? 3000 : 10000)) continue;
     d._still = null;
     const t = trackOn(d); if (!t) continue;
     // a record that never got going (still at the start after two tries, owner's log 22 Dec: Bee Gees stuck
@@ -3979,7 +3983,8 @@ setInterval(() => {
       if (at + 1 < queue.length) goTo(at + 1);
       continue;
     }
-    logNote(t, null, "retry", `the stream stalled at ${Math.round(pos(d))} s; asked again`);
+    logNote(t, null, "retry", `the stream stalled at ${Math.round(pos(d))} s${jumped ? ` (${Math.round((Date.now() - d._jumpAt) / 1000)} s after a jump)` : ""}; asked again`);
+    d._jumpAt = 0;
     retryLoad(d, true);
   }
 }, 2000);
