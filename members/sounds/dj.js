@@ -361,9 +361,20 @@ export const ENERGY_STEP = 2;
 // album tracks that aren't for dancing: interludes, intros, skits, outros, reprises (the owner's log,
 // 29-30 Dec: "Mj Fm Interlude" picked 5 times, 👎 every time)
 export const NOT_FOR_DANCING = /\b(interlude|intro|introduction|skit|outro|reprise|segue|prelude)\b/i;
+// The energy step between two records. e10 counts loudness for 40%, so a quietly mastered copy reads
+// as low energy (owner's log, 31 Dec 22:13: "Kiss Da Funk", -19.9 LUFS, e10 2 against 8-10 for most house,
+// so after it only a handful of records passed and the DJ fell through to "Oh Yeah" at 137 BPM). The decks
+// turn quiet records up now (autoGain), so the step also asks the punch-and-brightness energy (loudness a
+// quarter of it): the smaller of the two counts.
+const e10Of = f => f?.energy != null ? 1 + Math.round(9 * f.energy / 100) : null;
+export function energyStep(a, b) {
+  const d = Math.abs(energyOf(a) - energyOf(b)), ea = e10Of(a?.f), eb = e10Of(b?.f);
+  return ea != null && eb != null ? Math.min(d, Math.abs(ea - eb)) : d;
+}
 const thinBeat = c => c?.f?.bg != null && c.f.bg > BEAT_GAP_MAX;
 const beatOn = c => c?.f?.bc == null || c.f.bc >= BEAT_ON_MIN;
-// a set with a speed range (Pick for me): records from outside it, 2% either side, only in the loosest tiers
+// a set with a speed range (Pick for me): records from outside it, 2% either side, only in the last two tiers
+// (owner's log, 31 Dec 22:13: tier 5 let "Oh Yeah" in at 137 BPM in a House set, 118-128)
 // (half or double time counts for half-time styles)
 export function inBounds(c, b) {
   if (!b) return true;
@@ -394,7 +405,7 @@ export function pick(prev, cands, ctx) {
     const p = parts(prev, c, ctx);
     // what the listener taught the DJ (learn.js): -1 … 1 for this record after the last one
     p.L = ctx.learn ? Math.max(-1, Math.min(1, ctx.learn(prev, c) || 0)) : 0;
-    p.pe = prev ? Math.abs(energyOf(prev) - energyOf(c)) : 0;
+    p.pe = prev ? energyStep(prev, c) : 0;
     pool.push({ c, p, score: total(p) + W_LEARN * p.L + (ctx.rand ? ctx.rand() * 0.004 : 0), k: ctx.songKey(c), a: ctx.artistKey(c), tagged: st.length > 0, short, thin: thinBeat(c), inB: inBounds(c, ctx.bounds) });
   }
   const big = x => x.p.gap > 0.15 || x.p.S === 0;
@@ -418,7 +429,7 @@ export function pick(prev, cands, ctx) {
     const [win, artistRule, styleMin, energyRule, keyRule, untaggedOk, gapMax] = tiers[ti], last = ti >= tiers.length - 2;
     const ok = pool.filter(x => !recentSong(x.k, win) && (!artistRule || !recentArtist(x.a, 30 * 60e3))
       && x.p.S >= styleMin && x.p.H >= styleMin && x.p.gap <= gapMax && (ti >= 3 || x.p.B) && (last || !x.short) && (last || !x.thin) && (last || x.p.pe <= (ti <= 2 ? 1 : ENERGY_STEP))
-      && (ti >= 5 || x.inB) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
+      && (last || x.inB) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
       && (untaggedOk || x.tagged || ctx.untagged === "play") && (!big(x) || last)
       // a pairing you clearly didn't like waits until only the loosest tiers are left
       && (ti >= 4 || x.p.L > -0.6));
