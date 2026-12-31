@@ -35,7 +35,7 @@ export function makeWav({ bpm, secs, first = 0.5, pitch = 220 }) {
 //   (as the real Jellyfin does)
 //   fault.guess = true: a converted stream claims the whole song's length (a phone guessing it), even part-way in
 //   fault.stall = n: the next n converted streams send a second of sound, then nothing more (connection left open)
-export const fault = { fail: 0, cut: 0, slow: 0, slowAll: 0, whole: false, guess: false, stall: 0, gone: new Set(), rangeHang: 0 };
+export const fault = { fail: 0, cut: 0, slow: 0, slowAll: 0, whole: false, guess: false, stall: 0, gone: new Set(), missing: new Set(), rangeHang: 0 };
 export function startServer({ port = 8765, tracks }) {
   const wavs = new Map(tracks.map(t => [t.Id, makeWav(t.audio)]));
   const live = new Set(tracks.filter(t => t.audio.live).map(t => t.Id)), mp3s = new Map();
@@ -49,7 +49,7 @@ export function startServer({ port = 8765, tracks }) {
       if (m) {
         let buf = wavs.get(decodeURIComponent(m[1]));
         // fault.gone: ids whose file has gone (a FLAC swapped for its AAC copy, which has a new id)
-        if (!buf || fault.gone.has(decodeURIComponent(m[1]))) { res.writeHead(404, { "Access-Control-Allow-Origin": "*" }); return res.end(); }
+        if (!buf || fault.gone.has(decodeURIComponent(m[1])) || fault.missing.has(decodeURIComponent(m[1]))) { res.writeHead(404, { "Access-Control-Allow-Origin": "*" }); return res.end(); }
         // a stream that starts part-way in (as Jellyfin sends when the page asks for StartTimeTicks)
         const st = +(u.searchParams.get("StartTimeTicks") || 0) / 1e7;
         if (st > 0 && !(fault.whole && !live.has(decodeURIComponent(m[1])))) {
