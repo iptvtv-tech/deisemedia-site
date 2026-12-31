@@ -358,6 +358,13 @@ export const ENERGY_STEP = 2;
 export const NOT_FOR_DANCING = /\b(interlude|intro|introduction|skit|outro|reprise|segue|prelude)\b/i;
 const thinBeat = c => c?.f?.bg != null && c.f.bg > BEAT_GAP_MAX;
 const beatOn = c => c?.f?.bc == null || c.f.bc >= BEAT_ON_MIN;
+// a set with a speed range (Pick for me): records from outside it, 2% either side, only in the loosest tiers
+// (half or double time counts for half-time styles)
+export function inBounds(c, b) {
+  if (!b) return true;
+  const ok = x => x >= b[0] * 0.98 && x <= b[1] * 1.02, bpm = c?.f?.bpm;
+  return !bpm || ok(bpm) || (halfStyle(c) && (ok(bpm * 2) || ok(bpm / 2)));
+}
 export function pick(prev, cands, ctx) {
   const now = ctx.at ?? Date.now();
   const recentSong = (k, win) => ctx.played.some(x => x.k === k && now - x.at < win);
@@ -383,7 +390,7 @@ export function pick(prev, cands, ctx) {
     // what the listener taught the DJ (learn.js): -1 … 1 for this record after the last one
     p.L = ctx.learn ? Math.max(-1, Math.min(1, ctx.learn(prev, c) || 0)) : 0;
     p.pe = prev ? Math.abs(energyOf(prev) - energyOf(c)) : 0;
-    pool.push({ c, p, score: total(p) + W_LEARN * p.L + (ctx.rand ? ctx.rand() * 0.004 : 0), k: ctx.songKey(c), a: ctx.artistKey(c), tagged: st.length > 0, short, thin: thinBeat(c) });
+    pool.push({ c, p, score: total(p) + W_LEARN * p.L + (ctx.rand ? ctx.rand() * 0.004 : 0), k: ctx.songKey(c), a: ctx.artistKey(c), tagged: st.length > 0, short, thin: thinBeat(c), inB: inBounds(c, ctx.bounds) });
   }
   const big = x => x.p.gap > 0.15 || x.p.S === 0;
   // tiers: [song window, artist rule, least style match, energy rule, key rule, untagged allowed].
@@ -406,7 +413,7 @@ export function pick(prev, cands, ctx) {
     const [win, artistRule, styleMin, energyRule, keyRule, untaggedOk, gapMax] = tiers[ti], last = ti >= tiers.length - 2;
     const ok = pool.filter(x => !recentSong(x.k, win) && (!artistRule || !recentArtist(x.a, 30 * 60e3))
       && x.p.S >= styleMin && x.p.H >= styleMin && x.p.gap <= gapMax && (ti >= 3 || x.p.B) && (last || !x.short) && (last || !x.thin) && (last || x.p.pe <= ENERGY_STEP)
-      && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
+      && (ti >= 5 || x.inB) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
       && (untaggedOk || x.tagged || ctx.untagged === "play") && (!big(x) || last)
       // a pairing you clearly didn't like waits until only the loosest tiers are left
       && (ti >= 4 || x.p.L > -0.6));

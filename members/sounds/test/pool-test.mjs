@@ -32,6 +32,7 @@ function lib() {
   add("house", 175, 40);            // "house" measured at double time or mis-filed (owner's log, 31 Dec)
   add("house", 127, 6);             // house at the top of its speeds: not an opener
   add("house", 121, 40);            // a bridge style (via French house): right on the tempo
+  add("french house", 105, 40);     // slow French house, below the house speeds (owner's log, 31 Dec)
   add("rock", 100, 8000);           // the rest of the library: unrelated
   return { songs, facts };
 }
@@ -96,6 +97,35 @@ for (let r = 0; r < 10; r++) {
   check(seed && seed.f.bpm < 133, `run ${r}: the first song is at house speed (${seed?.f?.bpm})`);
   check(seed && seed.f.bpm <= 118 + 10 / 3 + 1.3, `run ${r}: the first song is in the lowest third of house speeds, an opener (${seed?.f?.bpm})`);
   check(out.length >= 6 && out.every(t => t.f?.bpm < 133), `run ${r}: the set stays at house speeds (${out.map(t => Math.round(t.f?.bpm)).join(" ")})`);
+}
+// House + French house on: the set opens and stays where the two overlap (owner's log, 31 Dec: it opened
+// at 112 and slid to 105, every mix 👎); nothing from below both styles' speeds
+for (let r = 0; r < 10; r++) {
+  const engine = makeEngine({
+    api: async () => { throw new Error("no"); }, uid: () => "u", lib: () => "lib", q: o => new URLSearchParams(o).toString(),
+    facts: async keys => keys.filter(k => facts.has(k)).map(k => facts.get(k)),
+    dj: () => ({ off: new Set(["electronica", "breaks", "rock"]), untagged: "guess", learn: null }), local: () => local, tempoIndex: () => tempoIx,
+  });
+  let seed = null;
+  const out = (await engine.anything(12, "", { measuredOnly: true, onSeed: s => { seed = s[0]; } })) || [];
+  check(seed && seed.f.bpm >= 118 * 0.96 && seed.f.bpm <= 118 + 10 / 3 + 1.3, `run ${r}: House + French house opens at house speed (${seed?.f?.bpm})`);
+  check(out.length >= 6 && out.every(t => t.f?.bpm >= 110 * 0.98 && t.f?.bpm < 131), `run ${r}: House + French house stays in 110-128 (${out.map(t => Math.round(t.f?.bpm)).join(" ")})`);
+}
+// one copy of a song measured far from its other copies takes theirs (Daft Punk "Teachers": 112 vs 123 x3)
+{
+  const rows = [[173, 123.18], [174, 123.2], [182, 112.33], [354, 123.17]].map(([len, bpm]) => ({ k: "daftpunk|teachers", len, bpm }));
+  const remix = [[200, 100], [300, 128], [310, 128]].map(([len, bpm]) => ({ k: "x|song", len, bpm }));
+  const engine = makeEngine({
+    api: async () => { throw new Error("no"); }, uid: () => "u", lib: () => "lib", q: o => new URLSearchParams(o).toString(),
+    facts: async keys => [...rows, ...remix].filter(r => keys.includes(r.k)), dj: () => null, local: () => null,
+  });
+  const t = { id: "t", artist: "Daft Punk", name: "Teachers", secs: 182 }, u = { id: "u", artist: "Daft Punk", name: "Teachers", secs: 173 };
+  const m = { id: "m", artist: "X", name: "Song (Slow Mix)", secs: 200 }, n = { id: "n", artist: "X", name: "Song", secs: 200 };
+  await engine.fillFacts([t, u, m, n]);
+  check(Math.abs(t.f.bpm - 123.18) < 0.1, `the odd copy of Teachers takes the others' tempo (${t.f.bpm})`);
+  check(u.f.bpm === 123.18, "a copy that agrees keeps its own");
+  check(m.f.bpm === 100, "a remix keeps its own tempo");
+  check(Math.abs(n.f.bpm - 128) < 0.1, "a plain title takes its copies' tempo");
 }
 console.log(fails ? `${fails} failed` : "tempo pool: all checks passed");
 process.exit(fails ? 1 : 0);

@@ -81,7 +81,7 @@ export function djChoose(cands, seeds, n, set, { exclude = new Set(), off = new 
     const energy = curve + Math.max(0, set.e0 - curve) * Math.max(0, 1 - share / 0.3);
     const r = DJ.pick(prev, pool.filter(c => !used.has(songKey(c))), {
       at, energy, tempo: set.target || prev?.f?.bpm || 0, played, off, lastJump: set.lastJump, rand, untagged,
-      songKey, artistKey, seedStyles: prev ? null : seedStyles, home: set.home, learn,
+      songKey, artistKey, seedStyles: prev ? null : seedStyles, home: set.home, learn, bounds: set.bounds,
     });
     if (!r) break;
     const c = r.c;
@@ -141,7 +141,7 @@ const NEAR = Math.log2(1.04), WIDE = Math.log2(1.08);
 export function newSet(bpm, range) {
   // (startAt/clock/minutes/seed: the Auto DJ's energy curve runs over a 2-hour set, then carries on)
   const dj = { startAt: Date.now(), clock: Date.now(), minutes: 120, seed: Math.floor(Math.random() * 2 ** 31), lastJump: 0 };
-  if (range) return { target: range[0], step: (range[1] - range[0]) / 24, max: range[1], own: true, ...dj };
+  if (range) return { target: range[0], step: (range[1] - range[0]) / 24, max: range[1], own: true, bounds: range.bounds || [range[0], range[1]], ...dj };
   return { target: bpm || 0, step: 0.7, max: bpm ? bpm * 1.15 : 0, ...dj };
 }
 
@@ -305,6 +305,18 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
   // Attach what the server's scan measured (t.f, or null) to each song: matched by song key and length
   const factRows = new Map();
   let anyFacts = false;
+  // One copy of a song measured far from its other copies: when two or more other full-length copies agree,
+  // theirs is the tempo (owner's log, 31 Dec: one copy of Daft Punk "Teachers" read 112 BPM, the other three
+  // 123, and it opened a set at the wrong speed). Only for a plain title: a remix can really differ.
+  function sameTempo(t, f, rows) {
+    if (!f?.bpm || /[[(]|\s-\s/.test(t.name || "")) return f;
+    const others = rows.filter(r => r !== f && r.bpm && r.len >= 120).map(r => r.bpm).sort((a, b) => a - b);
+    if (others.length < 2) return f;
+    const mid = others[Math.floor(others.length / 2)];
+    const agree = others.filter(b => Math.abs(Math.log2(b / mid)) < Math.log2(1.02));
+    if (agree.length < 2 || agree.length < others.length * 0.66 || Math.abs(Math.log2(f.bpm / mid)) < Math.log2(1.04)) return f;
+    return { ...f, bpm: mid, bpmFrom: f.bpm };
+  }
   async function fillFacts(list) {
     if (!fetchFacts) return list;
     const need = [...new Set(list.filter(t => t && t.f === undefined).map(songKey))].filter(k => !factRows.has(k) && /^[a-z0-9]{0,120}\|[a-z0-9]{1,160}$/.test(k));
@@ -323,7 +335,7 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
       if (!rows) continue;
       let best = null;
       for (const r of rows) if (!t.secs || Math.abs(r.len - t.secs) <= 3) if (!best || Math.abs(r.len - t.secs) < Math.abs(best.len - t.secs)) best = r;
-      t.f = best;
+      t.f = best && sameTempo(t, best, rows);
     }
     return list;
   }
@@ -441,9 +453,17 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
     return c[Math.floor(Math.random() * c.length)];
   }
   // the tempos the chosen styles live at (null when none of them says)
+  // Several styles on: the set starts and builds where they overlap (owner's log, 31 Dec: House + French
+  // house = 110-128, the set opened at 112 and slid down to 105 with every mix 👎), and no record comes
+  // from outside all of them (bounds) until only the loosest picks are left.
   const styleSpeeds = want => {
     const r = DJ.styles().filter(x => want.has(x.id) && x.bpm?.[0] && x.bpm?.[1]);
-    return r.length ? [Math.min(...r.map(x => x.bpm[0])), Math.max(...r.map(x => x.bpm[1]))] : null;
+    if (!r.length) return null;
+    const all = [Math.min(...r.map(x => x.bpm[0])), Math.max(...r.map(x => x.bpm[1]))];
+    const both = [Math.max(...r.map(x => x.bpm[0])), Math.min(...r.map(x => x.bpm[1]))];
+    const out = both[1] - both[0] >= 6 ? both : all;
+    out.bounds = all;
+    return out;
   };
   const stylesWanted = () => { const off = dj()?.off; return off?.size ? new Set(DJ.styles().map(x => x.id).filter(id => !off.has(id))) : null; };
   function djSet(all, seeds, n, set, exclude, measuredOnly, tempo) {
