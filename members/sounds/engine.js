@@ -536,7 +536,10 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
       const pool = want ? poolFor(want, range ? 600 : 400) : items({ SortBy: "Random", Limit: range ? 400 : 200 });
       // a first song plays straight away (one in the chosen speed, or measured for the decks, and in a
       // style that's on), the rest follows it
-      const fits = t => (t.secs || 0) <= DJ.MAX_SECS && (range ? t.f?.bpm >= range[0] * 0.96 && t.f.bpm <= range[1] * 1.04 : !!t.f?.bpm) && styleOn(t);
+      // (never a short interlude, skit or intro, nor a record kept out of DJ sets: owner, 31 Dec 22:47, Basement
+      // Jaxx "Gemilude", 47 s, opened set after set: the opener was checked for speed and style only)
+      const full = t => (t.secs || t.f?.len || 999) >= DJ.MIN_SECS && !DJ.NOT_FOR_DANCING.test(t.name || "") && !t.f?.skip;
+      const fits = t => full(t) && (t.secs || 0) <= DJ.MAX_SECS && (range ? t.f?.bpm >= range[0] * 0.96 && t.f.bpm <= range[1] * 1.04 : !!t.f?.bpm) && styleOn(t);
       let seeds = [];
       if (onSeed && want) {
         // the first song from a quick small ask (the full pool from Jellyfin takes 20-40 s on the busy
@@ -550,7 +553,7 @@ export function makeEngine({ api, uid, lib, q, facts: fetchFacts, dj = () => nul
           : arts.length ? await items({ ArtistIds: arts.slice(0, 12).join(","), SortBy: "Random", Limit: 30 }).catch(() => []) : [];
         if (!few.length) few = (await pool).slice(0, 24);
         await fillFacts(few).catch(() => {});
-        const ok = few.filter(range || measuredOnly ? fits : t => styleOn(t) && (t.secs || 0) <= DJ.MAX_SECS);
+        const ok = few.filter(range || measuredOnly ? fits : t => full(t) && styleOn(t) && (t.secs || 0) <= DJ.MAX_SECS);
         if (ok.length) { seeds = [warmUp(ok, range)]; onSeed(seeds); }
       } else if (onSeed) seeds = await quickSeed({}, onSeed, range || measuredOnly ? fits : null);
       const got = await fillFacts(await pool);

@@ -98,6 +98,14 @@ for (let r = 0; r < 10; r++) {
   check(seed && seed.f.bpm <= 118 + 10 / 3 + 1.3, `run ${r}: the first song is in the lowest third of house speeds, an opener (${seed?.f?.bpm})`);
   check(out.length >= 6 && out.every(t => t.f?.bpm < 133), `run ${r}: the set stays at house speeds (${out.map(t => Math.round(t.f?.bpm)).join(" ")})`);
 }
+// (added only now, so the runs above are as before) short house interludes, calm and at opener speed (owner, 31 Dec 22:47: Basement Jaxx "Gemilude", 47 s,
+// opened set after set)
+for (let i = 0; i < 30; i++) {
+  const id = `lude-${i}`;
+  songs.push({ Id: id, Name: `Lude ${i}`, Artists: [`house artist ${i}`], ArtistItems: [{ Id: `a-house-${i}` }], RunTimeTicks: 47 * 1e7, Genres: ["house"], ProductionYear: 2000 });
+  const k = songKey(track(songs[songs.length - 1]));
+  facts.set(k, { k, len: 47, bpm: 119, bpm_conf: 0.9, mkey: "8A", key_conf: 0.9, e10: 2, steady: true });
+}
 // House + French house on: the set opens and stays where the two overlap (owner's log, 31 Dec: it opened
 // at 112 and slid to 105, every mix 👎); nothing from below both styles' speeds
 for (let r = 0; r < 10; r++) {
@@ -109,6 +117,7 @@ for (let r = 0; r < 10; r++) {
   let seed = null;
   const out = (await engine.anything(12, "", { measuredOnly: true, onSeed: s => { seed = s[0]; } })) || [];
   check(seed && seed.f.bpm >= 118 * 0.96 && seed.f.bpm <= 118 + 10 / 3 + 1.3, `run ${r}: House + French house opens at house speed (${seed?.f?.bpm})`);
+  check(seed && seed.secs >= 120, `run ${r}: the set opens on a whole record, not an interlude (${seed?.name}, ${seed?.secs} s)`);
   check(out.length >= 6 && out.every(t => t.f?.bpm >= 110 * 0.98 && t.f?.bpm < 131), `run ${r}: House + French house stays in 110-128 (${out.map(t => Math.round(t.f?.bpm)).join(" ")})`);
 }
 // one copy of a song measured far from its other copies takes theirs (Daft Punk "Teachers": 112 vs 123 x3)
