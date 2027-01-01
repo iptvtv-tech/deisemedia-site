@@ -57,7 +57,15 @@ export const playedAt = {
 // with the hard rules first; the set's tempo builds as before, but never more than 4 BPM in 10 minutes.
 // records whose file was found missing this session (a listed song whose file has gone): never offered again
 // (owner's disco log, 1 Jan: Kool & the Gang "Celebration" skipped three times in 12 minutes)
+// (kept for a day in this browser, so a reload doesn't offer them again: "Celebration" came up again after the
+// owner reloaded, 1 Jan 16:14)
+const GONE_KEY = "deise-gone";
 export const goneSongs = new Set();
+try { const g = JSON.parse(localStorage.getItem(GONE_KEY) || "{}"); for (const [id, at] of Object.entries(g)) if (Date.now() - at < 24 * 3600e3) goneSongs.add(id); } catch {}
+export function markGone(id) {
+  if (!id) return; goneSongs.add(id);
+  try { const g = JSON.parse(localStorage.getItem(GONE_KEY) || "{}"); g[id] = Date.now(); for (const [k, at] of Object.entries(g)) if (Date.now() - at >= 24 * 3600e3) delete g[k]; localStorage.setItem(GONE_KEY, JSON.stringify(g)); } catch {}
+}
 export function djChoose(cands, seeds, n, set, { exclude = new Set(), off = new Set(), untagged = "guess", learn = null } = {}) {
   const rand = DJ.seeded(set.seed);
   const used = new Set([...seeds].map(songKey));

@@ -947,7 +947,7 @@ import { startRoom, state, jf, $, esc, say, call, reload, fmtDate, API } from "/
 import { startRadio } from "/members/sounds/radio.js";
 import { startParty } from "/members/sounds/party.js";
 import { makeMixer } from "/members/sounds/mixer.js";
-import { makeEngine, track, choose, songKey, artistKey, history, playedAt, TEMPOS, tempoGap, keyFits, goneSongs } from "/members/sounds/engine.js";
+import { makeEngine, track, choose, songKey, artistKey, history, playedAt, TEMPOS, tempoGap, keyFits, markGone } from "/members/sounds/engine.js";
 import { makeLearner, makeWatcher, phraseOf } from "/members/sounds/learn.js";
 import * as DJ from "/members/sounds/dj.js";
 import { makeSongList } from "/members/sounds/songlist.js";
@@ -1022,7 +1022,23 @@ async function loadStyles() {
 }
 async function loadStyles1() {
   if (!learnLoaded) { learnLoaded = true; learnLoad(); }
+  tempoIndex();   // the tempo list starts loading now too, for the set's later picks
   try { const r = await call("music-styles"); DJ.setStyles(r.styles || [], { artists: r.artists || {}, albums: r.albums || {} }); djUntagged = r.untagged || "guess"; drawStyleChips(); } catch { /* an older function: the DJ keeps its old picks */ }
+  // the songs styled one by one, before the DJ's first pick: the first 12 picks of a set are made at once, so
+  // loading them later with the tempo list (PR 120) left a whole set without them (owner's log, 1 Jan 16:07-16:15)
+  await loadSongStyles();
+}
+// songs styled by hand (the song-by-song filings), so the DJ's pools find them before their facts load;
+// Track Check's list has them (admins only: for anyone else this quietly does nothing). Again every 6 hours
+let songStylesAt = 0;
+async function loadSongStyles() {
+  if (Date.now() - songStylesAt < 6 * 3600e3) return;
+  songStylesAt = Date.now();
+  try {
+    const t = await call("track-all", { page: 0 });
+    const m = new Map(); for (const x of t.fixes || []) if (x?.k && x.style) m.set(x.k, x.style);
+    DJ.setSongStyles(m);
+  } catch { songStylesAt = Date.now() - 5.5 * 3600e3; /* not an admin, or a slow moment: again in half an hour */ }
 }
 // styles the listener turned off (the decks' Styles button)
 let djOff = new Set();
@@ -1052,17 +1068,20 @@ function tempoIndex() {
       }
       for (const [k, bpm, skip] of hand) { if (skip) ix.delete(k); else if (bpm && ix.has(k)) ix.get(k).forEach(x => { x[1] = bpm; }); }
       tempoIx = ix; tempoIxAt = Date.now();
-      // songs styled by hand (the song-by-song filings), so the DJ's pools find them before their facts load;
-      // Track Check's list has them (admins only: for anyone else this quietly does nothing)
-      try {
-        const t = await call("track-all", { page: 0 });
-        const m = new Map(); for (const x of t.fixes || []) if (x?.k && x.style) m.set(x.k, x.style);
-        DJ.setSongStyles(m);
-      } catch { /* not an admin, or an older function */ }
+      loadSongStyles();
     } catch (e) { if (/unknown action/i.test(e?.message || "")) tempoIxOff = true; else tempoIxAt = Date.now() - 5.5 * 3600e3; }
     finally { tempoIxLoading = null; }
   })();
   return tempoIx;
+}
+// A set's first picks wait for the styles, the songs styled one by one and the tempo list (about 20 s on the
+// owner's page, at most 40 here; the first record is already playing). Before, the first 30 picks were made
+// without them, so a fresh page's set missed the 50 classic disco songs filed one by one and every record
+// near the tempo that isn't filed by artist (owner's log, 1 Jan 16:07-16:15: 2 good, 8 bad, clashing keys)
+async function djReady() {
+  await loadStyles();
+  tempoIndex();
+  if (tempoIxLoading) await Promise.race([tempoIxLoading, new Promise(r => setTimeout(r, 40e3))]);
 }
 const engine = makeEngine({ api: p => jf.api(p), uid, lib: () => lib(), q, local: () => songList.ready ? songList : null, tempoIndex, facts: async keys => {
   if (factsOff || Date.now() < factsWait) return null;
@@ -1605,7 +1624,7 @@ $("view").addEventListener("click", e => {
   if ((b = d("[data-tm]"))) return timeMachine(+b.dataset.tm);
   if ((b = d("[data-tab]"))) return go({ kind: b.dataset.tab }, false);
   if (d("#back")) return back();
-  const mixOn = (l, i) => mixAndPlay(async () => [l[i], ...await engine.mixFrom(l[i], 30, undefined, { fresh: true, measuredOnly: mixer.on })], l[i]);
+  const mixOn = (l, i) => mixAndPlay(async () => { await djReady(); return [l[i], ...await engine.mixFrom(l[i], 30, undefined, { fresh: true, measuredOnly: mixer.on })]; }, l[i]);
   if ((b = d("[data-mix]"))) { const [l, i] = listAt(b.dataset.mix); return mixOn(l, i); }
   if ((b = d("[data-addq]"))) { const [l, i] = listAt(b.dataset.addq); addToQueue([l[i]]); b.textContent = "✓"; return; }
   // with the Auto DJ mixing, one song played from search results, an artist's top songs or Played most
@@ -1617,7 +1636,7 @@ $("view").addEventListener("click", e => {
   if ((b = d("[data-playl]"))) return playList(lists[b.dataset.playl], 0);
   if ((b = d("[data-shufl]"))) return playList(shuffled(lists[b.dataset.shufl]), 0);
   if ((b = d("[data-queuel]"))) return addToQueue(lists[b.dataset.queuel]);
-  if ((b = d("[data-mixl]"))) { const l = lists[b.dataset.mixl]; return mixAndPlay(async () => [...l.slice(0, 1), ...await engine.mixFrom(l.slice(0, 3), 30, new Set(l.map(x => x.id)), { fresh: true, measuredOnly: mixer.on })], l[0]); }
+  if ((b = d("[data-mixl]"))) { const l = lists[b.dataset.mixl]; return mixAndPlay(async () => { await djReady(); return [...l.slice(0, 1), ...await engine.mixFrom(l.slice(0, 3), 30, new Set(l.map(x => x.id)), { fresh: true, measuredOnly: mixer.on })]; }, l[0]); }
   if ((b = d("[data-gmix]"))) return mixAndPlay(async () => choose((await jf.api(songsQuery({ GenreIds: b.dataset.gmix, SortBy: "Random", Limit: 150 }))).Items.map(track), [], 40));
   if ((b = d("[data-amix]"))) return mixAndPlay(start => engine.artistMix(b.dataset.amix, 30, { measuredOnly: mixer.on, onSeed: start }));
   if ((b = d("[data-ashuf]"))) return mixAndPlay(async () => choose(theirs((await jf.api(songsQuery({ ArtistIds: b.dataset.ashuf, SortBy: "Random", Limit: 300 }))).Items, b.dataset.ashuf).map(track), [], 300));
@@ -2472,7 +2491,7 @@ async function goTo(i, how = "jump") {
     const bad = t, copy = await otherCopy(bad);
     if (at !== i) return;
     if (copy) { logNote(bad, copy, "retry", `the next record wouldn't load (error ${other().error?.code || "?"}), so its current copy`); queue[i] = t = copy; withFacts([copy]); }
-    else if (i + 1 < queue.length) { goneSongs.add(bad.id); logNote(bad, queue[i + 1], "skip", `the next record wouldn't load (error ${other().error?.code || "?"}), so the one after it`); clearDeck(other()); return goTo(i + 1, "jump"); }
+    else if (i + 1 < queue.length) { markGone(bad.id); logNote(bad, queue[i + 1], "skip", `the next record wouldn't load (error ${other().error?.code || "?"}), so the one after it`); clearDeck(other()); return goTo(i + 1, "jump"); }
   }
   if (!done) {
     endFade();
@@ -2510,7 +2529,7 @@ async function checkNext() {
       if (!(st >= 400) || queue[at + 1] !== n) return;
     }
   } catch { return; }
-  n._failed = true; goneSongs.add(n.id);
+  n._failed = true; markGone(n.id);
   const copy = await otherCopy(n);
   if (queue[at + 1] !== n) return;
   if (other().dataset.tid === n.id) clearDeck(other());
