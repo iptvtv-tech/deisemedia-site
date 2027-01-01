@@ -1975,7 +1975,7 @@ function specPlan(a, b) {
     // the new record's intro longer than the blend: it comes in later, so its beat is fully in when the old
     // record leaves (owner's log, 30 Dec: Dreamin' -> Stop 4 Love, 16 bars into a 24-bar thin intro: "LONG
     // BLEND AND THE BEAT FADES OUT AGAIN"). Not when you chose where it comes in (mark, hot cue, habit, drag).
-    let lateIn = 0;
+    let lateIn = 0, longBass = false;
     // (a record whose beat the scan found drifting comes in at most 8 bars in: 16 bars in, its beat was off the
     // grid (owner's log, 31 Dec 22:52: into H Foundation "Hear Dis Sound", steady false, 16 bars in: "beats
     // clashed at the start"), but with no late start at all its whole intro played over the old record's end
@@ -1998,6 +1998,17 @@ function specPlan(a, b) {
         const skip = Math.min(maxLate, Math.ceil(late / barB0 / 8) * 8);
         startB += skip * barB0; lateIn = skip;
       }
+      // the new record's bassline still comes in after the middle of a 16-bar blend (a long thin intro): a
+      // 32-bar blend instead, so the basses swap when it's there, with the old record's last clean bars
+      // looped if its record runs out first (owner, 1 Jan 03:02: "the dj was using beat loops at the end of
+      // tracks yesterday and that was working for some tracks"; 03:28: "yes" to bringing the loop back)
+      const rest = bassIn != null ? bassIn - (startB + bars * barB0 / 2) : 0;
+      if (rest > 0.5 && rest <= 8 * barB0 && bars === 16 && !fixed && !exit && syncA && k != null && fb.steady !== false
+        && DJ.isFloor(a) && DJ.isFloor(b) && (pl.move === "spec" || pl.move === "drums")) {
+        const s0 = barAt(k), over = s0 + 32 * barA - end;
+        const lp = over > 0 && !live(audio) ? DJ.outroLoop({ first, barA, start: s0, bars: 32, end, level: waveLevel(a) }) : null;
+        if (over <= 0 || lp) { bars = 32; loop = lp; longBass = true; }
+      }
     }
     // tempos 4-8% apart: the old record eases toward the new one (never past 3%) over the phrase before
     const ease = pl.ease && djs("tempo") !== "sync" ? Math.min(1.03, Math.max(0.97, fb.bpm * pl.m / fa.bpm)) : 0;
@@ -2007,6 +2018,7 @@ function specPlan(a, b) {
     if (lout != null && hot4 == null) why += ", mixing out where you usually do";
     if (exit) why += `, ${exit.why}`;
     if (lateIn) why += `, the new record comes in ${lateIn} bars into its intro so its beat is in when the old one leaves`;
+    if (longBass) why += `, 32 bars so the basses swap when the new record's bassline comes in`;
     const move = pl.move === "drums" ? "drums" : bars >= 16 ? "spec" : pl.move === "spec" ? "short8" : pl.move;
     // the bass hand-over: a fast drop on the new record's drop, or a slow fade when both basslines roll
     const atA = barAt(k), lenA = bars * barA;
