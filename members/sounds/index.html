@@ -2037,9 +2037,14 @@ function specPlan(a, b) {
   let introB = false, outroA = false;
   if (disco && DJ.synced(fa) && DJ.synced(fb)) {
     const bA = 240 / fa.bpm, bB = 240 / fb.bpm, f0 = fb.bar ?? fb.beat ?? 0;
-    const hb = bandsAt(b, f0, f0 + 8 * bB), ta = bandsAt(a, end - 16 * bA, end - 8 * bA);
-    introB = !!hb && hb[0] >= 0.6 && hb[1] < 0.8;
-    outroA = !!ta && ta[0] >= 0.5 && ta[1] < 0.8;
+    // (bar by bar, not the 8 bars' average: Believer has 4 drum bars then the song, and Ladies Night and Too Hot Ta Trot
+    // start on the song, yet all three passed as drum intros and their blends clashed; owner's log, 1 Jan 22:51-23:06.
+    // Now 7 of the first 8 bars drums and bass (bass 60%+ of the body, mids under 60%), and 6 of the old record's bars
+    // 16-8 from the end stripped down (bass half or more, mids under 60%))
+    const nIn = [...Array(8)].filter((_, k) => { const x = bandsAt(b, f0 + k * bB, f0 + (k + 1) * bB); return x && x[0] >= 0.6 && x[1] < 0.6; }).length;
+    const nOut = [...Array(8)].filter((_, k) => { const x = bandsAt(a, end - (16 - k) * bA, end - (15 - k) * bA); return x && x[0] >= 0.5 && x[1] < 0.6; }).length;
+    introB = nIn >= 7;
+    outroA = nOut >= 6;
   }
   // the old record's last stripped-down stretch near its end, to loop (disco skill 1): bars after 55% of the record
   // and at least a bar after now, the 8-bar mix over the loop ending before the record does
@@ -2200,7 +2205,10 @@ function specPlan(a, b) {
     if (longBass) why += `, 32 bars so the basses swap when the new record's bassline comes in`;
     const move = pl.move === "drums" ? "drums" : bars >= 16 ? "spec" : pl.move === "spec" ? "short8" : pl.move;
     // the bass hand-over: a fast drop on the new record's drop, or a slow fade when both basslines roll
-    const atA = barAt(k), lenA = bars * barA;
+    // (a disco blend from a live drummer starts on the kick the page hears, as the drop-ins do: they were 👍 far more
+    // often than the blends, which started on the scan's grid; owner's log, 1 Jan 22:46-23:15)
+    const pairId = a.id + ">" + b.id, kl = disco && syncA && !DJ.steadyFor(a) && !loop && !exit;
+    const atA = barAt(k) + (kl && kickLock.pair === pairId ? kickLock.shift : 0), lenA = bars * barA;
     const barB = 240 / fb.bpm, firstB = fb.bar ?? fb.beat ?? 0, startBarB = (startB - firstB) / barB;
     const LA = bassLine(a), LB = bassLine(b);
     const onAt = (L, secs) => { if (!L) return null; const i = Math.floor(secs / L.dt); return i >= 0 && i < L.n ? L.on(i) : null; };
@@ -2211,7 +2219,8 @@ function specPlan(a, b) {
     // "drop the riser", 8 of 10 riser mixes 👎): energy-lift mixes still show "an energy lift" and bass
     // "drop" in the log, so they can be compared with the riser ones. RISER_ON brings it back.
     const riser = RISER_ON ? DJ.riserFor({ bars, bass, last: lastRiser }) : null;
-    Object.assign(plan, { ok: true, spec: pl, at: atA, barA, end, len: lenA, bars, startB, rate: pl.rate, style: move, ease, why, bass, riser, loop, over: loop ? loop.over : 0 });
+    Object.assign(plan, { ok: true, spec: pl, at: atA, barA, end, len: lenA, bars, startB, rate: pl.rate, style: move, ease, why: why + (kl && kickLock.pair === pairId ? kickLock.note : ""), bass, riser, loop, over: loop ? loop.over : 0,
+      pair: pairId, lockable: kl && kickLock.pair !== pairId });
     return plan;
   }
   // no overlap: pick the move (never the same one twice running, when there's a choice)

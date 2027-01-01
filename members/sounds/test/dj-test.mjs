@@ -106,7 +106,8 @@ for (let run = 0; run < 1000; run++) {
         counts[p.type === "nolap" ? "nolap" : p.type]++;
         check(p.type !== "cut", "no hard cuts");
         // (a disco drop-in on two drifting disco records is its own reason: owner, 1 Jan 14:40 and 19:17)
-        check(p.drop || (p.key.s === 0 && p.m !== 1) || p.gap > 0.08 || p.style === 0, "no-overlap transition without a reason");
+        // (and a drifting beat more than 4% apart: 1 Jan 23:15, "lost the beat in the blend")
+        check(p.drop || (p.key.s === 0 && p.m !== 1) || p.gap > 0.08 || p.style === 0 || (p.gap > 0.04 && /drifting beat/.test(p.why)), "no-overlap transition without a reason");
       }
     }
   }
@@ -305,8 +306,9 @@ console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
   check(p.drop, `disco, keys fit, no room to blend: a drop-in (${p.type} ${p.move})`);
   p = DJ.plan(dz("8A"), dz("9A"), { dropIn: true });
   check(p.drop && !/keys/.test(p.why), `disco, keys fit, a fade or a cold start: a drop-in (${p.type}: ${p.why})`);
-  p = DJ.plan(dz("8A", true), dz("2A", true), { dropIn: true });
-  check(!p.drop && p.type === "blend", `two steady machine beats: a blend, like house (${p.type} ${p.move})`);
+  // (since 1 Jan 23:30 two steady beats blend only with room to blend: their blends of two songs clashed)
+  p = DJ.plan(dz("8A", true), dz("9A", true), { introB: true });
+  check(!p.drop && p.type === "blend", `two steady machine beats with a drum intro: a blend, like house (${p.type} ${p.move})`);
   p = DJ.plan(dz("8A", false, 120), dz("2A", false, 125), {});
   check(!p.drop, `more than 3% apart: no drop-in (${p.type} ${p.move})`);
   // the kick finder: kicks 0.06 s after the grid, with a little swing and noise
@@ -356,7 +358,15 @@ console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
   let p = DJ.plan(t("Disco", "10A", 118.3), t("Soul", "12A", 121.9, true, 0.82), {});
   check(p.drop, `disco into soul, a live drummer at 0.82, 3.04% apart: a drop-in (${p.type} ${p.move}: ${p.why})`);
   p = DJ.plan(t("Disco", "10A", 118.3), t("Soul", "12A", 120, true, 0.95), {});
-  check(!p.drop, `disco into soul, two firm beats 1.4% apart: a blend as before (${p.type} ${p.move})`);
+  check(p.drop, `disco into soul, two firm beats 1.4% apart, no room to blend: a drop-in (Rock With You -> Love Is Just A Breath Away) (${p.type} ${p.move})`);
+  p = DJ.plan(t("Disco", "10A", 118.3), t("Soul", "11A", 120, true, 0.95), { introB: true });
+  check(!p.drop, `the same with a real drum intro: a blend (${p.type} ${p.move})`);
+  p = DJ.plan(t("Disco", "10A", 118.3), t("Soul", "11A", 120, false, 0.56), { introB: true });
+  check(p.drop, `a drum intro on a beat the scan could hardly find (0.56): a drop-in (${p.type} ${p.move})`);
+  p = DJ.plan(t("Disco", "7B", 131.3, false), t("Disco", "9A", 123.3, false), {});
+  check(p.type !== "blend", `two live drummers 6% apart: no loose blend (${p.type}: ${p.why})`);
+  p = DJ.plan(t("Disco", "8A", 120, false), t("Disco", "9A", 121, false), { breakA: { k: 60, lb: 2, run: 4, at: 64 }, outroA: true });
+  check(p.move === "loop", `a break to loop beats a blend over the stripped ending (${p.move})`);
   p = DJ.plan(t("Disco", "9B", 127.1), t("Disco", "8B", 122.7), {});
   check(p.drop, `two firm disco beats 3.6% apart (The Wanderer -> Funkytown): a drop-in, not a long blend (${p.type} ${p.move})`);
   p = DJ.plan(t("Disco", "10A", 120, false), t("House", "10A", 120, false), {});
