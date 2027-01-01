@@ -178,7 +178,8 @@ const SCENARIOS = {
   async lateInDrift(b) {
     const s = await page(b, [mk(1, { o: 0 }), Object.assign(mk(2, { secs: 200, i: 24, bassFrom: 24 }), { fact: { ...mk(2, { secs: 200, i: 24 }).fact, steady: false, bpm_conf: 0.9 } }), mk(3)]);
     const i0 = await until(s, i => i.plan?.ok, 20000, "a plan");
-    check(!/comes in \d+ bars into its intro/.test(i0.plan.why), `no late start on a drifting beat (${i0.plan.why})`, i0);
+    // (at most 8 bars in on a drifting beat: 16 clashed on 31 Dec, none left the whole intro playing on 1 Jan)
+    check(/comes in 8 bars into its intro/.test(i0.plan.why), `a drifting beat comes in 8 bars in, not 16 or none (${i0.plan.why})`, i0);
     return s;
   },
   async longFit(b) {
