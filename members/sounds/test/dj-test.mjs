@@ -201,6 +201,26 @@ check(!DJ.steadyFor({ f: { bpm: 124, steady: false, steadyHand: true }, genres: 
     check(g2?.f.mkey === "9A", `a clash only when nothing near fits (got ${g2?.f.bpm} ${g2?.f.mkey})`);
   }
 }
+// owner's disco log, 1 Jan 12:13-12:47: soft live-drum album tracks, the same artist three in a row, four
+// "Cosmic Girl" sides in 9 minutes
+{
+  DJ.setStyles([{ id: "disco", near: [], bpm: [110, 128], e: 6, g: "disco" }]);
+  let u = 0;
+  const dz = (bpm, energy, artist, name, mkey = "8A") => ({ id: "d" + ++u, name: name || "Disco " + u, artist: artist || "Disco artist " + u, genres: ["Disco"], secs: 300,
+    f: { bpm, bpm_conf: 0.9, bar: 0.5, mkey, key_conf: 0.9, e10: 5, energy, steady: false, len: 300, lufs: -12, bc: 90, bg: 3 } });
+  for (let r = 0; r < 10; r++) {
+    const s1 = newSet(0, [110, 128]); s1.target = 120;
+    const g1 = djChoose([dz(120.2, 42), dz(121, 62)], [dz(120, 60)], 1, s1, { off: new Set() })[0];
+    check(g1?.f.energy === 62, `a soft album track (energy 42) waits (got ${g1?.f.energy})`);
+    const s2 = newSet(0, [110, 128]); s2.target = 120;
+    const g2 = djChoose([dz(120.1, 60, "Chic"), dz(121.5, 60, "Sister Sledge", null, "9A")], [dz(120, 60, "Chic")], 1, s2, { off: new Set() })[0];
+    check(g2?.artist === "Sister Sledge", `not the same artist back to back (got ${g2?.artist})`);
+    const s3 = newSet(0, [110, 128]); s3.target = 120;
+    const seed = dz(120, 60, "Dimitri From Paris", "h1-jamiroquai - cosmic girl (dimitri from paris remix dubwize)_repack");
+    const out = djChoose([dz(120, 60, "Dimitri From Paris", "g1-jamiroquai - cosmic girl (dimitri from paris remix)_repack"), dz(121, 60, "Other", "Other Tune", "9A"), dz(121.2, 60, "Third", "Third Tune", "7A")], [seed], 2, s3, { off: new Set() });
+    check(!out.some(t => /cosmic girl/.test(t.name)), `another side of the same tune waits (got ${out.map(t => t.name).join(", ")})`);
+  }
+}
 console.log("transitions:", JSON.stringify(counts));
 console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
 process.exit(fails ? 1 : 0);
