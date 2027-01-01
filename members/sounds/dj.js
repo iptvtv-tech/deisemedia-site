@@ -180,7 +180,9 @@ export function plan(A, B, opts = {}) {
   // yet is a normal blend, an energy lift keeps 16 bars, and two dance-floor records never go under 16)
   const floor = isFloor(A) && isFloor(B);
   let bars = 32, why = "a long blend";
-  if (ks.kind === "unknown") { bars = floor ? 32 : 16; why = [fa, fb].some(f => f?.kf === "np" || f?.steady == null) ? "key not checked by the new scan yet" : "key not known"; }
+  // (a key not known: 16 bars, not 32. Owner's log, 1 Jan: all four 32-bar blends with a key not known
+  // had a complaint, two 👎 "keys clashed", "beats didn't match")
+  if (ks.kind === "unknown") { bars = 16; why = [fa, fb].some(f => f?.kf === "np" || f?.steady == null) ? "key not checked by the new scan yet" : "key not known"; }
   else if (ks.s < 0.85) { bars = 16; why = "keys a little apart"; }
   if (tg.gap > 0.04) { bars = 16; why = `tempos ${Math.round(tg.gap * 100)}% apart, eased first`; }
   if (lift >= 2) { bars = Math.min(bars, 16); why = "an energy lift"; }
@@ -325,7 +327,7 @@ export function parts(prev, c, ctx) {
   // the same kind of beat: machine-steady with machine-steady, live drums with live drums (owner's log,
   // 22 Dec: most 👎 were a steady house record meeting a live-drummed funk or rock one, or back)
   const B = !prev?.f?.bpm || steadyFor(prev) === steadyFor(c) ? 1 : 0;
-  return { K: ks.s, T, E, S, H: Hm, B, gap: tg.gap, de: Math.abs(energyOf(c) - ctx.energy) };
+  return { K: ks.s, T, E, S, H: Hm, B, gap: tg.gap, gp: tgP.gap, de: Math.abs(energyOf(c) - ctx.energy) };
 }
 // how much the listener's lessons count against the rules (a liked pairing is worth about a key step)
 export const W_LEARN = 0.3;
@@ -436,9 +438,16 @@ export function pick(prev, cands, ctx) {
     if (!ok.length) continue;
     // within a tier, songs within 6% of the tempo come first (owner's logs, 22 Dec: pairs 7-9% apart were
     // 👎 even eased, 5-6% were 👍); 6-8% only when the tier has nothing closer
-    const near = ok.filter(x => x.p.gap <= 0.06);
+    // Before that: within 2.5% (about 3 BPM) of the record before, with keys that fit (same, a step, a swap or
+    // a lift). Owner's log, 1 Jan 00:20-01:43: pairs more than 3 BPM apart 7 of 14 👎, closer ones 4 of 29;
+    // mixes for clashing keys (drums-led) 4 of 5 👎; "if he had more scope to run the same tempo for longer
+    // the mixes could improve". Order: close + keys fit, close + keys not clashing (a key not known or a
+    // diagonal move), near + keys fit, near + not clashing, near, the rest.
+    const fits = x => x.p.K >= 0.6, noClash = x => x.p.K > 0, close = x => (x.p.gp ?? x.p.gap) <= 0.025;
+    const near = ok.filter(x => x.p.gap <= 0.06), cl = ok.filter(close);
+    const pick1 = [cl.filter(fits), cl.filter(noClash), near.filter(fits), near.filter(noClash), near].find(l => l.length);
     // and of those, records with the beat on all the way through
-    const pool1 = near.length ? near : ok, strong = pool1.filter(x => beatOn(x.c));
+    const pool1 = pick1 || ok, strong = pool1.filter(x => beatOn(x.c));
     let best = (strong.length ? strong : pool1).reduce((b, x) => x.score > b.score ? x : b);
     // two styles that aren't neighbours: a bridge first (a song that neighbours both), if there is one
     let bridge = false;

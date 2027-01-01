@@ -96,7 +96,7 @@ for (let run = 0; run < 1000; run++) {
         if (p.gap > 0.04) check(p.bars <= 16, "4-8% gap must be 16 bars or less");
         const floor = DJ.isFloor(seq[i - 1]) && DJ.isFloor(t);
         if (p.key.s < 0.85 && p.key.kind !== "unknown" && p.move !== "drums") check(p.bars <= 16, "known key score under 0.85 must be 16 bars or less");
-        if (p.key.kind === "unknown" && p.m === 1 && p.gap <= 0.04 && p.lift < 2) check(p.bars === (floor ? 32 : 16), "a key not known yet: 32 bars for dance records, else 16");
+        if (p.key.kind === "unknown" && p.m === 1 && p.gap <= 0.04 && p.lift < 2) check(p.bars === 16, "a key not known yet: 16 bars");
         if (p.lift >= 2) check(p.bars <= 16, "an energy lift: 16 bars or less");
         if (p.m !== 1) check(p.bars === 8, "half-time must be 8 bars");
         else if (["lift", "diag"].includes(p.key.kind)) check(p.bars === (floor ? 16 : 8), "key lift/diagonal: 16 bars for dance records, else 8");
@@ -182,6 +182,23 @@ check(!DJ.steadyFor({ f: { bpm: 124, steady: false, steadyHand: true }, genres: 
     const set2 = newSet(0, [118, 128]); set2.target = 121;
     const got2 = djChoose([hz(137, 2, 69), hz(121, 9, 20, "10A")], [hz(120.1, 2, 69)], 1, set2, { off: new Set() })[0];
     check(got2?.f.bpm === 121, `outside the set's speeds only in the last two tiers (got ${got2?.f.bpm} at pick ${got2?.dj.tier})`);
+  }
+}
+// owner's log, 1 Jan 00:20-01:43: pairs more than 3 BPM apart 7 of 14 👎, closer 4 of 29; drums-led mixes for
+// clashing keys 4 of 5 👎. Within a tier: close (2.5%) with keys that fit first, and a clash only when nothing else
+{
+  DJ.setStyles([{ id: "house", near: [], bpm: [118, 128], e: 6, g: "house|deep house" }]);
+  let u = 0;
+  const hz = (bpm, mkey, e10 = 6) => ({ id: "c" + ++u, name: "Close " + u, artist: "Close artist " + u, genres: ["Deep House"], secs: 330,
+    f: { bpm, bpm_conf: 0.9, bar: 0.5, mkey, key_conf: 0.9, e10, energy: 60, steady: true, len: 330, lufs: -9, bc: 90, bg: 3 } });
+  for (let r = 0; r < 10; r++) {
+    const s1 = newSet(0, [118, 128]); s1.target = 124;
+    // (on the old rule the same-key record 3 BPM away won on score over a key lift 0.5 BPM away)
+    const g1 = djChoose([hz(127.8, "8A"), hz(124.5, "10A"), hz(124.4, "3B")], [hz(124, "8A")], 1, s1, { off: new Set() })[0];
+    check(g1?.f.bpm === 124.5, `close with a fitting key first (got ${g1?.f.bpm} ${g1?.f.mkey})`);
+    const s2 = newSet(0, [118, 128]); s2.target = 124;
+    const g2 = djChoose([hz(124.4, "3B"), hz(127.5, "9A")], [hz(124, "8A")], 1, s2, { off: new Set() })[0];
+    check(g2?.f.mkey === "9A", `a clash only when nothing near fits (got ${g2?.f.bpm} ${g2?.f.mkey})`);
   }
 }
 console.log("transitions:", JSON.stringify(counts));
