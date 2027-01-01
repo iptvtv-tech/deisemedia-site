@@ -55,6 +55,9 @@ export const playedAt = {
 // ── the Auto DJ's set (spec of 20 Dec 2026) ──
 // Songs are picked one at a time by score (key, tempo, energy against the set's energy curve, style),
 // with the hard rules first; the set's tempo builds as before, but never more than 4 BPM in 10 minutes.
+// records whose file was found missing this session (a listed song whose file has gone): never offered again
+// (owner's disco log, 1 Jan: Kool & the Gang "Celebration" skipped three times in 12 minutes)
+export const goneSongs = new Set();
 export function djChoose(cands, seeds, n, set, { exclude = new Set(), off = new Set(), untagged = "guess", learn = null } = {}) {
   const rand = DJ.seeded(set.seed);
   const used = new Set([...seeds].map(songKey));
@@ -67,7 +70,7 @@ export function djChoose(cands, seeds, n, set, { exclude = new Set(), off = new 
   // the set's home style: the seeds' (or, with no seeds, the first song's); kept while the set goes on
   if (!set.home?.length && seedStyles.length) set.home = seedStyles;
   // (exclude holds ids and song keys: the same song on another album is the same song)
-  const pool = cands.filter(c => c?.id && !exclude.has(c.id) && !exclude.has(songKey(c)));
+  const pool = cands.filter(c => c?.id && !exclude.has(c.id) && !exclude.has(songKey(c)) && !goneSongs.has(c.id));
   // a set started from a song starts at that song's energy and joins the planned curve over the first
   // 30% (owner, 20 Dec: a Daft Punk mix opened on slow funk because the curve starts at 3)
   if (set.e0 == null) set.e0 = seeds.length ? DJ.energyOf(seeds[seeds.length - 1]) : 0;
