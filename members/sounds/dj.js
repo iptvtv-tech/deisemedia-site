@@ -228,7 +228,8 @@ export function plan(A, B, opts = {}) {
   // were into and out of Dimitri From Paris's 7-minute "Native New Yorker", a club mix with a drum intro and a
   // stripped-down ending): when the keys fit and the new record has a beat-only intro (opts.introB, 46 of 204
   // disco records) or the old one a stripped-down ending (opts.outroA), it's a blend, even if the old one fades
-  const room = ks.s >= 0.6 && (opts.introB || opts.outroA);
+  // (both beats clear: Too Hot Ta Trot, 0.56, got a drum-intro blend that clashed, 1 Jan 23:06)
+  const room = ks.s >= 0.6 && (opts.introB || opts.outroA) && (fa?.bpm_conf ?? 1) >= 0.9 && (fb?.bpm_conf ?? 1) >= 0.9;
   // Disco next to soul, funk, pop or nu-disco counts too (owner's log, 1 Jan 20:29-20:52, both 👎 were such pairs:
   // Bee Gees "Tragedy" -> Stevie Wonder "Another Star", a 16-bar key-lift blend 3.04% apart; Detroit Emeralds ->
   // Dimitri's "Cosmic Girl", a loose blend of a live drummer into a club mix; all 8 drop-ins 👍). A live drummer the
@@ -238,18 +239,24 @@ export function plan(A, B, opts = {}) {
   // of 3, owner 1 Jan 20:57 "GO IN THAT ORDER"): when the old record has a stripped-down stretch near its end
   // (opts.breakA, 2 bars or more of bass with the song thinned out; 19 of 128 disco records) and there's no drum
   // intro on the new one to blend over instead (3 of 3 👍). Not when the keys clash (the loop still has its bass)
-  if (opts.breakA && side && tg.m === 1 && tg.gap <= 0.06 && ks.s > 0 && !room)
+  // (the loop before a blend over the old record's stripped ending: that ending is what gets looped. Owner's log, 1 Jan
+  // 22:51-23:09: three records with a break to loop, each time a blend won instead, two of them on "drum intros" that
+  // weren't)
+  if (opts.breakA && side && tg.m === 1 && tg.gap <= 0.06 && ks.s > 0 && !(room && opts.introB))
     return { ...base, type: "blend", bars: 8, move: "loop", rate: fa.bpm / fb.bpm, ease: false,
       why: `disco: the old record's drum break looped (${opts.breakA.lb} bar${opts.breakA.lb > 1 ? "s" : ""}), the new record comes in over it${ks.s < 0.6 ? " (keys not a match)" : ""}` };
   // (no room to blend: a drop-in, where before two drifting records got a loose 8-bar blend of two songs; tempos
   // within 4%: Tragedy -> Another Star was 3.04%)
-  // (two firm machine beats still blend like house, but only within 2%: owner's log, 1 Jan 22:13, Donna Summer "The
-  // Wanderer" -> Lipps Inc "Funkytown", both steady, 3.6% apart, a 16-bar blend: "blend clashed")
-  if (side && (!(firm(A) && firm(B)) || tg.gap > 0.02) && tg.gap <= 0.04 && tg.m === 1 && (ks.s < 0.6 || !room))
+  // (two firm beats too: they blended like house when within 2%, and those blends of two songs clashed: owner's log,
+  // 1 Jan 22:13 The Wanderer -> Funkytown; 22:54 Rock With You -> Love Is Just A Breath Away, a 16-bar key lift;
+  // 22:55 Love Is Just A Breath Away -> I Will Survive, drums-led; all 👎. A blend now needs room to blend)
+  if (side && tg.gap <= 0.04 && tg.m === 1 && (ks.s < 0.6 || !room))
     return { ...base, type: "echo", bars: 0, drop: true, why: `disco: the new record drops in on the beat before the old one fades${ks.s === 0 ? " (keys clash)" : ks.s < 0.6 ? " (keys not a match)" : ""}` };
   // a drifting beat (live drums): a short, loose 8-bar blend (bass cut, filter) instead of a change with no
   // overlap at the very end of the record (owner, 21 Dec: "most of these were fade out at the very end").
   // The beat lock still pulls it together; if the beats really slide apart it echoes out early
+  // (not over 4% apart: Sylvester -> Dimitri's Phyllis Hyman mix, 131.3 -> 123.3, "lost the beat in the blend", 1 Jan 23:15)
+  if (drifts && tg.gap > 0.04) return nolap(`a drifting beat ${Math.round(tg.gap * 100)}% apart`);
   if (drifts) return { ...base, type: "blend", bars: 8, move: tg.m !== 1 ? "half8" : "short8", loose: true, rate: (fa.bpm * tg.m) / fb.bpm, ease: tg.gap > 0.04,
     why: side && room ? `disco: a short blend over ${opts.introB ? "the new record's drum intro" : "the old record's stripped-down ending"}` : "a drifting beat (live drums): a short loose blend" };
   // keys that clash (21 Dec, step 3): no longer a change with no overlap. The drums carry the mix: the old
@@ -583,8 +590,13 @@ export function pick(prev, cands, ctx) {
     // the records that worked; owner's disco log, 1 Jan 12:13-12:47, "all the thumbs down were bad song picks":
     // At Last I Am Free, Don't Wanna Live Inside Myself, Lion in Winter, Dearest). Not for machine-made records:
     // quiet house records as low as 37 were 👍
-    const soft = !steadyFor(c) && c.f?.energy != null && c.f.energy < 48;
-    pool.push({ c, p, score: total(p) + W_LEARN * p.L + (ctx.rand ? ctx.rand() * 0.004 : 0), k: ctx.songKey(c), a: ctx.artistKey(c), tagged: st.length > 0, short, soft, thin: thinBeat(c), inB: inBounds(c, ctx.bounds) });
+    // (and a quiet record at the bottom of the library's energy: owner's disco log, 1 Jan 23:11, Chic "Will You Cry",
+    // -19 LUFS, energy rank 1 of 10, "too slow for the tempo it was going")
+    const soft = (!steadyFor(c) && c.f?.energy != null && c.f.energy < 48) || (c.f?.lufs != null && c.f.lufs < -18 && (c.f?.e10 ?? 5) <= 2);
+    // a beat the scan could hardly find (Donna Summer "Sisters Dialogue", 0.38: "bad pick"; Commodores "Too Hot Ta
+    // Trot", 0.56, a blend that clashed): only in the last two tiers
+    const unclear = (c.f?.bpm_conf ?? 1) < 0.6;
+    pool.push({ c, p, score: total(p) + W_LEARN * p.L + (ctx.rand ? ctx.rand() * 0.004 : 0), k: ctx.songKey(c), a: ctx.artistKey(c), tagged: st.length > 0, short, soft, unclear, thin: thinBeat(c), inB: inBounds(c, ctx.bounds) });
   }
   const big = x => x.p.gap > 0.15 || x.p.S === 0;
   // tiers: [song window, artist rule, least style match, energy rule, key rule, untagged allowed].
@@ -625,7 +637,7 @@ export function pick(prev, cands, ctx) {
     const gapMax = tight ? Math.min(gapMax0, 0.04) : gapMax0, keyRule = keyRule0 || tight;
     const ok = pool.filter(x => !recentSong(x.k, win) && (!artistRule || !recentArtist(x.a, 30 * 60e3))
       && x.p.S >= styleMin && x.p.H >= styleMin && x.p.gap <= gapMax && (ti >= 3 || x.p.B) && (last || !x.short) && (last || !x.thin) && (last || x.p.pe <= (ti <= 2 ? 1 : ENERGY_STEP))
-      && (last || x.inB) && (last || !x.soft) && (last || !prev || x.a !== ctx.artistKey(prev)) && (last || artistCount(x.a) < 2)
+      && (last || x.inB) && (last || !x.soft) && (last || !x.unclear) && (last || !prev || x.a !== ctx.artistKey(prev)) && (last || artistCount(x.a) < 2)
       && (!upOnly || (x.c.f.bpm >= prev.f.bpm * 0.985 && x.c.f.bpm <= Math.max((ctx.tempo || 0) * 1.02, prev.f.bpm * 1.01))) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
       && (untaggedOk || x.tagged || ctx.untagged === "play") && (!big(x) || last)
       // a pairing you clearly didn't like waits until only the loosest tiers are left
