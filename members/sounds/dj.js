@@ -160,6 +160,9 @@ export const energyOf = t => t?.f?.e10 ?? byId.get(styleOf(t))?.e ?? 5;
 // off the beat"). null when there's no clear, regular kick to go by
 // styles whose records are songs (radio and album versions) rather than DJ tracks with beat intros and outros
 export const SONG_STYLES = new Set(["disco", "nu-disco", "pop", "funk", "soul"]);
+export const songish = t => { const st = stylesOf(t); return st.length > 0 && st.every(x => SONG_STYLES.has(x)); };
+// disco on at least one side, and both records in the song styles (disco next to soul, funk, pop or nu-disco)
+export const discoSide = (A, B) => (stylesOf(A).includes("disco") || stylesOf(B).includes("disco")) && songish(A) && songish(B);
 
 export function kickShift(pts, at, beat, lag = 0.008) {
   if (!pts || pts.length < 40 || !(beat > 0)) return null;
@@ -218,22 +221,35 @@ export function plan(A, B, opts = {}) {
   // there's nothing to blend over, so a long blend plays two songs at once (owner's log, 1 Jan 19:54, Junior Senior
   // "Move Your Feet" -> Tensnake "Coma Cat", 16 bars: "didn't blend well"; of 68 nu-disco records 38 end on the
   // full song and 40 start on it). House and the like keep their blends: their records have DJ intros and outros
-  const songish = t => { const st = stylesOf(t); return st.length > 0 && st.every(x => SONG_STYLES.has(x)); };
   if (opts.fullSongs && songish(A) && songish(B) && tg.gap <= 0.03 && tg.m === 1 && !(stylesOf(A).includes("disco") && stylesOf(B).includes("disco")))
     return { ...base, type: "echo", bars: 0, drop: true, why: `two full songs, nothing to blend over: the new record drops in on the beat${ks.s === 0 ? " (keys clash)" : ""}` };
-  const disco = stylesOf(A).includes("disco") && stylesOf(B).includes("disco"), bothSteady = steadyFor(A) && steadyFor(B);
+  
   // Room to blend (owner's log, 1 Jan 20:00-20:10: all 12 mixes were quick cuts, "ALL ECHO OUT SO FAR?"; both 👎
   // were into and out of Dimitri From Paris's 7-minute "Native New Yorker", a club mix with a drum intro and a
   // stripped-down ending): when the keys fit and the new record has a beat-only intro (opts.introB, 46 of 204
   // disco records) or the old one a stripped-down ending (opts.outroA), it's a blend, even if the old one fades
   const room = ks.s >= 0.6 && (opts.introB || opts.outroA);
-  if (disco && !bothSteady && tg.gap <= 0.03 && tg.m === 1 && (ks.s < 0.6 || (opts.dropIn && !room)))
+  // Disco next to soul, funk, pop or nu-disco counts too (owner's log, 1 Jan 20:29-20:52, both 👎 were such pairs:
+  // Bee Gees "Tragedy" -> Stevie Wonder "Another Star", a 16-bar key-lift blend 3.04% apart; Detroit Emeralds ->
+  // Dimitri's "Cosmic Girl", a loose blend of a live drummer into a club mix; all 8 drop-ins 👍). A live drummer the
+  // scan called steady with a low beat confidence (Another Star, 0.82) is no machine beat
+  const side = discoSide(A, B), firm = t => steadyFor(t) && (t?.f?.bpm_conf ?? 1) >= 0.9;
+  // the old record's drum break, looped from memory on its real kick, with the new record coming in over it (skill 1
+  // of 3, owner 1 Jan 20:57 "GO IN THAT ORDER"): when the old record has a stripped-down stretch near its end
+  // (opts.breakA, 2 bars or more of bass with the song thinned out; 19 of 128 disco records) and there's no drum
+  // intro on the new one to blend over instead (3 of 3 👍). Not when the keys clash (the loop still has its bass)
+  if (opts.breakA && side && tg.m === 1 && tg.gap <= 0.06 && ks.s > 0 && !room)
+    return { ...base, type: "blend", bars: 8, move: "loop", rate: fa.bpm / fb.bpm, ease: false,
+      why: `disco: the old record's drum break looped (${opts.breakA.lb} bar${opts.breakA.lb > 1 ? "s" : ""}), the new record comes in over it${ks.s < 0.6 ? " (keys not a match)" : ""}` };
+  // (no room to blend: a drop-in, where before two drifting records got a loose 8-bar blend of two songs; tempos
+  // within 4%: Tragedy -> Another Star was 3.04%)
+  if (side && !(firm(A) && firm(B)) && tg.gap <= 0.04 && tg.m === 1 && (ks.s < 0.6 || !room))
     return { ...base, type: "echo", bars: 0, drop: true, why: `disco: the new record drops in on the beat before the old one fades${ks.s === 0 ? " (keys clash)" : ks.s < 0.6 ? " (keys not a match)" : ""}` };
   // a drifting beat (live drums): a short, loose 8-bar blend (bass cut, filter) instead of a change with no
   // overlap at the very end of the record (owner, 21 Dec: "most of these were fade out at the very end").
   // The beat lock still pulls it together; if the beats really slide apart it echoes out early
   if (drifts) return { ...base, type: "blend", bars: 8, move: tg.m !== 1 ? "half8" : "short8", loose: true, rate: (fa.bpm * tg.m) / fb.bpm, ease: tg.gap > 0.04,
-    why: disco && room ? `disco: a short blend over ${opts.introB ? "the new record's drum intro" : "the old record's stripped-down ending"}` : "a drifting beat (live drums): a short loose blend" };
+    why: side && room ? `disco: a short blend over ${opts.introB ? "the new record's drum intro" : "the old record's stripped-down ending"}` : "a drifting beat (live drums): a short loose blend" };
   // keys that clash (21 Dec, step 3): no longer a change with no overlap. The drums carry the mix: the old
   // record's chords and vocals (mids, then highs) go first while the new one comes in on its hats alone,
   // the basses swap halfway, and only then do the new record's mids come up, so two keys never sound together
@@ -333,6 +349,59 @@ export function outroLoop({ first = 0, barA = 0, start = 0, bars = 0, end = 0, l
     }
   }
   return null;
+}
+
+// ── the drum-break loop (disco skill 1 of 3, owner 1 Jan 20:57) ──
+// Where in the old record to loop: its last stripped-down stretch (bass at 60%+ of the record's body, mids under
+// 75%: the song thinned out to drums and bass) of 2 bars or more, from bar `from` on and ending by bar `to`.
+// L, M: each bar's bass and mids against the body (1 = the body's level). Of it, the last 2·lb bars are used: lb
+// bars are heard and kept, lb more play on while the loop is made, and the loop starts where the stretch ends.
+// Returns { k (first kept bar), lb (loop bars: 2 for a stretch of 4+, else 1), run, at (bar the loop starts) } or null
+export function loopSpot({ L = [], M = [], from = 0, to = L.length } = {}) {
+  let best = null, s = -1;
+  to = Math.min(to, L.length);
+  for (let b = Math.max(0, from); b <= to; b++) {
+    const ok = b < to && L[b] >= 0.6 && M[b] < 0.75;
+    if (ok && s < 0) s = b;
+    if (!ok && s >= 0) { const run = b - s; if (run >= 2) { const lb = run >= 4 ? 2 : 1; best = { k: b - 2 * lb, lb, run, at: b }; } s = -1; }
+  }
+  return best;
+}
+// Kick drums in a stretch of sound (mono samples x at rate sr): where each kick starts, in samples. Under 120 Hz
+// (two one-pole filters), a 1 ms envelope, rises over 5 ms steps; a kick is the biggest rise within `gap` seconds
+// either side and at least 30% of the stretch's big rises; it starts where the envelope first passes half its peak.
+export function kickOnsets(x, sr, gap = 0.25) {
+  const n = x.length, a = Math.exp(-2 * Math.PI * 120 / sr), r = Math.exp(-1 / (0.001 * sr));
+  const env = new Float32Array(n);
+  let y1 = 0, y2 = 0, e = 0;
+  for (let i = 0; i < n; i++) { y1 = a * y1 + (1 - a) * x[i]; y2 = a * y2 + (1 - a) * y1; const v = Math.abs(y2); e = v > e ? v : r * e + (1 - r) * v; env[i] = e; }
+  const hop = Math.max(1, Math.round(sr * 0.005)), H = Math.floor(n / hop), E = new Float32Array(H), O = new Float32Array(H);
+  for (let h = 0; h < H; h++) { let m = 0; for (let i = h * hop; i < (h + 1) * hop; i++) m = Math.max(m, env[i]); E[h] = m; }
+  for (let h = 1; h < H; h++) O[h] = Math.max(0, E[h] - E[h - 1]) + (h > 1 ? Math.max(0, E[h - 1] - E[h - 2]) : 0);
+  const sorted = [...O].sort((p, q) => p - q), big = sorted[Math.floor(H * 0.99)] || 0;
+  if (!(big > 0)) return [];
+  const w = Math.max(1, Math.round(gap / 0.005)), out = [];
+  for (let h = 1; h < H; h++) {
+    if (O[h] < big * 0.3) continue;
+    let top = true;
+    for (let j = Math.max(0, h - w); j <= Math.min(H - 1, h + w) && top; j++) if (O[j] > O[h] || (O[j] === O[h] && j < h)) top = false;
+    if (!top) continue;
+    const i0 = Math.max(0, (h - 3) * hop), i1 = Math.min(n, (h + 8) * hop);
+    let pk = 0; for (let i = i0; i < i1; i++) pk = Math.max(pk, env[i]);
+    let on = i0; while (on < i1 && env[on] < pk * 0.5) on++;
+    out.push(on);
+  }
+  return out;
+}
+// The loop's two ends on real kicks: the kick nearest `ta` (within half a beat: late in a live record the scan's
+// grid can be 175 ms off, and the page's own delay adds its guess) and the one nearest
+// `ta + len` (within a quarter of a beat), both in samples; null unless both are found and the length is within 5%
+// of the grid's (a drummer running 5% off the scan over a bar or two means the kicks found aren't the ones meant)
+export function loopEnds(onsets, ta, len, beat) {
+  const near = (t, tol) => { let b = null; for (const o of onsets) if (Math.abs(o - t) <= tol && (b == null || Math.abs(o - t) < Math.abs(b - t))) b = o; return b; };
+  const a = near(ta, beat / 2); if (a == null) return null;
+  const b = near(a + len, beat / 4); if (b == null || b <= a) return null;
+  return Math.abs((b - a) / len - 1) <= 0.05 ? { a, b } : null;
 }
 
 // ── leaving a record early (owner picked "Mix mid-track where it suits", 21 Dec) ──

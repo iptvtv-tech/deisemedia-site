@@ -297,8 +297,12 @@ console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
     f: { bpm, bpm_conf: 0.9, bar: 0.5, mkey, key_conf: 0.9, e10: 5, energy: 60, steady, len: 240 } });
   let p = DJ.plan(dz("8A"), dz("2A"), {});
   check(p.drop && /\(keys clash\)/.test(p.why), `disco, keys clash: a drop-in marked in the log (${p.type}: ${p.why})`);
-  p = DJ.plan(dz("8A"), dz("9A"), {});
+  p = DJ.plan(dz("8A"), dz("9A"), { introB: true });
   check(!p.drop && p.move === "short8", `disco, keys fit, a beat intro and no fade: the short blend (${p.type} ${p.move})`);
+  // (no room to blend and no fade: a drop-in now, where it was a loose blend of two songs; owner's log 1 Jan 20:37,
+  // Feel The Need In Me -> Cosmic Girl 👎)
+  p = DJ.plan(dz("8A"), dz("9A"), {});
+  check(p.drop, `disco, keys fit, no room to blend: a drop-in (${p.type} ${p.move})`);
   p = DJ.plan(dz("8A"), dz("9A"), { dropIn: true });
   check(p.drop && !/keys/.test(p.why), `disco, keys fit, a fade or a cold start: a drop-in (${p.type}: ${p.why})`);
   p = DJ.plan(dz("8A", true), dz("2A", true), { dropIn: true });
@@ -341,6 +345,50 @@ console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
   check(p.drop, `disco, keys clash: still a drop-in (${p.type})`);
   p = DJ.plan(dz("8A"), dz("8A"), { dropIn: true });
   check(p.drop, `disco, no room: a drop-in (${p.type})`);
+}
+
+// owner's log, 1 Jan 20:29-20:52: both 👎 were disco next to soul (Tragedy -> Another Star, 3.04% apart, Another Star a
+// live drummer the scan called steady at 0.82); the drum-break loop (skill 1)
+{
+  DJ.setStyles([{ id: "disco", near: ["soul"], bpm: [110, 130], e: 6, g: "disco" }, { id: "soul", near: ["disco"], bpm: [90, 130], e: 5, g: "soul" }, { id: "house", near: ["disco"], bpm: [118, 128], e: 7, g: "house" }]);
+  const t = (g, mkey, bpm, steady = true, conf = 1) => ({ id: g + mkey + bpm, name: "S", artist: "A" + g, genres: [g], secs: 300,
+    f: { bpm, bpm_conf: conf, bar: 0.1, mkey, key_conf: 0.9, e10: 5, energy: 60, steady, len: 300 } });
+  let p = DJ.plan(t("Disco", "10A", 118.3), t("Soul", "12A", 121.9, true, 0.82), {});
+  check(p.drop, `disco into soul, a live drummer at 0.82, 3.04% apart: a drop-in (${p.type} ${p.move}: ${p.why})`);
+  p = DJ.plan(t("Disco", "10A", 118.3), t("Soul", "12A", 121.9, true, 0.95), {});
+  check(!p.drop, `disco into soul, two firm beats: a blend as before (${p.type} ${p.move})`);
+  p = DJ.plan(t("Disco", "10A", 120, false), t("House", "10A", 120, false), {});
+  check(!p.drop, `disco into house: not the disco rules (${p.type} ${p.move})`);
+  const brk = { k: 60, lb: 2, run: 4, at: 64 };
+  p = DJ.plan(t("Disco", "8A", 120, false), t("Disco", "9A", 121, false), { breakA: brk, dropIn: true });
+  check(p.move === "loop" && p.bars === 8 && /drum break looped \(2 bars\)/.test(p.why), `a drum break near the end: looped (${p.type} ${p.move}: ${p.why})`);
+  p = DJ.plan(t("Disco", "8A", 120, false), t("Disco", "2A", 121, false), { breakA: brk });
+  check(p.drop, `keys clash: no loop, a drop-in (${p.move})`);
+  p = DJ.plan(t("Disco", "8A", 120, false), t("Disco", "9A", 121, false), { breakA: brk, introB: true });
+  check(p.move !== "loop" && /drum intro/.test(p.why), `a drum intro on the new record still wins (${p.move}: ${p.why})`);
+  // where to loop: the last stripped stretch of 2+ bars in range
+  const L = Array(100).fill(1), M = Array(100).fill(1);
+  for (const k of [20, 21, 22, 23, 80, 81, 82, 83, 84]) { M[k] = 0.5; }
+  M[90] = 0.5; L[70] = 0.3;
+  let sp = DJ.loopSpot({ L, M, from: 55, to: 92 });
+  check(sp && sp.k === 81 && sp.lb === 2 && sp.at === 85, `loop spot: the last 4 of bars 80-84 (${JSON.stringify(sp)})`);
+  sp = DJ.loopSpot({ L, M, from: 85, to: 92 });
+  check(sp == null, `loop spot: a single stripped bar isn't enough (${JSON.stringify(sp)})`);
+  M[91] = 0.5; sp = DJ.loopSpot({ L, M, from: 85, to: 95 });
+  check(sp && sp.lb === 1 && sp.k === 90 && sp.at === 92, `loop spot: 2 bars give a 1-bar loop (${JSON.stringify(sp)})`);
+  // kicks in real sound: a live drummer (beats 0.47-0.49 s apart), each kick 60 Hz with a fast decay, over hats and noise
+  const sr = 48000, x = new Float32Array(sr * 6), ks = [];
+  let tk = 0.13;
+  for (let b = 0; tk < 5.8; b++) { ks.push(Math.round(tk * sr)); tk += 0.47 + 0.02 * Math.sin(b); }
+  for (const k0 of ks) for (let j = 0; j < sr * 0.1 && k0 + j < x.length; j++) x[k0 + j] += 0.8 * Math.exp(-j / (sr * 0.03)) * Math.sin(2 * Math.PI * 60 * j / sr);
+  for (let i = 0; i < x.length; i++) x[i] += 0.05 * Math.sin(2 * Math.PI * 7000 * i / sr) * (((i / sr) % 0.24) < 0.03 ? 1 : 0) + 0.01 * (Math.random() - 0.5);
+  const on = DJ.kickOnsets(x, sr, 0.28);
+  // (the filter delays every kick the same few ms; what a loop needs is that they're found alike: the spread)
+  const err = ks.map(k0 => { let b = on[0]; for (const o of on) if (Math.abs(o - k0) < Math.abs(b - k0)) b = o; return (b - k0) / sr * 1000; });
+  const spread = Math.max(...err) - Math.min(...err);
+  check(on.length === ks.length && spread < 1 && Math.max(...err.map(Math.abs)) < 6, `kick finder on sound: ${on.length} of ${ks.length} kicks, all ${Math.min(...err).toFixed(1)}-${Math.max(...err).toFixed(1)} ms late`);
+  const le = DJ.loopEnds(on, ks[2] + 0.05 * sr, (ks[10] - ks[2]) * 1.02, 0.47 * sr);
+  check(le && Math.abs(le.a - on[2]) < 2 && Math.abs(le.b - on[10]) < 2, `loop ends on the kicks (${JSON.stringify(le)})`);
 }
 
 process.exit(fails ? 1 : 0);

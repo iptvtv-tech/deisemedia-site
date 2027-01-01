@@ -1959,13 +1959,52 @@ function kickListen(p) {
     p.at += sh || 0; p.why += note; p.lockable = false;
   });
 }
+// The drum-break loop being made (disco skill 1): kept per pair of records, as the plan is worked out again and again.
+//   pair, spot (loopSpot), rec (keeping the sound), when (sound-clock time the loop starts), at (the old record's
+//   time then), g (record seconds a second, at the loop's real tempo), len (s), note (said in the log), fail
+let loopJob = { pair: "" };
+function breakLoopTick(p, at0) {
+  const c = p.cap, d0 = audio, s = decks.indexOf(d0);
+  if (!c || c !== loopJob || c.when || c.fail || c.busy || !mixer.on || !actx || s < 0) return;
+  const bar = p.barA, aRec = p.first + c.spot.k * bar, lb = c.spot.lb;
+  if (!c.rec) { if (at0 >= aRec - bar && at0 < aRec) { c.rec = true; mixer.capture(s, true); } return; }
+  if (at0 < aRec + lb * bar + 0.3) return;
+  const no = why => { c.fail = why; c.note = `, no loop (${why})`; p.why += c.note; mixer.capture(s, false); };
+  // where the kept bars are on the sound clock: the record time being heard now is where the deck is plus the page's
+  // own delay (the analyser runs 40-100 ms ahead of the deck's clock; measured per record, else this browser's usual)
+  const rate = d0.playbackRate || 1, off = kickCal.get(trackOn(d0)?.id) ?? kickDevMid() ?? 0.06;
+  const now = actx.currentTime, el = pos(d0), rend = el + off * rate;
+  const tc = P => now + (P - rend) / rate;
+  const beat = bar / 4 / rate, len = lb * bar / rate;
+  const ta = tc(aRec + (kickLock.pair === p.pair ? kickLock.shift : 0));
+  const h = mixer.heard(s, ta - beat / 2, ta + len + beat / 2);
+  if (!h) return no("the sound wasn't kept");
+  const on = DJ.kickOnsets(h.x, h.sr, beat * 0.6), rel = h.f0 / h.sr;
+  const e = DJ.loopEnds(on, (ta - rel) * h.sr, len * h.sr, beat * h.sr);
+  if (!e) return no("no clear kick at its ends");
+  // (2 ms before each kick, so the jump back lands just ahead of it)
+  const pre = Math.round(0.002 * h.sr), A = h.f0 + e.a - pre, B = h.f0 + e.b - pre, L = (B - A) / h.sr;
+  // the record plays its next bars on while the loop is made; the loop starts where those end
+  const when = (B / h.sr) + L;
+  if (when < actx.currentTime + 0.25) return no("too late to start it");
+  if (!mixer.loopPlay(s, A, B, when)) return no("the sound wasn't kept");
+  mixer.capture(s, false);
+  c.when = when; c.len = L; c.g = lb * bar / L; c.at = el + (when - now) * rate;
+  const grid = lb * bar / rate, ms = Math.round((L - grid) * 1000);
+  c.note = `, on its kick (${Math.abs(ms) < 2 ? "the grid's length" : `${Math.abs(ms)} ms ${ms > 0 ? "longer" : "shorter"} than the grid's ${lb} bar${lb > 1 ? "s" : ""}`})`;
+  p.at = c.at; p.why += c.note;
+  window.__loop = { L, grid, when, at: c.at, g: c.g, kicks: on.length };
+}
+// where the old record "is" for the beat lock: during a loop, where it would be at the loop's own tempo
+const mixPos = (p, from) => p?.cap?.when && mixer.looping(decks.indexOf(from)) ? p.at + (actx.currentTime - p.cap.when) * p.cap.g : pos(from) + (p?.shift || 0);
 const fadeLeft = () => fading?.until ? Math.max(0, (fading.until - performance.now()) / 1000) * (audio.playbackRate || 1) : 0;
 function specPlan(a, b) {
   const fa = a.f, fb = b.f;
   const end = endOf(a), from = pos() + 4 + fadeLeft();
   // disco drop-in (dj.js plan): the old record fades out (its last 15 s under 60% of its body), or the new one
   // starts on its full bassline within 4 s (no beat intro to blend over). Only worked out for two disco records
-  const disco = DJ.stylesOf(a).includes("disco") && DJ.stylesOf(b).includes("disco");
+  // (disco next to soul, funk, pop or nu-disco counts too: owner's log, 1 Jan 20:29-20:52)
+  const disco = DJ.discoSide(a, b);
   const fadesA = disco ? (waveLevel(a)(end - 15, end) ?? 1) < 0.6 : false;
   const LBd = disco ? bassLine(b) : null, coldB = !!LBd && [...Array(Math.max(1, Math.round(4 / LBd.dt)))].some((_, i) => LBd.full(i));
   // two full songs at the join (any song style, dj.js plan): the old record has no outro and its last 8 bars are at
@@ -1988,7 +2027,16 @@ function specPlan(a, b) {
     introB = !!hb && hb[0] >= 0.6 && hb[1] < 0.8;
     outroA = !!ta && ta[0] >= 0.5 && ta[1] < 0.8;
   }
-  const pl = DJ.plan(a, b, { jumpOk: Date.now() - lastJumpAt >= 20 * 60e3, dropIn: disco && (fadesA || coldB), fullSongs, introB, outroA });
+  // the old record's last stripped-down stretch near its end, to loop (disco skill 1): bars after 55% of the record
+  // and at least a bar after now, the 8-bar mix over the loop ending before the record does
+  let breakA = null;
+  if (disco && DJ.synced(fa) && !live(audio) && mixer.on) {
+    const bA = 240 / fa.bpm, f0 = fa.bar ?? fa.beat ?? 0, nb = Math.floor((end - f0) / bA), bb = barBands(a);
+    if (bb) breakA = DJ.loopSpot({ L: bb.L, M: bb.M, from: Math.max(Math.floor(nb * 0.55), Math.ceil((from - f0) / bA) + 1), to: Math.min(nb - 8, (fa.sec?.o ?? nb) + 8) });
+    // (worked out once for this pair: the loop is being made from it)
+    if (loopJob.pair === a.id + ">" + b.id && loopJob.spot) breakA = loopJob.spot;
+  }
+  const pl = DJ.plan(a, b, { jumpOk: Date.now() - lastJumpAt >= 20 * 60e3, dropIn: disco && (fadesA || coldB), fullSongs, introB, outroA, breakA });
   const syncA = DJ.synced(fa), barA = syncA ? 240 / fa.bpm : 2, first = syncA ? (fa.bar ?? fa.beat ?? 0) : 0;
   const barAt = n => first + n * barA;
   const sec = fa?.sec;
@@ -2002,6 +2050,18 @@ function specPlan(a, b) {
   const picked = inPick?.id === b.id || (marks && DJ.synced(fb) && fb.cue_in != null) || (hot1 != null && DJ.synced(fb)) || lp1 != null;
   let startB = inPick?.id === b.id ? inPick.at : marks && DJ.synced(fb) && fb.cue_in != null ? (fb.bar ?? fb.beat ?? 0) + fb.cue_in * 240 / fb.bpm
     : hot1 != null && DJ.synced(fb) ? hot1 : lp1 != null ? lp1 : firstOne(b);
+  if (pl.move === "loop" && breakA) {
+    // the drum-break loop: the old record's stripped-down bars kept as it plays them, looped from where the stretch
+    // ends, and the new record comes in over the loop for 8 bars (short blend: its bass cut until the swap, the
+    // loop filtered out). Where the loop really starts is worked out from the kicks (loopTick)
+    const pair = a.id + ">" + b.id;
+    if (loopJob.pair !== pair) loopJob = { pair, spot: breakA };
+    const bars = 8, lenA = bars * barA;
+    const bass = DJ.bassMove({ bars, move: "short8", keyKind: pl.key?.kind, lift: pl.lift });
+    Object.assign(plan, { ok: true, spec: pl, at: loopJob.when ? loopJob.at : barAt(breakA.at), barA, end, len: lenA, bars, startB, rate: pl.rate, style: "short8", ease: 0,
+      why: pl.why + (loopJob.note || ""), bass, riser: null, loop: null, over: 0, cap: loopJob, first, pair });
+    return plan;
+  }
   if (pl.type === "blend") {
     // how long: the listener's fixed length (Custom), else the DJ's, fitted to the records like djay does:
     // as long as the old record's outro or the new one's intro (whichever is shorter), in whole phrases,
@@ -2392,7 +2452,7 @@ function resume() {
   if (live() && audio.paused && pos() > 1 && (Date.now() - (audio._pausedAt || 0)) > 3000) return seekTo(pos());
   audio.play().catch(() => {});
 }
-function clearDeck(d) { clearTimeout(d._pending); d._pending = 0; d.pause(); d.removeAttribute("src"); delete d.dataset.tid; d._t = null; d._end = false; try { d.load(); } catch {} }
+function clearDeck(d) { if (mixer.on) { const s = decks.indexOf(d); if (mixer.looping(s)) mixer.loopStop(s); } clearTimeout(d._pending); d._pending = 0; d.pause(); d.removeAttribute("src"); delete d.dataset.tid; d._t = null; d._end = false; try { d.load(); } catch {} }
 // Load the next song on the spare deck shortly before it's needed
 function preloadNext() {
   const n = queue[at + 1], d = other();
@@ -2423,7 +2483,7 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
   else if (p && !live(d) && d.readyState < 1) p = null;
   else if (p && !live(d) && d.readyState >= 1 && Math.abs(d.currentTime - p.startB) > 0.05) d.currentTime = p.startB;
   else if (fromStart && !live(d) && d.currentTime > 0.05) d.currentTime = 0;
-  if (p) { secs = manual ? 0 : p.len; p.k = p.nolap ? 1 : audio.playbackRate || 1; d.preservesPitch = true; d.playbackRate = p.rate * p.k; }
+  if (p) { secs = manual ? 0 : p.len; p.k = p.nolap ? 1 : p.cap?.when && mixer.looping(decks.indexOf(audio)) ? p.cap.g : audio.playbackRate || 1; d.preservesPitch = true; d.playbackRate = p.rate * p.k; }
   if (!manual) autoGain(d);
   if (manual) secs = 0;
   // with the mixer on, the crossfader does the blend (the decks stay at full volume)
@@ -2496,7 +2556,7 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
         // (a record being reloaded part-way in after a move: wait for it)
         if (d._seeking || from._seeking) { badSince = 0; return; }
         const base = p.rate * p.k;
-        const e = pos(d) - (p.startB + p.rate * (pos(from) + (p.shift || 0) - p.at));
+        const e = pos(d) - (p.startB + p.rate * (mixPos(p, from) - p.at));
         const tnow = performance.now();
         if (tnow - t0 < 2000) {
           if (Math.abs(e) >= 0.015 && Math.abs(e) <= 1) { d.playbackRate = Math.min(1.1 * p.k, Math.max(0.9 * p.k, base * (1 - e / 0.6))); nudgeEnd = tnow + 500; }
@@ -3256,6 +3316,16 @@ function bandsAt(t, s0, s1) {
   const i0 = Math.max(0, Math.floor(s0 * W3_FPS)), i1 = Math.min(n, Math.max(i0 + 1, Math.ceil(s1 * W3_FPS)));
   return [avg(w.lo, i0, i1) / bl, avg(w.mi, i0, i1) / bm];
 }
+// each bar of a record in the 3-band picture, against the middle of the record: { L: bass, M: mids } (null = no picture)
+function barBands(t) {
+  const w = w3For(t), f = t?.f; if (!w?.n || !f?.bpm) return null;
+  const avg = (a, i0, i1) => { let m = 0; for (let i = i0; i < i1; i++) m += a[i]; return m / Math.max(1, i1 - i0); };
+  const n = w.n, b0 = Math.floor(n * 0.3), b1 = Math.floor(n * 0.7), bl = avg(w.lo, b0, b1), bm = avg(w.mi, b0, b1);
+  if (!(bl > 0) || !(bm > 0)) return null;
+  const bar = 240 / f.bpm, f0 = f.bar ?? f.beat ?? 0, nb = Math.floor((n / W3_FPS - f0) / bar), L = [], M = [];
+  for (let k = 0; k < nb; k++) { const i0 = Math.floor((f0 + k * bar) * W3_FPS), i1 = Math.min(n, Math.floor((f0 + (k + 1) * bar) * W3_FPS)); L.push(avg(w.lo, i0, i1) / bl); M.push(avg(w.mi, i0, i1) / bm); }
+  return { L, M };
+}
 function drawWave(d, box, t) {
   const cv = box.querySelector(".strip canvas"), w = cv.clientWidth, h = cv.clientHeight;
   const wave = waveFor(t), f = t?.f, len = deckLen(d) || f?.len || 0;
@@ -3756,7 +3826,7 @@ var setPlayed = [];   // songs played in this visit, in order (for the timeline)
 function logMix(a, b, p, secs) {
   const e = { at: Date.now(), a: `${a.artist} – ${a.name}`, b: `${b.artist} – ${b.name}`, ka: songKey(a), kb: songKey(b), aa: artistKey(a), ba: artistKey(b),
     move: p?.nolap || p?.style || "fade", bars: p?.bars || 0, secs: Math.round(p?.len || secs || 0),
-    bass: p?.bass?.kind || "", riser: !!p?.riser, loop: !!p?.loop, why: p?.why || (lastWhy ? `${fadeWhy(a, b)} [${lastWhy}${planWhy ? `; ${planWhy}` : ""}]` : fadeWhy(a, b)),
+    bass: p?.bass?.kind || "", riser: !!p?.riser, loop: !!(p?.loop || (p?.cap?.when && !p.cap.fail)), why: p?.why || (lastWhy ? `${fadeWhy(a, b)} [${lastWhy}${planWhy ? `; ${planWhy}` : ""}]` : fadeWhy(a, b)),
     bpm: [a.f?.bpm || 0, b.f?.bpm || 0].map(v => Math.round(v * 10) / 10), key: [a.f?.mkey || "", b.f?.mkey || ""], vote: 0,
     // how hard the DJ had to look for b (0 = everything fitted ... 7 = anything at all), for reading logs
     tier: b.dj?.tier ?? null };
@@ -4120,6 +4190,9 @@ if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = { gai
   log: () => mixLog, openLog: () => $("mxlogb").click(), vote: (i, v) => document.querySelector(`#mxll [data-vote="${i}"][data-v="${v}"]`)?.click(),
   rec: () => $("mxrec").click(), recOut: () => $("mxrecout").innerHTML, recList: () => recList, cue: s => document.querySelector(`#mixer [data-pfl="${s}"]`).click(), cueOn: s => mixer.cueOn(s), lessons: () => learner.lessons, learnFit: (i, j) => learnFit(queue[i], queue[j]), start: s => document.querySelector(`#mixer [data-ss="${s}"]`).click(), inPick: () => inPick, waiting: s => !!waitingOn(s), mixerOn: () => mixer.on, reloadAt: secs => { loadDeck(audio, now(), secs); audio.play().catch(() => {}); }, retry: () => retryLoad(audio), seekTo: secs => seekTo(secs), pos: () => pos(), dur: () => dur(), canFade: () => canFade, hooked: () => decks.map(d => hooked.has(d)), vol: s => decks[s].volume, split: () => $("phsplit").click(), splitOn: () => mixer.splitOn, splitLevels: () => mixer.splitLevels(), fader: (s, v) => { const f = document.querySelector(`#mixer input[data-k="fader"][data-s="${s}"]`); if (f) { f.value = v; f.dispatchEvent(new Event("input", { bubbles: true })); } return !!f; }, full: () => document.fullscreenElement?.id || "",
   midiMap: () => midiMap, openMidi: () => $("mxmidi").click(), learn: () => $("mxlearn").click(),
+  // the kick band of deck s every 5 ms for ms milliseconds: [[sound-clock time, level], …]
+  kickTrace: (s, ms) => new Promise(res => { const pts = [], t0 = performance.now(), j = setInterval(() => { pts.push([actx.currentTime, mixer.kick(s)]); if (performance.now() - t0 > ms) { clearInterval(j); res(pts); } }, 5); }),
+  looping: s => { const l = mixer.looping(s); return l && { when: l.when, len: l.len }; },
   mode: () => mixMode, hotcues: s => hotOf(trackOn(decks[s])), loopOf: s => decks[s]._loop || null,
   info: () => ({ at, onAir: decks.indexOf(audio), fading: !!fading, plan: plan && { ok: plan.ok, at: plan.at, startB: plan.startB, len: plan.len, bars: plan.bars, style: plan.style, loop: plan.loop, riser: plan.riser, over: plan.over, why: plan.why }, lastMove, lastWhy, curve: mixer.curveNow, x: mixer.x,
     decks: decks.map(d => ({ tid: d.dataset.tid || null, pos: pos(d), ct: d.currentTime, paused: d.paused, rate: d.playbackRate })), note: $("mxnote").textContent, msg: $("mxmsg").hidden ? "" : $("mxmsg").textContent }),
@@ -4351,6 +4424,9 @@ onDeck("timeupdate", () => {
   }
   const free = len && !fading && !blending && at0 > 1 && at + 1 < queue.length && !audio.paused && !handMix();
   if (mixer.on && !handMix()) kickCalibrate(audio, now(), at0);
+  if (p?.cap && free && mixOn()) breakLoopTick(p, at0);
+  // a loop left playing with no mix over it (the plan changed, the mix didn't start): the record back
+  if (mixer.on && actx) decks.forEach((dk, s) => { const lo = mixer.looping(s); if (lo && actx.currentTime > lo.when + 1.5 && !(fading && fading.from === dk)) { mixer.loopStop(s); if (loopJob.when === lo.when) loopJob.fail = "stopped"; } });
   if (p?.spec && free && mixOn()) specTick(p, at0);
   // a start point that slipped by (the plan changed, the tab was busy) moves on to the next bar that
   // still fits, so the mix never falls back to the plain fade at the very end
