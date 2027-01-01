@@ -385,7 +385,10 @@ export function inBounds(c, b) {
 }
 export function pick(prev, cands, ctx) {
   const now = ctx.at ?? Date.now();
-  const recentSong = (k, win) => ctx.played.some(x => x.k === k && now - x.at < win);
+  // (the same tune under another record's side and a "_repack" tag counts as the same song: owner's disco log,
+  // 1 Jan 12:30-12:39, four "Cosmic Girl" mixes by Dimitri From Paris, h1/h2/g1/g2-..._repack, in 9 minutes)
+  const tune = k => String(k).replace(/\|[a-h][1-9](?=[a-z])/, "|").replace(/repack$/, "");
+  const recentSong = (k, win) => ctx.played.some(x => (x.k === k || tune(x.k) === tune(k)) && now - x.at < win);
   const recentArtist = (a, win) => a && ctx.played.some(x => x.a === a && now - x.at < win);
   const off = ctx.off || new Set();
   // a big jump (tempos over 15% apart, unrelated styles) only when nothing closer is left (owner, 22 Dec:
@@ -408,7 +411,12 @@ export function pick(prev, cands, ctx) {
     // what the listener taught the DJ (learn.js): -1 … 1 for this record after the last one
     p.L = ctx.learn ? Math.max(-1, Math.min(1, ctx.learn(prev, c) || 0)) : 0;
     p.pe = prev ? energyStep(prev, c) : 0;
-    pool.push({ c, p, score: total(p) + W_LEARN * p.L + (ctx.rand ? ctx.rand() * 0.004 : 0), k: ctx.songKey(c), a: ctx.artistKey(c), tagged: st.length > 0, short, thin: thinBeat(c), inB: inBounds(c, ctx.bounds) });
+    // a soft live-drum record (ballads and album tracks by disco and funk artists: energy 40-45 against 55-68 for
+    // the records that worked; owner's disco log, 1 Jan 12:13-12:47, "all the thumbs down were bad song picks":
+    // At Last I Am Free, Don't Wanna Live Inside Myself, Lion in Winter, Dearest). Not for machine-made records:
+    // quiet house records as low as 37 were 👍
+    const soft = !steadyFor(c) && c.f?.energy != null && c.f.energy < 48;
+    pool.push({ c, p, score: total(p) + W_LEARN * p.L + (ctx.rand ? ctx.rand() * 0.004 : 0), k: ctx.songKey(c), a: ctx.artistKey(c), tagged: st.length > 0, short, soft, thin: thinBeat(c), inB: inBounds(c, ctx.bounds) });
   }
   const big = x => x.p.gap > 0.15 || x.p.S === 0;
   // tiers: [song window, artist rule, least style match, energy rule, key rule, untagged allowed].
@@ -438,7 +446,7 @@ export function pick(prev, cands, ctx) {
     const gapMax = tight ? Math.min(gapMax0, 0.04) : gapMax0, keyRule = keyRule0 || tight;
     const ok = pool.filter(x => !recentSong(x.k, win) && (!artistRule || !recentArtist(x.a, 30 * 60e3))
       && x.p.S >= styleMin && x.p.H >= styleMin && x.p.gap <= gapMax && (ti >= 3 || x.p.B) && (last || !x.short) && (last || !x.thin) && (last || x.p.pe <= (ti <= 2 ? 1 : ENERGY_STEP))
-      && (last || x.inB) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
+      && (last || x.inB) && (last || !x.soft) && (last || !prev || x.a !== ctx.artistKey(prev)) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
       && (untaggedOk || x.tagged || ctx.untagged === "play") && (!big(x) || last)
       // a pairing you clearly didn't like waits until only the loosest tiers are left
       && (ti >= 4 || x.p.L > -0.6));
