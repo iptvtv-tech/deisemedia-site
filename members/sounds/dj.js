@@ -95,7 +95,7 @@ export const steady = f => f?.steady !== false;
 // LCD Soundsystem and Kraftwerk were treated as live drums: 8-bar loose blends, owner's log 30 Dec 17:03)
 // styles whose sets keep building in tempo, easing back only when nothing else fits (owner, 1 Jan: disco)
 export const BUILD_STYLES = new Set(["disco"]);
-export const MACHINE_STYLES = new Set(["house", "french-house", "tech-house", "techno", "trance", "garage", "dance", "electronica", "electro", "ambient-idm", "breaks", "dnb"]);
+export const MACHINE_STYLES = new Set(["house", "nu-disco", "french-house", "tech-house", "techno", "trance", "garage", "dance", "electronica", "electro", "ambient-idm", "breaks", "dnb"]);
 export const isMachine = t => stylesOf(t).some(s => MACHINE_STYLES.has(s));
 // dance-floor records (machine styles plus disco): two of them always get a proper blend, never under 16 bars
 export const isFloor = t => isMachine(t) || stylesOf(t).includes("disco");

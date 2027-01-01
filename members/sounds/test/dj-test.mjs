@@ -242,6 +242,13 @@ check(!DJ.steadyFor({ f: { bpm: 124, steady: false, steadyHand: true }, genres: 
     check(g3?.f.bpm === 122.9, `a house set is left as it was (got ${g3?.f.bpm})`);
   }
 }
+// owner, 1 Jan 15:07: Purple Disco Machine and Lindstrom moved to their own Nu-disco style (machine-steady
+// like house, not the 70s live drums): it counts as a steady dance-floor style
+{
+  DJ.setStyles([{ id: "nu-disco", near: ["house"], bpm: [115, 128], e: 7, g: "nu-disco" }, { id: "house", near: ["nu-disco"], bpm: [118, 128], e: 6, g: "house" }]);
+  const nd = { name: "N", artist: "Purple Disco Machine", genres: ["Nu-Disco"], f: { bpm: 122, steady: false } };
+  check(DJ.steadyFor(nd) && DJ.isFloor(nd), "a nu-disco record counts as a steady dance-floor record");
+}
 console.log("transitions:", JSON.stringify(counts));
 console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
 process.exit(fails ? 1 : 0);
