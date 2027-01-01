@@ -1963,13 +1963,21 @@ function kickListen(p) {
 //   pair, spot (loopSpot), rec (keeping the sound), when (sound-clock time the loop starts), at (the old record's
 //   time then), g (record seconds a second, at the loop's real tempo), len (s), note (said in the log), fail
 let loopJob = { pair: "" };
+// the log's words for a loop mix: what was planned, and how it went (owner's log, 1 Jan 21:34 said "looped" and
+// "no loop" in one line)
+const loopWhy = (c, why) => c.fail ? `disco: a short blend at the old record's drum break, with no loop (${c.fail})` : why + (c.note || "");
 function breakLoopTick(p, at0) {
   const c = p.cap, d0 = audio, s = decks.indexOf(d0);
   if (!c || c !== loopJob || c.when || c.fail || c.busy || !mixer.on || !actx || s < 0) return;
   const bar = p.barA, aRec = p.first + c.spot.k * bar, lb = c.spot.lb;
-  if (!c.rec) { if (at0 >= aRec - bar && at0 < aRec) { c.rec = true; mixer.capture(s, true); } return; }
+  if (!c.rec) {
+    if (at0 >= aRec - bar && at0 < aRec) { c.rec = true; c.recT = actx.currentTime + 0.05; mixer.capture(s, true); }
+    // (moved past the bars to keep: Hear next mix or a seek. Said in the log, as a plain short blend)
+    else if (at0 >= aRec && at0 < p.at) { c.fail = "the record was moved past its break"; c.note = ""; p.why = loopWhy(c, p.spec?.why || p.why); }
+    return;
+  }
   if (at0 < aRec + lb * bar + 0.3) return;
-  const no = why => { c.fail = why; c.note = `, no loop (${why})`; p.why += c.note; mixer.capture(s, false); };
+  const no = why => { c.fail = why; c.note = ""; p.why = loopWhy(c, p.spec?.why || p.why); mixer.capture(s, false); };
   // where the kept bars are on the sound clock: the record time being heard now is where the deck is plus the page's
   // own delay (the analyser runs 40-100 ms ahead of the deck's clock; measured per record, else this browser's usual)
   const rate = d0.playbackRate || 1, off = kickCal.get(trackOn(d0)?.id) ?? kickDevMid() ?? 0.06;
@@ -1977,13 +1985,19 @@ function breakLoopTick(p, at0) {
   const tc = P => now + (P - rend) / rate;
   const beat = bar / 4 / rate, len = lb * bar / rate;
   const ta = tc(aRec + (kickLock.pair === p.pair ? kickLock.shift : 0));
-  const h = mixer.heard(s, ta - beat / 2, ta + len + beat / 2);
+  // (from most of a bar before the kept bars, which is being kept too, so the whole stretch can be matched with itself)
+  const h = mixer.heard(s, Math.max(ta - 0.8 * bar / rate, c.recT || 0), ta + len + beat / 2);
   if (!h) return no("the sound wasn't kept");
-  const on = DJ.kickOnsets(h.x, h.sr, beat * 0.6), rel = h.f0 / h.sr;
-  const e = DJ.loopEnds(on, (ta - rel) * h.sr, len * h.sr, beat * h.sr);
-  if (!e) return no("no clear kick at its ends");
-  // (2 ms before each kick, so the jump back lands just ahead of it)
-  const pre = Math.round(0.002 * h.sr), A = h.f0 + e.a - pre, B = h.f0 + e.b - pre, L = (B - A) / h.sr;
+  const rel = h.f0 / h.sr, on = DJ.kickOnsets(h.x, h.sr, beat * 0.6), taS = (ta - rel) * h.sr;
+  // its start: the kick nearest the grid's "1" (else the grid's "1": in a stripped-down bar the first kick can drop out);
+  // its length: how long the stretch really takes to repeat, matched over whole bars (single live kicks wander by up to
+  // 40 ms: owner's log, 1 Jan 21:34, Oh Billy, Please -> Le Freak, "no clear kick at its ends")
+  let a0 = null; for (const o of on) if (Math.abs(o - taS) <= beat * h.sr / 2 && (a0 == null || Math.abs(o - taS) < Math.abs(a0 - taS))) a0 = o;
+  if (a0 == null) a0 = taS;
+  const rp = DJ.repeatLen(h.x, h.sr, len * h.sr);
+  if (!rp || rp.match < 0.2) return no("no steady beat to loop");
+  // (2 ms before the "1", so the jump back lands just ahead of the kick)
+  const pre = Math.round(0.002 * h.sr), A = h.f0 + Math.round(a0) - pre, B = A + Math.round(rp.len), L = (B - A) / h.sr;
   // the record plays its next bars on while the loop is made; the loop starts where those end
   const when = (B / h.sr) + L;
   if (when < actx.currentTime + 0.25) return no("too late to start it");
@@ -2032,7 +2046,10 @@ function specPlan(a, b) {
   let breakA = null;
   if (disco && DJ.synced(fa) && !live(audio) && mixer.on) {
     const bA = 240 / fa.bpm, f0 = fa.bar ?? fa.beat ?? 0, nb = Math.floor((end - f0) / bA), bb = barBands(a);
-    if (bb) breakA = DJ.loopSpot({ L: bb.L, M: bb.M, from: Math.max(Math.floor(nb * 0.55), Math.ceil((from - f0) / bA) + 1), to: Math.min(nb - 8, (fa.sec?.o ?? nb) + 8) });
+    // (skill 2, leaving at the break: from 40% of the record once it's 2 minutes in, the latest one found; before, only
+    // from 55%. Owner, 1 Jan 22:19: "maybe allow the DJ more scope on creating a loop?")
+    const k0 = Math.min(Math.floor(nb * 0.55), Math.max(Math.floor(nb * 0.4), Math.ceil((120 - f0) / bA)));
+    if (bb) breakA = DJ.loopSpot({ L: bb.L, M: bb.M, from: Math.max(k0, Math.ceil((from - f0) / bA) + 1), to: Math.min(nb - 8, (fa.sec?.o ?? nb) + 8) });
     // (worked out once for this pair: the loop is being made from it)
     if (loopJob.pair === a.id + ">" + b.id && loopJob.spot) breakA = loopJob.spot;
   }
@@ -2058,8 +2075,11 @@ function specPlan(a, b) {
     if (loopJob.pair !== pair) loopJob = { pair, spot: breakA };
     const bars = 8, lenA = bars * barA;
     const bass = DJ.bassMove({ bars, move: "short8", keyKind: pl.key?.kind, lift: pl.lift });
-    Object.assign(plan, { ok: true, spec: pl, at: loopJob.when ? loopJob.at : barAt(breakA.at), barA, end, len: lenA, bars, startB, rate: pl.rate, style: "short8", ease: 0,
-      why: pl.why + (loopJob.note || ""), bass, riser: null, loop: null, over: 0, cap: loopJob, first, pair });
+    // (a break well before the end: the DJ leaves the record there, and says where)
+    const atL = barAt(breakA.at), early = end - atL > 60;
+    const pw = early ? pl.why.replace("disco: the old record's drum break looped", `disco: leaving at the old record's break (${mins(atL)} of ${mins(end)}), looped`) : pl.why;
+    Object.assign(plan, { ok: true, spec: { ...pl, why: pw }, at: loopJob.when ? loopJob.at : atL, barA, end, len: lenA, bars, startB, rate: pl.rate, style: "short8", ease: 0,
+      why: loopWhy(loopJob, pw), bass, riser: null, loop: null, over: 0, cap: loopJob, first, pair });
     return plan;
   }
   if (pl.type === "blend") {
@@ -2235,8 +2255,21 @@ function specPlan(a, b) {
   }
   if (atS - pre < 1) { planWhy = `no room for the ${kind}`; return null; }
   planWhy = "";
+  // a drop-in onto a new record with a long thin intro comes in where its full beat starts, on a 4-bar line (owner's
+  // log, 1 Jan 21:36, Le Freak -> Dimitri's "I'm Every Woman", 16 bars of thin drums first: "dropped the beat for the
+  // long intro"; 21:33 into "Oh Billy, Please", bass in at bar 12: "missed the new track beat")
+  let inAt = "";
+  if (pl.drop && !picked && DJ.synced(fb)) {
+    const LB = bassLine(b), bB = 240 / fb.bpm, f0 = fb.bar ?? fb.beat ?? 0;
+    let bassIn = null;
+    if (LB) for (let i = 0; i + 2 < LB.n; i++) if (LB.full(i) && LB.full(i + 1) && LB.full(i + 2)) { bassIn = i * LB.dt; break; }
+    if (bassIn != null && bassIn - f0 > 4 * bB && bassIn < (fb.len || 999) * 0.35) {
+      const n = Math.round((bassIn - f0) / bB / 4) * 4;
+      if (n >= 4) { startB = f0 + n * bB; inAt = `, the new record comes in at its full beat (bar ${n})`; }
+    }
+  }
   Object.assign(plan, { ok: true, spec: pl, nolap: kind, at: atS, pre, beat: barA / 4, barA, end, len: 0, bars: 0, startB, rate: 1, style: "cut",
-    why: pl.why + (pl.drop && kickLock.pair === a.id + ">" + b.id ? kickLock.note : ""),
+    why: pl.why + inAt + (pl.drop && kickLock.pair === a.id + ">" + b.id ? kickLock.note : ""),
     pair: a.id + ">" + b.id, lockable: !!pl.drop && syncA && !DJ.steadyFor(a) && kickLock.pair !== a.id + ">" + b.id });
   return plan;
 }

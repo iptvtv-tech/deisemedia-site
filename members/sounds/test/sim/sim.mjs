@@ -27,6 +27,8 @@ const SETS = {
   plain: [mk(1), mk(2), mk(3), mk(4)],
   // a drum break at bars 60-64 of a live-drum disco record (disco skill 1: the loop)
   discoBlend: [mk(54, { secs: 200, genre: "Disco", steady: false }), mk(55, { secs: 200, genre: "Disco", steady: false, brk: [0, 8] }), mk(56, { genre: "Disco" })],
+  // a 5-minute disco record with a drum break at bars 70-74 (about 2:12 in, 44% of the way): skill 2 leaves there
+  discoLeave: [mk(57, { secs: 300, genre: "Disco", steady: false, brk: [70, 4] }), mk(58, { secs: 150, genre: "Disco", steady: false, key: "9A" }), mk(59, { genre: "Disco" })],
   discoLoop: [mk(51, { secs: 150, genre: "Disco", steady: false, drift: LOOP_DRIFT, brk: [60, 4] }), mk(52, { secs: 150, genre: "Disco", steady: false, key: "9A" }), mk(53, { genre: "Disco" })],
   // a live drummer a touch slower than the scan's tempo (own ids: the server makes each id's audio once)
   discoKick: [mk(41, { secs: 150, genre: "Disco", fade: 24, steady: false, drift: 127.9 / 128 }), mk(42, { secs: 150, genre: "Disco", steady: false }), mk(43, { genre: "Disco" })],
@@ -253,11 +255,37 @@ const SCENARIOS = {
     check(!/drifted apart/.test(i3.lastWhy || "") && !(await s.p.evaluate(s0 => deiseTest.looping(s0), i0.onAir)), `the mix finishes on the beat and the loop stops (${i3.lastWhy})`, i3);
     return s;
   },
+  // disco skill 2 (owner 1 Jan 22:19, "more scope on creating a loop"): a break partway through a long record, 2 minutes
+  // in and past 40%, is where the DJ leaves, looping it; the log says where
+  async discoLeave(b) {
+    const s = await page(b, SETS.discoLeave, { w3: true });
+    const i0 = await until(s, i => i.plan?.ok && /break/.test(i.plan.why || ""), 20000, "a plan at the break");
+    check(Math.abs(i0.plan.at - (FIRST + 74 * BAR)) < 0.01 && /leaving at the old record's break \(2:19 of 4:5\d\), looped \(2 bars\)/.test(i0.plan.why), `leaves at the break, looped (${i0.plan.at.toFixed(1)}: ${i0.plan.why})`, i0);
+    // a jump to 3 s before the mix lands after the bars the loop needs: a plain short blend there, and the log says so in
+    // one clear line (owner's log, 1 Jan 21:34 said "looped" and "no loop" together)
+    await s.p.evaluate(([d, x]) => deiseTest.seek(d, x), [i0.onAir, i0.plan.at - 3]);
+    const i1 = await until(s, i => i.fading, 15000, "the mix");
+    const why = (await s.p.evaluate(() => deiseTest.log()))[0]?.why || "";
+    check(/a short blend at the old record's drum break, with no loop \(the record was moved past its break\)/.test(why) && !/looped/.test(why), `one clear line in the log (${why})`, i1);
+    return s;
+  },
+  // Hear next mix (8 s before the mix) still leaves the page the break's bars to keep: the loop is made
+  async discoLeaveHear(b) {
+    const s = await page(b, SETS.discoLeave, { w3: true });
+    await until(s, i => i.plan?.ok && /break/.test(i.plan.why || ""), 20000, "a plan at the break");
+    await s.p.evaluate(() => deiseTest.hear());
+    const i1 = await until(s, i => i.fading, 20000, "the mix");
+    const why = (await s.p.evaluate(() => deiseTest.log()))[0]?.why || "";
+    check(/looped \(2 bars\).*on its kick/.test(why), `the loop is made after Hear next mix (${why})`, i1);
+    return s;
+  },
   // keys that clash on two drifting disco records: a drop-in, marked in the log
   async discoClash(b) {
     const s = await page(b, [mk(1, { secs: 200, genre: "Disco", key: "8A", steady: false }), mk(2, { secs: 200, genre: "Disco", key: "2A", bassFrom: 16, steady: false }), mk(3, { genre: "Disco" })]);
     const i0 = await until(s, i => i.plan?.ok, 20000, "a plan");
     check(i0.plan.bars === 0 && /\(keys clash\)/.test(i0.plan.why), `clashing keys: a drop-in that says so (${i0.plan.bars}: ${i0.plan.why})`, i0);
+    // (the new record's bass comes in 16 bars in: the drop-in lands there, not on its thin intro; owner's log 1 Jan 21:36)
+    check(Math.abs(i0.plan.startB - (FIRST + 16 * BAR)) < 0.05 && /full beat \(bar 16\)/.test(i0.plan.why), `the drop-in comes in at the new record's full beat (${i0.plan.startB?.toFixed(2)}: ${i0.plan.why})`, i0);
     return s;
   },
   // two funk/pop-style records that are full songs at the join (no outro, no beat intro): a drop-in, not a long

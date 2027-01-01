@@ -243,7 +243,9 @@ export function plan(A, B, opts = {}) {
       why: `disco: the old record's drum break looped (${opts.breakA.lb} bar${opts.breakA.lb > 1 ? "s" : ""}), the new record comes in over it${ks.s < 0.6 ? " (keys not a match)" : ""}` };
   // (no room to blend: a drop-in, where before two drifting records got a loose 8-bar blend of two songs; tempos
   // within 4%: Tragedy -> Another Star was 3.04%)
-  if (side && !(firm(A) && firm(B)) && tg.gap <= 0.04 && tg.m === 1 && (ks.s < 0.6 || !room))
+  // (two firm machine beats still blend like house, but only within 2%: owner's log, 1 Jan 22:13, Donna Summer "The
+  // Wanderer" -> Lipps Inc "Funkytown", both steady, 3.6% apart, a 16-bar blend: "blend clashed")
+  if (side && (!(firm(A) && firm(B)) || tg.gap > 0.02) && tg.gap <= 0.04 && tg.m === 1 && (ks.s < 0.6 || !room))
     return { ...base, type: "echo", bars: 0, drop: true, why: `disco: the new record drops in on the beat before the old one fades${ks.s === 0 ? " (keys clash)" : ks.s < 0.6 ? " (keys not a match)" : ""}` };
   // a drifting beat (live drums): a short, loose 8-bar blend (bass cut, filter) instead of a change with no
   // overlap at the very end of the record (owner, 21 Dec: "most of these were fade out at the very end").
@@ -392,6 +394,25 @@ export function kickOnsets(x, sr, gap = 0.25) {
     out.push(on);
   }
   return out;
+}
+// How long the record really takes to repeat itself, near `approx` samples (within `span`): the lag at which its kick
+// band's rises (1 ms steps, under 150 Hz) match up best with themselves, refined between steps. A live drummer's single
+// kicks wander by up to 40 ms (Donna Summer "Oh Billy, Please", bars 76-80: one bar 2.03-2.08 s from kick to kick,
+// and in its stripped-down bars the first kick drops out), but the bar as a whole repeats within about 10 ms.
+// Returns { len (samples), match (0-1) } or null
+export function repeatLen(x, sr, approx, span = 0.05) {
+  const hop = Math.max(1, Math.round(sr / 1000)), a = Math.exp(-2 * Math.PI * 150 / sr), H = Math.floor(x.length / hop);
+  const rms = new Float32Array(H), o = new Float32Array(H);
+  let y1 = 0, y2 = 0;
+  for (let h = 0; h < H; h++) { let m = 0; for (let i = h * hop; i < (h + 1) * hop; i++) { y1 = a * y1 + (1 - a) * x[i]; y2 = a * y2 + (1 - a) * y1; m += y2 * y2; } rms[h] = Math.sqrt(m / hop); }
+  for (let h = 1; h < H; h++) o[h] = Math.max(0, rms[h] - rms[h - 1]);
+  const l0 = Math.max(1, Math.round(approx / hop * (1 - span))), l1 = Math.round(approx / hop * (1 + span));
+  if (l1 >= H - 50) return null;
+  const v = [];
+  for (let L = l0; L <= l1; L++) { let s = 0, e1 = 0, e2 = 0; for (let i = 0; i + L < H; i++) { s += o[i] * o[i + L]; e1 += o[i] * o[i]; e2 += o[i + L] * o[i + L]; } v.push(s / Math.sqrt(e1 * e2 + 1e-20)); }
+  let bi = 0; for (let i = 1; i < v.length; i++) if (v[i] > v[bi]) bi = i;
+  const d = bi > 0 && bi < v.length - 1 ? (v[bi - 1] - v[bi + 1]) / (2 * (v[bi - 1] - 2 * v[bi] + v[bi + 1]) || 1) : 0;
+  return { len: (l0 + bi + Math.max(-0.5, Math.min(0.5, d))) * hop, match: v[bi] };
 }
 // The loop's two ends on real kicks: the kick nearest `ta` (within half a beat: late in a live record the scan's
 // grid can be 175 ms off, and the page's own delay adds its guess) and the one nearest
