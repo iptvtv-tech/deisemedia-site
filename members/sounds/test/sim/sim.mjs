@@ -353,6 +353,26 @@ const SCENARIOS = {
     check(fixes.length === 3 && fixes[2].fix?.skip === false, "pressed again: let back in", fixes);
     return s;
   },
+  // the skills test run: a fixed list, its mixes marked TEST, its votes and plays teach the DJ nothing
+  async skillTest(b) {
+    const s = await page(b, [mk(1), mk(2), mk(3), mk(4)], { admin: true });
+    await s.p.evaluate(() => deiseTest.openLog()); await sleep(300);
+    check(await s.p.locator("#mxltest").isVisible(), "a Skills test button in Set & log for admins", {});
+    await s.p.evaluate(() => deiseTest.skillTest(["t2", "t3", "t4"])); await sleep(1500);
+    const q = await s.p.evaluate(() => deiseTest.queueIds());
+    check(q.join() === "t2,t3,t4", `the queue is the test list (${q})`, q);
+    check(!(await s.p.evaluate(() => document.getElementById("keepon").checked)), "keep going is off for the test", {});
+    const l0 = await s.p.evaluate(() => deiseTest.learnt());
+    await toMix(s);
+    await until(s, i => !i.fading && i.at === 1, 80000, "the first test mix to finish");
+    const log = await s.p.evaluate(() => deiseTest.log());
+    check(log[0]?.test === true && /^TEST 1 of 2, skill 1: /.test(log[0].why), `the mix is marked TEST with its skill (${log[0]?.why})`, log[0]);
+    await s.p.evaluate(() => deiseTest.vote(0, -1)); await sleep(300);
+    const l1 = await s.p.evaluate(() => deiseTest.learnt()), pk = await s.p.evaluate(() => deiseTest.playedKeys());
+    check(l1 === l0, `its 👎 teaches the DJ nothing (${l0} -> ${l1} lessons)`, {});
+    check(!pk.includes("simartist|track2") && !pk.includes("simartist|track3"), `the test records don't count as played (${pk})`, pk);
+    return s;
+  },
   // loudness evened out both ways on the decks: loud records down (at most 6 dB), quiet ones up (at most 8)
   async quietGain(b) {
     const s = await page(b, SETS.quiet);
