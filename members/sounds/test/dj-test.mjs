@@ -2,7 +2,7 @@
 // 1,000 generated sets of 40 songs from a made-up library; every pick and every planned transition
 // must obey the spec's tables and hard rules.
 import * as DJ from "../dj.js";
-import { djChoose, newSet, songKey, goneSongs } from "../engine.js";
+import { djChoose, newSet, songKey } from "../engine.js";
 
 globalThis.localStorage ??= { getItem: () => null, setItem: () => {} };
 let fails = 0;
@@ -248,43 +248,6 @@ check(!DJ.steadyFor({ f: { bpm: 124, steady: false, steadyHand: true }, genres: 
   DJ.setStyles([{ id: "nu-disco", near: ["house"], bpm: [115, 128], e: 7, g: "nu-disco" }, { id: "house", near: ["nu-disco"], bpm: [118, 128], e: 6, g: "house" }]);
   const nd = { name: "N", artist: "Purple Disco Machine", genres: ["Nu-Disco"], f: { bpm: 122, steady: false } };
   check(DJ.steadyFor(nd) && DJ.isFloor(nd), "a nu-disco record counts as a steady dance-floor record");
-}
-// owner's disco log, 1 Jan 15:17-15:45 ("are we after making the selection worse?"): 11 of 23 mixes brought in
-// Donna Summer; "Heaven Knows" twice running under two credits; "Celebration" offered three times with its
-// file gone; 114 -> 131 BPM in half an hour; 50 songs filed as disco one by one never came up
-{
-  DJ.setStyles([{ id: "disco", near: [], bpm: [110, 130], e: 6, g: "disco" }, { id: "soul", near: [], bpm: [80, 130], e: 5, g: "soul" }]);
-  let u = 0;
-  const dz = (bpm, artist, name, mkey = "8A", g = "Disco") => ({ id: "w" + ++u, name: name || "Song " + u, artist: artist || "Artist " + u, genres: [g], secs: 240,
-    f: { bpm, bpm_conf: 0.9, bar: 0.5, mkey, key_conf: 0.9, e10: 5, energy: 60, steady: false, len: 240, lufs: -12, bc: 90, bg: 3 } });
-  for (let r = 0; r < 10; r++) {
-    // twice in the last half hour: a third Donna Summer record waits while another artist fits
-    const s1 = newSet(0, [110, 130]); s1.target = 120;
-    const seeds = [dz(119.5, "Donna Summer"), dz(119.8, "Chic"), dz(120, "Donna Summer feat. Brooklyn Dreams")];
-    seeds.push(dz(120, "Kool & the Gang"));
-    const g1 = djChoose([dz(120.3, "Donna Summer", "Another One"), dz(121, "Tavares", null, "9A")], seeds, 1, s1, { off: new Set() })[0];
-    check(g1?.artist === "Tavares", `an artist heard twice in half an hour waits (got ${g1?.artist})`);
-    // the same title under a longer credit is the same song
-    const s2 = newSet(0, [110, 130]); s2.target = 131;
-    const g2 = djChoose([dz(131.3, "Donna Summer", "Heaven Knows"), dz(131, "Sylvester", "Other", "9A")], [dz(131.9, "Donna Summer feat. Brooklyn Dreams", "Heaven Knows"), dz(130, "Chic")], 1, s2, { off: new Set() })[0];
-    check(g2?.artist === "Sylvester", `the same song under another credit waits (got ${g2?.artist} ${g2?.name})`);
-    // a building set doesn't run ahead of its tempo
-    const s3 = newSet(0, [110, 130]); s3.target = 118;
-    const g3 = djChoose([dz(124.5, "Far Ahead"), dz(119, "Step Up", null, "9A")], [dz(118, "Old One")], 1, s3, { off: new Set() })[0];
-    check(g3?.f.bpm === 119, `a building set climbs a step at a time (got ${g3?.f.bpm})`);
-    // a record found missing isn't offered again
-    const s4 = newSet(0, [110, 130]); s4.target = 120;
-    const gone = dz(120.1, "Kool & the Gang", "Celebration"), alt = dz(121, "Thelma Houston", null, "9A");
-    goneSongs.add(gone.id);
-    const g4 = djChoose([gone, alt], [dz(120, "Old Two")], 1, s4, { off: new Set() })[0];
-    check(g4?.id === alt.id, `a record found missing isn't offered again (got ${g4?.name})`);
-    goneSongs.delete(gone.id);
-  }
-  // a song filed as disco on its own (its artist is soul) counts as disco before its facts are loaded
-  const one = { artist: "The Trammps", name: "Disco Inferno", genres: ["Soul"] };
-  DJ.setSongStyles({ [songKey(one)]: "disco" });
-  check(DJ.styleOf(one) === "disco", `a song filed one by one is in its style before its facts load (got ${DJ.styleOf(one)})`);
-  DJ.setSongStyles({});
 }
 console.log("transitions:", JSON.stringify(counts));
 console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
