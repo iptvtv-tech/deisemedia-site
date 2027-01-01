@@ -13,16 +13,18 @@ const PORT = 8765, JF = `http://localhost:${PORT}/jf`, API = "https://gxtawdtcao
 const BPM = 128, BAR = 240 / BPM, FIRST = 0.5;
 
 // tracks: secs long, sections in bars (i intro end, o outro start, d drops); all house in 8A
-function mk(n, { secs = 150, o = null, i = 16, d = [], key = "8A", live = false, bassFrom = 0, thin = false, genre = "House", fade = 0 } = {}) {
+function mk(n, { secs = 150, o = null, i = 16, d = [], key = "8A", live = false, bassFrom = 0, thin = false, genre = "House", fade = 0, kick = 0, steady = true, drift = 1 } = {}) {
   const bars = Math.floor((secs - FIRST) / BAR);
   return { Id: `t${n}`, Name: `Track ${n}`, Artists: ["Sim Artist"], AlbumArtist: "Sim Artist", Album: "Sim", AlbumId: "alb", ArtistItems: [{ Id: "art" }],
     Genres: [genre], RunTimeTicks: secs * 1e7, IndexNumber: n, ProductionYear: 2020, UserData: {},
-    audio: { bpm: BPM, secs, first: FIRST, pitch: 180 + 30 * n, live }, bassFrom, thin, fade,
-    fact: { len: secs, ends: secs - 0.2, bpm: BPM, bpm_conf: 0.9, beat: FIRST, bar: FIRST, mkey: key, key_conf: 0.9, e10: 6, energy: 60, steady: true,
+    audio: { bpm: BPM * drift, secs, first: FIRST + kick, pitch: 180 + 30 * n, live }, bassFrom, thin, fade,
+    fact: { len: secs, ends: secs - 0.2, bpm: BPM, bpm_conf: 0.9, beat: FIRST, bar: FIRST, mkey: key, key_conf: 0.9, e10: 6, energy: 60, steady,
       lufs: -9, lead_in: FIRST, sec: { i, o: o ?? bars - 16, n: bars, d, b: [] } } };
 }
 const SETS = {
   plain: [mk(1), mk(2), mk(3), mk(4)],
+  // a live drummer a touch slower than the scan's tempo (own ids: the server makes each id's audio once)
+  discoKick: [mk(41, { secs: 150, genre: "Disco", fade: 24, steady: false, drift: 127.9 / 128 }), mk(42, { secs: 150, genre: "Disco", steady: false }), mk(43, { genre: "Disco" })],
   // the old record runs its beat to the end (no outro), the new one has a 24-bar intro (owner's log, 30 Dec:
   // Dreamin' -> Stop 4 Love, "the beat fades out")
   // the next record's file has gone; the server has it again as a new copy (new id)
@@ -188,17 +190,45 @@ const SCENARIOS = {
   // disco (owner, 1 Jan 14:40: "the blends from end to start of tracks seem hard work every time"): an old
   // record that fades out: the new one drops in on the beat, on the last phrase before the fade
   async discoDrop(b) {
-    const s = await page(b, [mk(1, { secs: 150, genre: "Disco", fade: 24 }), mk(2, { secs: 150, genre: "Disco" }), mk(3, { genre: "Disco" })]);
+    const s = await page(b, [mk(1, { secs: 150, genre: "Disco", fade: 24, steady: false }), mk(2, { secs: 150, genre: "Disco", steady: false }), mk(3, { genre: "Disco" })]);
     const i0 = await until(s, i => i.plan?.ok, 20000, "a plan");
-    check(i0.plan.bars === 0 && /drops in on the beat/.test(i0.plan.why) && i0.plan.at <= 150 - 24 + 0.5 && i0.plan.at >= 150 - 24 - 4 * BAR, `a disco drop-in just before the fade (at ${i0.plan.at?.toFixed(1)}: ${i0.plan.why})`, i0);
+    // (on the last 8-bar phrase at least 8 bars before the fade: owner, 1 Jan 19:20, the cuts were "a little too late")
+    // (on the outro's first bar when it starts 4+ bars before the fade, else an 8-bar phrase 8+ bars before it)
+    const fadeAt = 150 - 24, o = Math.floor((150 - FIRST) / BAR) - 16, k8 = Math.floor((fadeAt - 8 * BAR - FIRST) / BAR / 8) * 8;
+    const ok = [o, k8].map(k => FIRST + k * BAR).some(x => Math.abs(i0.plan.at - x) < 0.05) && i0.plan.at <= fadeAt - 3.5 * BAR;
+    check(i0.plan.bars === 0 && /drops in on the beat/.test(i0.plan.why) && ok, `a disco drop-in well before the fade, on the outro or an 8-bar phrase (at ${i0.plan.at?.toFixed(1)}, fade ${fadeAt}: ${i0.plan.why})`, i0);
     await s.p.evaluate(([d, x]) => deiseTest.seek(d, x), [i0.onAir, i0.plan.at - 4]);
     const i1 = await until(s, i => i.onAir !== i0.onAir && i.lastMove, 20000, "the mix");
     check(i1.lastMove === "echo", `it plays as the echo drop-in (${i1.lastMove})`, i1);
     return s;
   },
+  // live drums: the scan's grid is 0.1 s early by the end of the old record (its real kick is later): the drop
+  // moves onto the kick the page hears (owner, 1 Jan 19:20: "a little too late, dropped or off the beat")
+  async discoKick(b) {
+    // the real drummer is a touch slower than the scan's tempo: 0.03 s behind its grid by bar 19, 0.09 s by the drop
+    const s = await page(b, SETS.discoKick);
+    const i0 = await until(s, i => i.plan?.ok, 20000, "a plan");
+    const at0 = i0.plan.at;
+    // the record's opening bars first (where the page learns its own delay), then on to the drop
+    await s.p.evaluate(([d, x]) => deiseTest.seek(d, x), [i0.onAir, FIRST + 15.5 * BAR]);
+    await sleep(14000);
+    await s.p.evaluate(([d, x]) => deiseTest.seek(d, x), [i0.onAir, at0 - 8 * BAR]);
+    const i1 = await until(s, i => /kick/.test(i.plan?.why || ""), 30000, "the kick lock");
+    const k = await s.p.evaluate(() => window.__kick);
+    const want = (at0 - FIRST) / (240 / (127.9)) * (240 / 127.9 - BAR) - 0.03;
+    check(/on the old record's kick/.test(i1.plan.why) && i1.plan.at - at0 > 0.035 && i1.plan.at - at0 < 0.085, `the drop moved onto the real kick (${(i1.plan.at - at0).toFixed(3)} s, about ${want.toFixed(3)} expected: ${i1.plan.why}; ${JSON.stringify(k)})`, i1);
+    return s;
+  },
+  // keys that clash on two drifting disco records: a drop-in, marked in the log
+  async discoClash(b) {
+    const s = await page(b, [mk(1, { secs: 200, genre: "Disco", key: "8A", steady: false }), mk(2, { secs: 200, genre: "Disco", key: "2A", bassFrom: 16, steady: false }), mk(3, { genre: "Disco" })]);
+    const i0 = await until(s, i => i.plan?.ok, 20000, "a plan");
+    check(i0.plan.bars === 0 && /\(keys clash\)/.test(i0.plan.why), `clashing keys: a drop-in that says so (${i0.plan.bars}: ${i0.plan.why})`, i0);
+    return s;
+  },
   // two disco records with no fade and a beat intro on the new one: still the short blend
   async discoBlend(b) {
-    const s = await page(b, [mk(1, { secs: 200, genre: "Disco" }), mk(2, { secs: 200, genre: "Disco", bassFrom: 16 }), mk(3, { genre: "Disco" })]);
+    const s = await page(b, [mk(1, { secs: 200, genre: "Disco", steady: false }), mk(2, { secs: 200, genre: "Disco", bassFrom: 16, steady: false }), mk(3, { genre: "Disco" })]);
     const i0 = await until(s, i => i.plan?.ok, 20000, "a plan");
     check(!i0.plan.nolap && i0.plan.bars > 0, `a beat intro and no fade: a blend (${i0.plan.nolap || i0.plan.style} ${i0.plan.bars}: ${i0.plan.why})`, i0);
     return s;

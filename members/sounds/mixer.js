@@ -121,6 +121,10 @@ export function makeMixer({ ctx, out, decks }) {
     // the channel's level meter listens after its fader (before the crossfader), like a real mixer
     o.meter = c.createAnalyser(); o.meter.fftSize = 512; o.buf = new Float32Array(512);
     o.fader.connect(o.meter);
+    // the kick drum alone (under 120 Hz, before the EQ and fader), for the Auto DJ to find the real beat
+    o.kf = c.createBiquadFilter(); o.kf.type = "lowpass"; o.kf.frequency.value = 120;
+    o.kan = c.createAnalyser(); o.kan.fftSize = 512; o.kbuf = new Float32Array(512);
+    o.trim.connect(o.kf); o.kf.connect(o.kan);
     ch.set(d, o);
     apply(d);
     return o;
@@ -394,6 +398,11 @@ export function makeMixer({ ctx, out, decks }) {
     unopen() { if (open) { open = false; all(); } },
     // the channel's loudest moment just now, 0 to 1 (over 1 = clipping), and the master after the limiter
     level(s) { const o = ch.get(decks[s]); return o?.meter ? peakOf(o.meter, o.buf) : 0; },
+    // how far what the analysers hear runs ahead of what's coming out of the speakers (and so of the decks'
+    // currentTime), in seconds
+    latency() { try { const c = ctx(); return (c.outputLatency || 0) + (c.baseLatency || 0); } catch { return 0; } },
+    // the kick band's level right now (RMS of the last ~10 ms), null with the mixer off
+    kick(s) { const o = ch.get(decks[s]); if (!on || !o?.kan) return null; o.kan.getFloatTimeDomainData(o.kbuf); let m = 0; for (const v of o.kbuf) m += v * v; return Math.sqrt(m / o.kbuf.length); },
     masterLevel() { return master ? peakOf(master.meter, master.buf) : 0; },
     limiting() { return master ? master.lim.reduction < -1 : false; },
     KILL,

@@ -105,7 +105,8 @@ for (let run = 0; run < 1000; run++) {
       } else {
         counts[p.type === "nolap" ? "nolap" : p.type]++;
         check(p.type !== "cut", "no hard cuts");
-        check((p.key.s === 0 && p.m !== 1) || p.gap > 0.08 || p.style === 0, "no-overlap transition without a reason");
+        // (a disco drop-in on two drifting disco records is its own reason: owner, 1 Jan 14:40 and 19:17)
+        check(p.drop || (p.key.s === 0 && p.m !== 1) || p.gap > 0.08 || p.style === 0, "no-overlap transition without a reason");
       }
     }
   }
@@ -288,4 +289,31 @@ check(!DJ.steadyFor({ f: { bpm: 124, steady: false, steadyHand: true }, genres: 
 }
 console.log("transitions:", JSON.stringify(counts));
 console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
+// owner's disco log, 1 Jan 16:45-19:13: quick cuts "a little too late, dropped or off the beat"; blends
+// "could have been better picked" (9 of 22 short blends ran two full songs in clashing keys together)
+{
+  DJ.setStyles([{ id: "disco", near: [], bpm: [110, 130], e: 6, g: "disco" }]);
+  const dz = (mkey, steady = false, bpm = 120) => ({ id: mkey + steady, name: "S", artist: "A", genres: ["Disco"], secs: 240,
+    f: { bpm, bpm_conf: 0.9, bar: 0.5, mkey, key_conf: 0.9, e10: 5, energy: 60, steady, len: 240 } });
+  let p = DJ.plan(dz("8A"), dz("2A"), {});
+  check(p.drop && /\(keys clash\)/.test(p.why), `disco, keys clash: a drop-in marked in the log (${p.type}: ${p.why})`);
+  p = DJ.plan(dz("8A"), dz("9A"), {});
+  check(!p.drop && p.move === "short8", `disco, keys fit, a beat intro and no fade: the short blend (${p.type} ${p.move})`);
+  p = DJ.plan(dz("8A"), dz("9A"), { dropIn: true });
+  check(p.drop && !/keys/.test(p.why), `disco, keys fit, a fade or a cold start: a drop-in (${p.type}: ${p.why})`);
+  p = DJ.plan(dz("8A", true), dz("2A", true), { dropIn: true });
+  check(!p.drop && p.type === "blend", `two steady machine beats: a blend, like house (${p.type} ${p.move})`);
+  p = DJ.plan(dz("8A", false, 120), dz("2A", false, 125), {});
+  check(!p.drop, `more than 3% apart: no drop-in (${p.type} ${p.move})`);
+  // the kick finder: kicks 0.06 s after the grid, with a little swing and noise
+  const beat = 0.5, pts = [];
+  for (let t = 100; t < 112; t += 0.005) {
+    const x = ((t - 0.06 - 100) % beat + beat) % beat - 0.004 * Math.sin(t * 7);
+    pts.push([t, (x >= 0 && x < 0.06 ? Math.exp(-x / 0.02) : 0) + 0.01 + 0.01 * Math.random()]);
+  }
+  const sh = DJ.kickShift(pts, 100, beat, 0);
+  check(sh != null && Math.abs(sh - 0.06) < 0.015, `kick finder: 0.06 s late (${sh})`);
+  check(DJ.kickShift(pts.map(([t]) => [t, 0.3 + 0.01 * Math.random()]), 100, beat, 0) == null, "kick finder: no kick, no answer");
+}
+
 process.exit(fails ? 1 : 0);

@@ -1911,6 +1911,47 @@ function beatPlan() {
 // record has a breakdown near its end, a filter sweep, or an echo-out; a cut only for a big planned jump.
 const RISER_ON = false;
 let lastJumpAt = 0, nolapPick = {};
+// A drop-in on a drifting record (live drums) lands on the kick the page hears, not on the scan's grid: over the
+// 6 bars before the change the old deck's kick band is sampled every 5 ms, and the drop moves onto the real beat
+// (at most a third of a beat). Kept per pair, so the plan keeps it when it's worked out again
+let kickLock = { pair: "", shift: 0, note: "" };
+// Listen to a deck's kick band from now until deck time `to` (every 5 ms), then done(where the kicks sit against
+// a grid through `ref` with this beat, in seconds; null = no clear kick)
+function listenKick(d0, to, ref, beat, done) {
+  const s = decks.indexOf(d0), pts = [];
+  const job = setInterval(() => {
+    const t = pos(d0), e = mixer.kick(s);
+    if (d0.paused || e == null || handMix()) { clearInterval(job); return done(null, true); }
+    pts.push([t, e]);
+    if (t < to) return;
+    clearInterval(job);
+    done(DJ.kickShift(pts, ref, beat, 0), false);
+  }, 5);
+  return job;
+}
+// The same listening early in the record (bars 16-22, where the scan's grid is still right) gives what the
+// page's own delay looks like for this record (the analyser runs ahead of the speakers by 40-100 ms, more than
+// the browser says); the drop is moved by the difference between the two
+const kickCal = new Map();   // track id -> offset at the start
+function kickCalibrate(d0, t, at0) {
+  const f = t?.f; if (!f?.bpm || !mixer.on || kickCal.has(t.id) || DJ.steadyFor(t)) return;
+  const bar = 240 / f.bpm, first = f.bar ?? f.beat ?? 0;
+  if (at0 < first + 16 * bar || at0 > first + 17 * bar) return;
+  kickCal.set(t.id, undefined);
+  listenKick(d0, first + 22 * bar, first, bar / 4, (off, gone) => { if (gone) kickCal.delete(t.id); else kickCal.set(t.id, off); });
+}
+function kickListen(p) {
+  if (!p.lockable || p.lockJob || kickLock.pair === p.pair || !mixer.on) return;
+  const d0 = audio, t0 = trackOn(d0), cal = kickCal.get(t0?.id);
+  p.lockJob = listenKick(d0, p.at - 1.8, p.at, p.barA / 4, (off, gone) => {
+    if (gone || audio !== d0 || fading) { p.lockJob = null; return; }
+    const sh = off == null || cal == null ? null : Math.max(-p.barA / 12, Math.min(p.barA / 12, off - cal));
+    const note = cal == null ? "" : sh == null ? ", no clear kick to lock to" : Math.abs(sh) < 0.015 ? ", on the old record's kick" : `, on the old record's kick (${Math.round(Math.abs(sh) * 1000)} ms ${sh > 0 ? "later" : "earlier"} than its grid)`;
+    window.__kick = { off, cal, sh };
+    kickLock = { pair: p.pair, shift: sh || 0, note };
+    p.at += sh || 0; p.why += note; p.lockable = false;
+  });
+}
 const fadeLeft = () => fading?.until ? Math.max(0, (fading.until - performance.now()) / 1000) * (audio.playbackRate || 1) : 0;
 function specPlan(a, b) {
   const fa = a.f, fb = b.f;
@@ -2087,22 +2128,29 @@ function specPlan(a, b) {
     const lastK = Math.floor((end - first) / barA / 8) * 8;
     const cands = syncA ? [sec?.o > 0 && sec.o < lastK ? sec.o : null, lastK - 16, lastK - 8, lastK].filter(k => k != null && k >= 1) : [];
     const ok = k => barAt(k) - pre >= from && barAt(k) <= end - 0.2;
-    // a disco drop-in: on the last 4-bar phrase before the old record starts to fade (the 2 bars before it
-    // still at 80% of the record's body), so the new record lands while the old one is still full
+    // a disco drop-in: on the phrase where the old record's ending starts (its outro, when the scan found one
+    // within 40 s of the fade and at least 4 bars before it), else on the last whole 8-bar phrase that starts at
+    // least 8 bars before the record starts to fade (the 2 bars before a point under 80% of its body). Before,
+    // the last 4-bar phrase before the fade: all 22 drop-ins in the owner's 16:45-19:13 log landed 0-6 s before
+    // the fade, often after the ending had begun, only 4 on a 16-bar phrase ("a little too late, dropped")
     if (pl.drop && syncA) {
       const lv = waveLevel(a);
-      for (let k = Math.floor((end - first) / barA / 4) * 4; k >= 8; k -= 4) {
-        const l = lv(barAt(k) - 2 * barA, barAt(k));
-        if (l != null && l >= 0.8 && ok(k)) { cands.unshift(k); break; }
-        if (barAt(k) < from) break;
-      }
+      let fadeAt = end;
+      for (let t = end; t > end * 0.5; t -= 0.5) { const l = lv(t - 2 * barA, t); if (l == null) break; if (l >= 0.8) { fadeAt = t; break; } }
+      const o = sec?.o > 0 && barAt(sec.o) <= fadeAt - 4 * barA && barAt(sec.o) >= fadeAt - 40 ? sec.o : null;
+      const k8 = Math.floor((fadeAt - 8 * barA - first) / barA / 8) * 8;
+      cands.unshift(...[o, k8 >= 8 ? k8 : null, k8 + 8 >= 8 && barAt(k8 + 8) <= fadeAt - 2 * barA ? k8 + 8 : null].filter(k => k != null));
     }
     if (syncA) { const k = cands.find(ok); atS = barAt(k ?? Math.max(1, lastK)); if (k == null && atS > end - 0.2) atS -= 8 * barA; }
     else atS = end - 12 - pre >= from ? end - 12 : end - 0.5;
+    // where the page heard the old record's kick (kickListen), for this pair
+    if (pl.drop && kickLock.pair === a.id + ">" + b.id) atS += kickLock.shift;
   }
   if (atS - pre < 1) { planWhy = `no room for the ${kind}`; return null; }
   planWhy = "";
-  Object.assign(plan, { ok: true, spec: pl, nolap: kind, at: atS, pre, beat: barA / 4, barA, end, len: 0, bars: 0, startB, rate: 1, style: "cut", why: pl.why });
+  Object.assign(plan, { ok: true, spec: pl, nolap: kind, at: atS, pre, beat: barA / 4, barA, end, len: 0, bars: 0, startB, rate: 1, style: "cut",
+    why: pl.why + (pl.drop && kickLock.pair === a.id + ">" + b.id ? kickLock.note : ""),
+    pair: a.id + ">" + b.id, lockable: !!pl.drop && syncA && !DJ.steadyFor(a) && kickLock.pair !== a.id + ">" + b.id });
   return plan;
 }
 // a blend that has gone wrong (the beats drifted apart and couldn't be pulled back): the old record
@@ -2150,6 +2198,7 @@ function specTick(p, at0) {
     const r = 1 + (p.ease - 1) * k;
     if (Math.abs(d.playbackRate - r) > 0.0005) { d.preservesPitch = true; d.playbackRate = r; }
   }
+  if (p.lockable && at0 >= p.at - 6 * p.barA && at0 < p.at - 2.5) kickListen(p);
   if (p.nolap && p.pre > 0 && !preMove && at0 >= p.at - p.pre && at0 < p.at) {
     const d0 = d, kind = p.nolap, startAt = p.at - p.pre;
     preMove = setInterval(() => {
@@ -4264,6 +4313,7 @@ onDeck("timeupdate", () => {
     if ($("mxnote").textContent !== shown) $("mxnote").textContent = shown;
   }
   const free = len && !fading && !blending && at0 > 1 && at + 1 < queue.length && !audio.paused && !handMix();
+  if (mixer.on && !handMix()) kickCalibrate(audio, now(), at0);
   if (p?.spec && free && mixOn()) specTick(p, at0);
   // a start point that slipped by (the plan changed, the tab was busy) moves on to the next bar that
   // still fits, so the mix never falls back to the plain fade at the very end
