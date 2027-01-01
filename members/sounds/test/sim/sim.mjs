@@ -13,11 +13,11 @@ const PORT = 8765, JF = `http://localhost:${PORT}/jf`, API = "https://gxtawdtcao
 const BPM = 128, BAR = 240 / BPM, FIRST = 0.5;
 
 // tracks: secs long, sections in bars (i intro end, o outro start, d drops); all house in 8A
-function mk(n, { secs = 150, o = null, i = 16, d = [], key = "8A", live = false, bassFrom = 0 } = {}) {
+function mk(n, { secs = 150, o = null, i = 16, d = [], key = "8A", live = false, bassFrom = 0, thin = false } = {}) {
   const bars = Math.floor((secs - FIRST) / BAR);
   return { Id: `t${n}`, Name: `Track ${n}`, Artists: ["Sim Artist"], AlbumArtist: "Sim Artist", Album: "Sim", AlbumId: "alb", ArtistItems: [{ Id: "art" }],
     Genres: ["House"], RunTimeTicks: secs * 1e7, IndexNumber: n, ProductionYear: 2020, UserData: {},
-    audio: { bpm: BPM, secs, first: FIRST, pitch: 180 + 30 * n, live }, bassFrom,
+    audio: { bpm: BPM, secs, first: FIRST, pitch: 180 + 30 * n, live }, bassFrom, thin,
     fact: { len: secs, ends: secs - 0.2, bpm: BPM, bpm_conf: 0.9, beat: FIRST, bar: FIRST, mkey: key, key_conf: 0.9, e10: 6, energy: 60, steady: true,
       lufs: -9, lead_in: FIRST, sec: { i, o: o ?? bars - 16, n: bars, d, b: [] } } };
 }
@@ -77,7 +77,7 @@ async function page(browser, set, opts = {}) {
       case "home": return ok({ name: "Sim", server: JF, admin: !!opts.admin, music: { library: "lib" }, games: {}, kids: { open: false } });
       case "music-facts": return ok({ facts: (body.keys || []).filter(k => facts.has(k)).map(k => ({ k, ...facts.get(k) })), fixes: [] });
       case "facts-all": return ok({ rows: [...facts].map(([k, f]) => [k, f.len, f.bpm, f.bpm_conf]), more: false, fixes: [] });
-      case "music-wave": { const t = set.find(x => songKey({ artist: x.Artists[0], name: x.Name }) === body.k); return ok({ wave: t?.bassFrom ? [...Array(200)].map((_, k) => (k + 0.5) * t.audio.secs / 200 < FIRST + t.bassFrom * BAR ? "z0" : "zz").join("") : "zz".repeat(200), w3: opts.w3 && t ? w3Of(t) : null }); }
+      case "music-wave": { const t = set.find(x => songKey({ artist: x.Artists[0], name: x.Name }) === body.k); return ok({ wave: t?.bassFrom ? [...Array(200)].map((_, k) => (k + 0.5) * t.audio.secs / 200 < FIRST + t.bassFrom * BAR ? (t.thin ? "zn" : "z0") : "zz").join("") : "zz".repeat(200), w3: opts.w3 && t ? w3Of(t) : null }); }
       case "music-styles": return ok({ styles: [{ id: "house", name: "House", near: [], g: "house", bpm: [118, 135], e: 7 }, { id: "funk", name: "Funk", near: [], g: "funk", bpm: [90, 130], e: 6 }], artists: {}, albums: {}, untagged: "guess" });
       default: return ok({});
     }
@@ -180,6 +180,15 @@ const SCENARIOS = {
     const i0 = await until(s, i => i.plan?.ok, 20000, "a plan");
     // (at most 8 bars in on a drifting beat: 16 clashed on 31 Dec, none left the whole intro playing on 1 Jan)
     check(/comes in 8 bars into its intro/.test(i0.plan.why), `a drifting beat comes in 8 bars in, not 16 or none (${i0.plan.why})`, i0);
+    return s;
+  },
+  // an intro with a kick but no bassline (Undercover Agency "Dem Can't Find Us": intro bass about two thirds of
+  // the body's for the first minute; the scan said no intro): it still comes in later, so its full bass is in
+  // (owner's log, 1 Jan 03:02: "lost the beat and the mix")
+  async lateInThin(b) {
+    const s = await page(b, [mk(1, { o: 0 }), mk(2, { secs: 200, i: 0, bassFrom: 24, thin: true }), mk(3)]);
+    const i0 = await until(s, i => i.plan?.ok, 20000, "a plan");
+    check(/comes in \d+ bars into its intro/.test(i0.plan.why), `a thin-bass intro: comes in later (${i0.plan.why})`, i0);
     return s;
   },
   async longFit(b) {

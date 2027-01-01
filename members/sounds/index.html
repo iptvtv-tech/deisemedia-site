@@ -1748,7 +1748,10 @@ function bassLine(t) {
   const body = bass.slice(Math.floor(n * 0.2), Math.ceil(n * 0.8)).sort((x, y) => x - y);
   const med = body[body.length >> 1] || 0;
   if (med < 0.15) return null;      // no clear bass line to go by
-  return { bass, n, dt: len / n, on: i => bass[i] >= med * 0.6 };
+  // (full: the bassline proper, not just a kick: an intro at about two thirds of the body's bass is a kick or a
+  // thin bass, and the new record's beat isn't really in yet; owner's log, 1 Jan 03:02, into Undercover Agency
+  // "Dem Can't Find Us", intro bass 0.5-0.6 of 0.77 for a minute: "lost the beat and the mix")
+  return { bass, n, dt: len / n, on: i => bass[i] >= med * 0.6, full: i => bass[i] >= med * 0.85 };
 }
 // how loud a stretch of a record is (s0-s1, seconds) compared with the middle of the record, 0-1, from its
 // track picture (null = not known); the outro loop uses it to skip a fade-out
@@ -1988,7 +1991,7 @@ function specPlan(a, b) {
       // into its intro, 👎; a long intro is part of the record)
       const barB0 = 240 / fb.bpm, f0 = fb.bar ?? fb.beat ?? 0, LB0 = bassLine(b);
       let bassIn = null;
-      if (LB0) for (let i = 0; i + 2 < LB0.n; i++) if (LB0.on(i) && LB0.on(i + 1) && LB0.on(i + 2)) { bassIn = i * LB0.dt; break; }
+      if (LB0) for (let i = 0; i + 2 < LB0.n; i++) if (LB0.full(i) && LB0.full(i + 1) && LB0.full(i + 2)) { bassIn = i * LB0.dt; break; }
       if (bassIn == null && fb.sec?.i > 0) bassIn = f0 + fb.sec.i * barB0;
       const late = bassIn != null ? bassIn - (startB + bars * barB0 / 2) : 0;
       if (late > 0 && bassIn < (fb.len || 999) * 0.5) {
