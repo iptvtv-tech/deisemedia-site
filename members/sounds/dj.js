@@ -427,8 +427,15 @@ export function pick(prev, cands, ctx) {
     [3 * H, false, 0, false, false, true, 9],
     [1 * H, false, 0, false, false, true, 9],
   ];
-  for (let ti = 0; ti < tiers.length; ti++) {
-    const [win, artistRule, styleMin, energyRule, keyRule, untaggedOk, gapMax] = tiers[ti], last = ti >= tiers.length - 2;
+  // First pass: the first four tiers with the tempo held within 4% (about 5 BPM) of the set and the record
+  // before; only if none of them has anything does the full list run (owner's log, 1 Jan 02:18-02:30: 120 ->
+  // 127.5, 122 -> 128, 121.9 -> 128.9, all at the first tier, when the tier had nothing nearer; pairs more than
+  // 3 BPM apart 7 of 14 👎; "if he had more scope to run the same tempo for longer the mixes could improve")
+  for (const tight of [true, false]) for (let ti = 0; ti < tiers.length; ti++) {
+    if (tight && ti > 3) break;
+    const [win, artistRule, styleMin, energyRule, keyRule0, untaggedOk, gapMax0] = tiers[ti], last = ti >= tiers.length - 2;
+    // (and no clashing keys in that pass: drums-led mixes for clashing keys were 4 of 5 👎 the same night)
+    const gapMax = tight ? Math.min(gapMax0, 0.04) : gapMax0, keyRule = keyRule0 || tight;
     const ok = pool.filter(x => !recentSong(x.k, win) && (!artistRule || !recentArtist(x.a, 30 * 60e3))
       && x.p.S >= styleMin && x.p.H >= styleMin && x.p.gap <= gapMax && (ti >= 3 || x.p.B) && (last || !x.short) && (last || !x.thin) && (last || x.p.pe <= (ti <= 2 ? 1 : ENERGY_STEP))
       && (last || x.inB) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
