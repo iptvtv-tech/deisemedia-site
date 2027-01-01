@@ -93,6 +93,8 @@ export const steady = f => f?.steady !== false;
 // really do slide apart is caught while it plays and echoed out. Disco and funk keep the test (real drummers).
 // (electro and ambient-idm came out of electronica on 30 Dec; without them here, Justice, Mylo, Hot Chip,
 // LCD Soundsystem and Kraftwerk were treated as live drums: 8-bar loose blends, owner's log 30 Dec 17:03)
+// styles whose sets keep building in tempo, easing back only when nothing else fits (owner, 1 Jan: disco)
+export const BUILD_STYLES = new Set(["disco"]);
 export const MACHINE_STYLES = new Set(["house", "french-house", "tech-house", "techno", "trance", "garage", "dance", "electronica", "electro", "ambient-idm", "breaks", "dnb"]);
 export const isMachine = t => stylesOf(t).some(s => MACHINE_STYLES.has(s));
 // dance-floor records (machine styles plus disco): two of them always get a proper blend, never under 16 bars
@@ -439,14 +441,21 @@ export function pick(prev, cands, ctx) {
   // before; only if none of them has anything does the full list run (owner's log, 1 Jan 02:18-02:30: 120 ->
   // 127.5, 122 -> 128, 121.9 -> 128.9, all at the first tier, when the tier had nothing nearer; pairs more than
   // 3 BPM apart 7 of 14 👎; "if he had more scope to run the same tempo for longer the mixes could improve")
-  for (const tight of [true, false]) for (let ti = 0; ti < tiers.length; ti++) {
-    if (tight && ti > 3) break;
+  // A disco set builds (owner's disco log, 1 Jan 13:06-13:31: "the tempo is going up/down too much for disco,
+  // should start slow and keep building"; all three 👎 mixes went down in tempo, none of the 8 voted mixes that
+  // went up was 👎). In a set whose home style builds, the first four tiers look first at records no more
+  // than 1.5% under the record before; a record that eases back comes only when nothing else fits. House
+  // sets are left as they were.
+  const build = !!prev?.f?.bpm && (ctx.home || []).some(s => BUILD_STYLES.has(s));
+  const passes = build ? [[true, true, 3], [false, true, 3], [true, false, 3], [false, false, 99]] : [[true, false, 3], [false, false, 99]];
+  for (const [tight, upOnly, maxTi] of passes) for (let ti = 0; ti < tiers.length; ti++) {
+    if (ti > maxTi) break;
     const [win, artistRule, styleMin, energyRule, keyRule0, untaggedOk, gapMax0] = tiers[ti], last = ti >= tiers.length - 2;
     // (and no clashing keys in that pass: drums-led mixes for clashing keys were 4 of 5 👎 the same night)
     const gapMax = tight ? Math.min(gapMax0, 0.04) : gapMax0, keyRule = keyRule0 || tight;
     const ok = pool.filter(x => !recentSong(x.k, win) && (!artistRule || !recentArtist(x.a, 30 * 60e3))
       && x.p.S >= styleMin && x.p.H >= styleMin && x.p.gap <= gapMax && (ti >= 3 || x.p.B) && (last || !x.short) && (last || !x.thin) && (last || x.p.pe <= (ti <= 2 ? 1 : ENERGY_STEP))
-      && (last || x.inB) && (last || !x.soft) && (last || !prev || x.a !== ctx.artistKey(prev)) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
+      && (last || x.inB) && (last || !x.soft) && (last || !prev || x.a !== ctx.artistKey(prev)) && (!upOnly || x.c.f.bpm >= prev.f.bpm * 0.985) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
       && (untaggedOk || x.tagged || ctx.untagged === "play") && (!big(x) || last)
       // a pairing you clearly didn't like waits until only the loosest tiers are left
       && (ti >= 4 || x.p.L > -0.6));
