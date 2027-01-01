@@ -95,7 +95,9 @@ export function makeMixer({ ctx, out, decks }) {
     const src = c.createMediaElementSource(d);
     const o = { src, vol: c.createGain(), trim: c.createGain(), fader: c.createGain(), xf: c.createGain(), lp: c.createBiquadFilter(), hp: c.createBiquadFilter() };
     // vol = the element's own volume, for phones whose audio elements ignore .volume (iPhone)
-    src.connect(o.vol); o.vol.connect(o.trim);
+    // gate = the record itself (shut while a loop made from it plays in its place: loopPlay)
+    o.gate = c.createGain();
+    src.connect(o.vol); o.vol.connect(o.gate); o.gate.connect(o.trim);
     let last = o.trim;
     for (const [k, type, f] of BANDS) {
       const b = c.createBiquadFilter();
@@ -128,6 +130,43 @@ export function makeMixer({ ctx, out, decks }) {
     ch.set(d, o);
     apply(d);
     return o;
+  }
+  // ── the drum-break loop (disco skill 1, owner 1 Jan 20:57) ──
+  // A small recorder on the sound clock keeps what a deck plays (its last 40 s, before the gain knob), so a bar
+  // or two of it can be played again from memory as a loop: sample-exact and cut on the record's real kicks. (A jump
+  // back in the file itself can't be timed closer than the 50 ms the page checks at, and on live drums the scan's
+  // grid is up to 175 ms off late in a record: owner's log, 1 Jan 20:29-20:52.) The loop goes in where the record
+  // came in (before the gain knob, EQ and fader), so the mix moves work on it as on the record
+  const REC = `class R extends AudioWorkletProcessor{constructor(){super();this.on=false;this.port.onmessage=e=>{this.on=e.data};}
+process(i){const x=i[0];if(this.on&&x&&x.length){const l=x[0].slice(),r=(x[1]||x[0]).slice();this.port.postMessage({f:currentFrame,l,r},[l.buffer,r.buffer]);}return true;}}
+registerProcessor("deise-rec",R);`;
+  let recMod = null;
+  async function recOf(o) {
+    if (o.rec) return o.rec;
+    const c = ctx();
+    if (!c?.audioWorklet) return null;
+    recMod = recMod || c.audioWorklet.addModule(URL.createObjectURL(new Blob([REC], { type: "text/javascript" })));
+    await recMod;
+    if (o.rec) return o.rec;
+    const n = new AudioWorkletNode(c, "deise-rec", { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 2, channelCountMode: "explicit" });
+    const sink = c.createGain(); sink.gain.value = 0;
+    o.vol.connect(n); n.connect(sink); sink.connect(c.destination);
+    const r = { n, chunks: [], on: false };
+    n.port.onmessage = e => { r.chunks.push(e.data); const keep = 40 * c.sampleRate; while (r.chunks.length && e.data.f - r.chunks[0].f > keep) r.chunks.shift(); };
+    return (o.rec = r);
+  }
+  // the kept sound between two sound-clock times (s): { l, r, f0 (its first frame), sr } or null
+  function kept(o, t0, t1) {
+    const r = o?.rec, c = ctx(); if (!r?.chunks.length || !c) return null;
+    const sr = c.sampleRate, f0 = Math.round(t0 * sr), f1 = Math.round(t1 * sr);
+    if (r.chunks[0].f > f0 || r.chunks[r.chunks.length - 1].f + r.chunks[r.chunks.length - 1].l.length < f1) return null;
+    const l = new Float32Array(f1 - f0), rr = new Float32Array(f1 - f0);
+    for (const ck of r.chunks) {
+      const a = Math.max(f0, ck.f), b = Math.min(f1, ck.f + ck.l.length);
+      if (b <= a) continue;
+      l.set(ck.l.subarray(a - ck.f, b - ck.f), a - f0); rr.set(ck.r.subarray(a - ck.f, b - ck.f), a - f0);
+    }
+    return { l, r: rr, f0, sr };
   }
   // how open a channel's crossfader side is
   function xGain(s) {
@@ -403,6 +442,31 @@ export function makeMixer({ ctx, out, decks }) {
     latency() { try { const c = ctx(); return (c.outputLatency || 0) + (c.baseLatency || 0); } catch { return 0; } },
     // the kick band's level right now (RMS of the last ~10 ms), null with the mixer off
     kick(s) { const o = ch.get(decks[s]); if (!on || !o?.kan) return null; o.kan.getFloatTimeDomainData(o.kbuf); let m = 0; for (const v of o.kbuf) m += v * v; return Math.sqrt(m / o.kbuf.length); },
+    // the loop: keep what deck s plays (on = true) or stop keeping it
+    async capture(s, on) { const o = ch.get(decks[s]); if (!o) return false; const r = await recOf(o).catch(() => null); if (!r) return false; r.on = on; if (!on) r.chunks = []; r.n.port.postMessage(on); return true; },
+    // what deck s played between two sound-clock times, in mono (for finding the kicks), with its first frame
+    heard(s, t0, t1) { const k = kept(ch.get(decks[s]), t0, t1); if (!k) return null; const m = new Float32Array(k.l.length); for (let i = 0; i < m.length; i++) m[i] = (k.l[i] + k.r[i]) / 2; return { x: m, f0: k.f0, sr: k.sr }; },
+    // play frames a-b of what deck s played over and over from sound-clock time `when`, in place of the record
+    // (the record carries on underneath, shut off, so it can come back); false if that sound isn't kept
+    loopPlay(s, a, b, when) {
+      const o = ch.get(decks[s]), c = ctx(); if (!o || !c) return false;
+      const k = kept(o, a / c.sampleRate, b / c.sampleRate); if (!k) return false;
+      const buf = c.createBuffer(2, k.l.length, c.sampleRate); buf.copyToChannel(k.l, 0); buf.copyToChannel(k.r, 1);
+      this.loopStop(s);
+      const src = c.createBufferSource(); src.buffer = buf; src.loop = true; src.loopStart = 0; src.loopEnd = buf.duration;
+      src.connect(o.trim); src.start(when);
+      o.gate.gain.cancelScheduledValues(0); o.gate.gain.setValueAtTime(o.gate.gain.value, c.currentTime); o.gate.gain.setValueAtTime(0, when);
+      o.loop = { src, when, len: k.l.length / c.sampleRate };
+      return true;
+    },
+    looping(s) { return ch.get(decks[s])?.loop || null; },
+    // the loop off and the record back (at sound-clock time `at`, else now)
+    loopStop(s, at = 0) {
+      const o = ch.get(decks[s]), c = ctx(); if (!o || !c) return;
+      const t = Math.max(at, c.currentTime);
+      if (o.loop) { try { o.loop.src.stop(t); } catch {} o.loop = null; }
+      o.gate.gain.cancelScheduledValues(0); o.gate.gain.setValueAtTime(1, t);
+    },
     masterLevel() { return master ? peakOf(master.meter, master.buf) : 0; },
     limiting() { return master ? master.lim.reduction < -1 : false; },
     KILL,

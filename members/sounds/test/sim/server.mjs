@@ -13,9 +13,10 @@ const SR = 22050;
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json" };
 
 // a click track: kick on each beat from `first`, louder on the bar, a quiet pad underneath
-export function makeWav({ bpm, secs, first = 0.5, pitch = 220 }) {
+// (brk: [from, to] in seconds, a drum break: no pad there)
+export function makeWav({ bpm, secs, first = 0.5, pitch = 220, brk = null }) {
   const n = Math.floor(secs * SR), pcm = new Int16Array(n), beat = 60 / bpm;
-  for (let i = 0; i < n; i++) pcm[i] = Math.round(800 * Math.sin(2 * Math.PI * pitch * i / SR));
+  for (let i = 0; i < n; i++) pcm[i] = brk && i >= brk[0] * SR && i < brk[1] * SR ? 0 : Math.round(800 * Math.sin(2 * Math.PI * pitch * i / SR));
   for (let b = 0, t = first; t < secs; b++, t += beat) {
     const s0 = Math.floor(t * SR), amp = b % 4 === 0 ? 20000 : 9000;
     for (let j = 0; j < SR * 0.08 && s0 + j < n; j++) pcm[s0 + j] += Math.round(amp * Math.exp(-j / (SR * 0.015)) * Math.sin(2 * Math.PI * 60 * j / SR));

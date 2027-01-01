@@ -13,16 +13,21 @@ const PORT = 8765, JF = `http://localhost:${PORT}/jf`, API = "https://gxtawdtcao
 const BPM = 128, BAR = 240 / BPM, FIRST = 0.5;
 
 // tracks: secs long, sections in bars (i intro end, o outro start, d drops); all house in 8A
-function mk(n, { secs = 150, o = null, i = 16, d = [], key = "8A", live = false, bassFrom = 0, thin = false, genre = "House", fade = 0, kick = 0, steady = true, drift = 1 } = {}) {
-  const bars = Math.floor((secs - FIRST) / BAR);
-  return { Id: `t${n}`, Name: `Track ${n}`, Artists: ["Sim Artist"], AlbumArtist: "Sim Artist", Album: "Sim", AlbumId: "alb", ArtistItems: [{ Id: "art" }],
+// (brk: [first bar, bars] of a drum break: the pad stops, the kick goes on; drift: the real drummer's tempo against the scan's)
+function mk(n, { secs = 150, o = null, i = 16, d = [], key = "8A", live = false, bassFrom = 0, thin = false, genre = "House", fade = 0, kick = 0, steady = true, drift = 1, brk = null } = {}) {
+  const bars = Math.floor((secs - FIRST) / BAR), rb = 240 / (BPM * drift);
+  return { brk: brk && [FIRST + kick + brk[0] * rb, FIRST + kick + (brk[0] + brk[1]) * rb], Id: `t${n}`, Name: `Track ${n}`, Artists: ["Sim Artist"], AlbumArtist: "Sim Artist", Album: "Sim", AlbumId: "alb", ArtistItems: [{ Id: "art" }],
     Genres: [genre], RunTimeTicks: secs * 1e7, IndexNumber: n, ProductionYear: 2020, UserData: {},
-    audio: { bpm: BPM * drift, secs, first: FIRST + kick, pitch: 180 + 30 * n, live }, bassFrom, thin, fade,
+    audio: { bpm: BPM * drift, secs, first: FIRST + kick, pitch: 180 + 30 * n, live, brk: brk && [FIRST + kick + brk[0] * rb, FIRST + kick + (brk[0] + brk[1]) * rb] }, bassFrom, thin, fade,
     fact: { len: secs, ends: secs - 0.2, bpm: BPM, bpm_conf: 0.9, beat: FIRST, bar: FIRST, mkey: key, key_conf: 0.9, e10: 6, energy: 60, steady,
       lufs: -9, lead_in: FIRST, sec: { i, o: o ?? bars - 16, n: bars, d, b: [] } } };
 }
+const LOOP_DRIFT = 0.99911;
 const SETS = {
   plain: [mk(1), mk(2), mk(3), mk(4)],
+  // a drum break at bars 60-64 of a live-drum disco record (disco skill 1: the loop)
+  discoBlend: [mk(54, { secs: 200, genre: "Disco", steady: false }), mk(55, { secs: 200, genre: "Disco", steady: false, brk: [0, 8] }), mk(56, { genre: "Disco" })],
+  discoLoop: [mk(51, { secs: 150, genre: "Disco", steady: false, drift: LOOP_DRIFT, brk: [60, 4] }), mk(52, { secs: 150, genre: "Disco", steady: false, key: "9A" }), mk(53, { genre: "Disco" })],
   // a live drummer a touch slower than the scan's tempo (own ids: the server makes each id's audio once)
   discoKick: [mk(41, { secs: 150, genre: "Disco", fade: 24, steady: false, drift: 127.9 / 128 }), mk(42, { secs: 150, genre: "Disco", steady: false }), mk(43, { genre: "Disco" })],
   // the old record runs its beat to the end (no outro), the new one has a 24-bar intro (owner's log, 30 Dec:
@@ -61,7 +66,7 @@ function w3Of(t) {
   let w = "";
   for (let i = 0; i < n; i++) {
     const s = i / 10, ph = ((s - FIRST) % beat + beat) % beat;
-    const v = ((ph < 0.1 ? 15 : 3) << 8) | (6 << 4) | (Math.abs(ph - beat / 2) < 0.06 ? 12 : 4);
+    const v = ((ph < 0.1 ? 15 : 3) << 8) | ((t.brk && s >= t.brk[0] && s < t.brk[1] ? 1 : 6) << 4) | (Math.abs(ph - beat / 2) < 0.06 ? 12 : 4);
     w += B64[v >> 6] + B64[v & 63];
   }
   return w;
@@ -221,6 +226,33 @@ const SCENARIOS = {
     check(/on the old record's kick/.test(i1.plan.why) && i1.plan.at - at0 > 0.035 && i1.plan.at - at0 < 0.085, `the drop moved onto the real kick (${(i1.plan.at - at0).toFixed(3)} s, about ${want.toFixed(3)} expected: ${i1.plan.why}; ${JSON.stringify(k)})`, i1);
     return s;
   },
+  // disco skill 1 (owner 1 Jan 20:57): the old record's drum break looped on its real kick. A live drummer a touch
+  // slower than the scan (its 2 bars 3.4 ms longer than the grid's, 0.1 s behind it by then): the loop is cut on the
+  // kicks the page hears, plays from memory, keeps every beat even across the jump back, and the new record comes
+  // in over it on the loop's tempo
+  async discoLoop(b) {
+    const beat = 60 / (BPM * LOOP_DRIFT);
+    const s = await page(b, SETS.discoLoop, { w3: true });
+    const i0 = await until(s, i => i.plan?.ok && /drum break looped/.test(i.plan.why || ""), 20000, "a loop plan");
+    check(Math.abs(i0.plan.at - (FIRST + 64 * BAR)) < 0.01 && i0.plan.bars === 8, `the loop starts where the break ends, an 8-bar mix over it (at ${i0.plan.at.toFixed(2)}: ${i0.plan.why})`, i0);
+    await s.p.evaluate(([d, x]) => deiseTest.seek(d, x), [i0.onAir, FIRST + 57 * BAR]);
+    const i1 = await until(s, i => /on its kick|no loop/.test(i.plan?.why || ""), 30000, "the loop made");
+    const lp = await s.p.evaluate(() => window.__loop);
+    check(/on its kick/.test(i1.plan.why) && lp && Math.abs(lp.L - 8 * beat) < 0.0015, `cut on the real kicks: ${lp?.L?.toFixed(4)} s, the drummer's 2 bars ${(8 * beat).toFixed(4)}, the grid's ${(2 * BAR).toFixed(4)} (${i1.plan.why})`, i1);
+    const i2 = await until(s, i => i.fading, 20000, "the mix over the loop");
+    const on = await s.p.evaluate(s0 => deiseTest.looping(s0), i0.onAir);
+    check(!!on, "the loop is playing in place of the record", i2);
+    // every beat in the loop, across two jumps back: the kick band's peaks
+    const pts = await s.p.evaluate(s0 => deiseTest.kickTrace(s0, 9000), i0.onAir);
+    const mx = Math.max(...pts.map(p => p[1] || 0)), peaks = [];
+    for (let j = 2; j < pts.length - 2; j++) { const v = pts[j][1]; if (v > mx * 0.35 && v >= pts[j - 1][1] && v >= pts[j + 1][1] && v >= pts[j - 2][1] && v >= pts[j + 2][1] && (!peaks.length || pts[j][0] - peaks[peaks.length - 1] > beat * 0.6)) peaks.push(pts[j][0]); }
+    const gaps = peaks.slice(1).map((t, j) => t - peaks[j]).filter(g => g < beat * 1.5), worst = Math.max(...gaps.map(g => Math.abs(g - beat)));
+    console.log(`  loop ${lp.L.toFixed(4)} s (drummer ${(8 * beat).toFixed(4)}, grid ${(2 * BAR).toFixed(4)}); ${gaps.length} beats, worst ${Math.round(worst * 1000)} ms off`);
+    check(gaps.length >= 10 && worst < 0.015, `the loop keeps the beat: ${gaps.length} beats, worst ${Math.round(worst * 1000)} ms off ${Math.round(beat * 1000)} ms (the kick band sampled every 5 ms)`, i2);
+    const i3 = await until(s, i => !i.fading && i.lastMove, 30000, "the mix done");
+    check(!/drifted apart/.test(i3.lastWhy || "") && !(await s.p.evaluate(s0 => deiseTest.looping(s0), i0.onAir)), `the mix finishes on the beat and the loop stops (${i3.lastWhy})`, i3);
+    return s;
+  },
   // keys that clash on two drifting disco records: a drop-in, marked in the log
   async discoClash(b) {
     const s = await page(b, [mk(1, { secs: 200, genre: "Disco", key: "8A", steady: false }), mk(2, { secs: 200, genre: "Disco", key: "2A", bassFrom: 16, steady: false }), mk(3, { genre: "Disco" })]);
@@ -239,7 +271,9 @@ const SCENARIOS = {
   },
   // two disco records with no fade and a beat intro on the new one: still the short blend
   async discoBlend(b) {
-    const s = await page(b, [mk(1, { secs: 200, genre: "Disco", steady: false }), mk(2, { secs: 200, genre: "Disco", bassFrom: 16, steady: false }), mk(3, { genre: "Disco" })]);
+    // (a drum intro: its first 8 bars are kick and bass only in its 3-band picture. Since 1 Jan 21:30 no room to blend
+    // means a drop-in, where before two drifting disco records got a loose blend of two songs)
+    const s = await page(b, SETS.discoBlend, { w3: true });
     const i0 = await until(s, i => i.plan?.ok, 20000, "a plan");
     check(!i0.plan.nolap && i0.plan.bars > 0, `a beat intro and no fade: a blend (${i0.plan.nolap || i0.plan.style} ${i0.plan.bars}: ${i0.plan.why})`, i0);
     return s;
