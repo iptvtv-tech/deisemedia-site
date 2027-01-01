@@ -166,6 +166,14 @@ export function plan(A, B, opts = {}) {
   if (tg.gap > 0.15) return nolap(`tempos ${Math.round(tg.gap * 100)}% apart`, true);
   if (sr === 0) return nolap("styles too far apart", true);
   if (tg.gap > 0.08) return nolap(`tempos ${Math.round(tg.gap * 100)}% apart`);
+  // disco: a drop-in on the beat. Most disco records are radio or album versions that fade out at the end and
+  // start straight on the song, with no beat-only intro to mix over (1 Jan: 69 of 139 fade out, 75 start on the
+  // full song, only 16 have a beat intro; 78 drift). Owner, 14:40: "the blends from end to start of tracks seem
+  // hard work every time". So, as disco DJs do, the new record drops in on the first beat of a phrase just
+  // before the old one fades, the old one going out on a one-beat echo. opts.dropIn (the page works it out from
+  // the track pictures): the old record fades out, or the new one has no intro to blend over
+  if (opts.dropIn && tg.gap <= 0.08 && stylesOf(A).includes("disco") && stylesOf(B).includes("disco"))
+    return { ...base, type: "echo", bars: 0, drop: true, why: "disco: the new record drops in on the beat before the old one fades" };
   // a drifting beat (live drums): a short, loose 8-bar blend (bass cut, filter) instead of a change with no
   // overlap at the very end of the record (owner, 21 Dec: "most of these were fade out at the very end").
   // The beat lock still pulls it together; if the beats really slide apart it echoes out early
