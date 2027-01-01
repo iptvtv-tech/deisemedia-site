@@ -355,8 +355,10 @@ console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
     f: { bpm, bpm_conf: conf, bar: 0.1, mkey, key_conf: 0.9, e10: 5, energy: 60, steady, len: 300 } });
   let p = DJ.plan(t("Disco", "10A", 118.3), t("Soul", "12A", 121.9, true, 0.82), {});
   check(p.drop, `disco into soul, a live drummer at 0.82, 3.04% apart: a drop-in (${p.type} ${p.move}: ${p.why})`);
-  p = DJ.plan(t("Disco", "10A", 118.3), t("Soul", "12A", 121.9, true, 0.95), {});
-  check(!p.drop, `disco into soul, two firm beats: a blend as before (${p.type} ${p.move})`);
+  p = DJ.plan(t("Disco", "10A", 118.3), t("Soul", "12A", 120, true, 0.95), {});
+  check(!p.drop, `disco into soul, two firm beats 1.4% apart: a blend as before (${p.type} ${p.move})`);
+  p = DJ.plan(t("Disco", "9B", 127.1), t("Disco", "8B", 122.7), {});
+  check(p.drop, `two firm disco beats 3.6% apart (The Wanderer -> Funkytown): a drop-in, not a long blend (${p.type} ${p.move})`);
   p = DJ.plan(t("Disco", "10A", 120, false), t("House", "10A", 120, false), {});
   check(!p.drop, `disco into house: not the disco rules (${p.type} ${p.move})`);
   const brk = { k: 60, lb: 2, run: 4, at: 64 };
@@ -387,6 +389,18 @@ console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
   const err = ks.map(k0 => { let b = on[0]; for (const o of on) if (Math.abs(o - k0) < Math.abs(b - k0)) b = o; return (b - k0) / sr * 1000; });
   const spread = Math.max(...err) - Math.min(...err);
   check(on.length === ks.length && spread < 1 && Math.max(...err.map(Math.abs)) < 6, `kick finder on sound: ${on.length} of ${ks.length} kicks, all ${Math.min(...err).toFixed(1)}-${Math.max(...err).toFixed(1)} ms late`);
+  // a whole bar's repeat on live drums whose single kicks wander by up to 30 ms (the bar itself 2.040 s, with a snare and
+  // a busy bass line): found within 3 ms
+  {
+    const y = new Float32Array(sr * 9), barS = 2.04, hit = (t, f, amp, dec) => { const k0 = Math.round(t * sr); for (let j = 0; j < sr * 0.15 && k0 + j < y.length; j++) y[k0 + j] += amp * Math.exp(-j / (sr * dec)) * Math.sin(2 * Math.PI * f * j / sr); };
+    for (let b = 0; b < 4; b++) for (let q = 0; q < 4; q++) {
+      const t = 0.1 + b * barS + q * barS / 4;
+      hit(t + 0.03 * Math.sin(7 * b + 3 * q), 55, 0.9, 0.03); hit(t + barS / 8, 90, 0.4, 0.05);
+      if (q % 2) hit(t + 0.005, 200, 0.5, 0.02);
+    }
+    const rp = DJ.repeatLen(y, sr, 2.0 * sr);
+    check(rp && Math.abs(rp.len / sr - barS) < 0.003, `a live bar's repeat: ${(rp?.len / sr)?.toFixed(4)} s of ${barS} (match ${rp?.match?.toFixed(2)})`);
+  }
   const le = DJ.loopEnds(on, ks[2] + 0.05 * sr, (ks[10] - ks[2]) * 1.02, 0.47 * sr);
   check(le && Math.abs(le.a - on[2]) < 2 && Math.abs(le.b - on[10]) < 2, `loop ends on the kicks (${JSON.stringify(le)})`);
 }
