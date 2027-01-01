@@ -153,6 +153,31 @@ export const energyOf = t => t?.f?.e10 ?? byId.get(styleOf(t))?.e ?? 5;
 //   "breakdown" fade the old song in its breakdown, new song in on its own
 //   (a big jump, tempos over 15% apart or unrelated styles, is an echo-out: no hard cut)
 // `opts.lowPower`: phones: 8-bar blends at most
+// Where the old record's kick really is, from the page listening to it (deck time, low-band level pairs,
+// about every 5 ms) over the last bars before a drop-in: how far the kicks sit from the beat grid that the
+// scan worked out from the start of the record (seconds, + = the real beat is later). Live drums drift, so by
+// minute 3 or 4 that grid can be part of a beat out (owner, 1 Jan: the quick cuts "a little too late, dropped or
+// off the beat"). null when there's no clear, regular kick to go by
+export function kickShift(pts, at, beat, lag = 0.008) {
+  if (!pts || pts.length < 40 || !(beat > 0)) return null;
+  const es = pts.map(x => x[1]).sort((x, y) => x - y), hi = es[Math.floor(es.length * 0.97)], lo = es[Math.floor(es.length * 0.5)];
+  if (!(hi > 0) || hi < lo * 1.5) return null;
+  const thr = lo + (hi - lo) * 0.5, peaks = [];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [t, e] = pts[i];
+    if (e < thr || e < pts[i - 1][1] || e <= pts[i + 1][1]) continue;
+    const last = peaks[peaks.length - 1];
+    if (last && t - last[0] < beat * 0.6) { if (e > last[1]) peaks[peaks.length - 1] = [t, e]; }
+    else peaks.push([t, e]);
+  }
+  if (peaks.length < 4) return null;
+  const ds = peaks.map(([t]) => { const x = (t - lag - at) / beat; return (x - Math.round(x)) * beat; }).sort((x, y) => x - y);
+  const med = ds[ds.length >> 1], q1 = ds[Math.floor(ds.length / 4)], q3 = ds[Math.floor(ds.length * 3 / 4)];
+  if (q3 - q1 > beat * 0.25) return null;
+  if (Math.abs(med) < 0.015) return 0;
+  return Math.max(-0.35 * beat, Math.min(0.35 * beat, med));
+}
+
 export function plan(A, B, opts = {}) {
   const fa = A?.f, fb = B?.f;
   const ks = keyScore(fa, fb);
@@ -179,11 +204,15 @@ export function plan(A, B, opts = {}) {
   // hard work every time". So, as disco DJs do, the new record drops in on the first beat of a phrase just
   // before the old one fades, the old one going out on a one-beat echo. opts.dropIn (the page works it out from
   // the track pictures): the old record fades out, or the new one has no intro to blend over
-  // Only when the keys fit (same, a step, a swap or a lift) and the tempos are within 3%: a cut has no overlap to
-  // hide a clash (owner's disco logs, 1 Jan 15:17-15:52: drop-ins with keys that fit 8 of 10 👍, with clashing
-  // keys 6 of 12; "a lot of echo out mixes didn't go together"). Clashing keys keep their blend
-  if (opts.dropIn && tg.gap <= Math.log2(1.03) && ks.s >= 0.6 && stylesOf(A).includes("disco") && stylesOf(B).includes("disco"))
-    return { ...base, type: "echo", bars: 0, drop: true, why: "disco: the new record drops in on the beat before the old one fades" };
+  // Tempos within 3% (before, log2(1.03) against a plain ratio: 4.3%). Keys that fit (same, a step, a swap or a lift): a drop-in when the old record fades or the
+  // new one starts straight on the song (opts.dropIn). Keys that don't fit: always a drop-in (owner's disco log,
+  // 1 Jan 16:45-19:13: 9 of 22 short blends ran two full songs in clashing keys together, "blends could have been
+  // better picked"; a drop-in never plays the two at once). Earlier (15:17-15:52) clashing-key drop-ins were 6 of
+  // 12 👍, but those landed in the last seconds of the fade, so they say "(keys clash)" in the log for the votes
+  // to settle it. Two records on a steady machine beat (I Feel Love, a club remix) blend like house instead
+  const disco = stylesOf(A).includes("disco") && stylesOf(B).includes("disco"), bothSteady = steadyFor(A) && steadyFor(B);
+  if (disco && !bothSteady && tg.gap <= 0.03 && tg.m === 1 && (ks.s < 0.6 || opts.dropIn))
+    return { ...base, type: "echo", bars: 0, drop: true, why: `disco: the new record drops in on the beat before the old one fades${ks.s === 0 ? " (keys clash)" : ks.s < 0.6 ? " (keys not a match)" : ""}` };
   // a drifting beat (live drums): a short, loose 8-bar blend (bass cut, filter) instead of a change with no
   // overlap at the very end of the record (owner, 21 Dec: "most of these were fade out at the very end").
   // The beat lock still pulls it together; if the beats really slide apart it echoes out early
