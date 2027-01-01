@@ -191,6 +191,17 @@ const SCENARIOS = {
     check(/comes in \d+ bars into its intro/.test(i0.plan.why), `a thin-bass intro: comes in later (${i0.plan.why})`, i0);
     return s;
   },
+  // the new record's bassline comes in 32 bars into its intro (a long thin one): the late start alone can't bring
+  // it to the middle of a 16-bar blend, so 32 bars, the old record's end looped (owner, 1 Jan: "yes" to the loop)
+  async loopLateBass(b) {
+    const s = await page(b, [mk(1), mk(2, { secs: 200, i: 16, bassFrom: 32, thin: true }), mk(3)]);
+    const i0 = await until(s, i => i.plan?.ok, 20000, "a plan");
+    check(i0.plan.bars === 32 && i0.plan.loop && /basses swap when the new record's bassline comes in/.test(i0.plan.why), `32 bars with the old record's end looped (${i0.plan.bars}, loop ${JSON.stringify(i0.plan.loop)}: ${i0.plan.why})`, i0);
+    await s.p.evaluate(([d, x]) => deiseTest.seek(d, x), [i0.onAir, i0.plan.at - 4]);
+    const i1 = await until(s, i => !i.fading && i.at === 1, 120000, "the mix to finish");
+    check(!/fade/.test(i1.lastMove) && !i1.decks[i1.onAir].paused, `a real blend, the new record playing (${i1.lastMove})`, i1);
+    return s;
+  },
   async longFit(b) {
     const s = await page(b, [mk(1), mk(2, { i: 32 }), mk(3)]);
     const i0 = await toMix(s);
