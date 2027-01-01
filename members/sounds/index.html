@@ -1888,8 +1888,13 @@ let lastJumpAt = 0, nolapPick = {};
 const fadeLeft = () => fading?.until ? Math.max(0, (fading.until - performance.now()) / 1000) * (audio.playbackRate || 1) : 0;
 function specPlan(a, b) {
   const fa = a.f, fb = b.f;
-  const pl = DJ.plan(a, b, { jumpOk: Date.now() - lastJumpAt >= 20 * 60e3 });
   const end = endOf(a), from = pos() + 4 + fadeLeft();
+  // disco drop-in (dj.js plan): the old record fades out (its last 15 s under 60% of its body), or the new one
+  // starts on its full bassline within 4 s (no beat intro to blend over). Only worked out for two disco records
+  const disco = DJ.stylesOf(a).includes("disco") && DJ.stylesOf(b).includes("disco");
+  const fadesA = disco ? (waveLevel(a)(end - 15, end) ?? 1) < 0.6 : false;
+  const LBd = disco ? bassLine(b) : null, coldB = !!LBd && [...Array(Math.max(1, Math.round(4 / LBd.dt)))].some((_, i) => LBd.full(i));
+  const pl = DJ.plan(a, b, { jumpOk: Date.now() - lastJumpAt >= 20 * 60e3, dropIn: disco && (fadesA || coldB) });
   const syncA = DJ.synced(fa), barA = syncA ? 240 / fa.bpm : 2, first = syncA ? (fa.bar ?? fa.beat ?? 0) : 0;
   const barAt = n => first + n * barA;
   const sec = fa?.sec;
@@ -2056,6 +2061,16 @@ function specPlan(a, b) {
     const lastK = Math.floor((end - first) / barA / 8) * 8;
     const cands = syncA ? [sec?.o > 0 && sec.o < lastK ? sec.o : null, lastK - 16, lastK - 8, lastK].filter(k => k != null && k >= 1) : [];
     const ok = k => barAt(k) - pre >= from && barAt(k) <= end - 0.2;
+    // a disco drop-in: on the last 4-bar phrase before the old record starts to fade (the 2 bars before it
+    // still at 80% of the record's body), so the new record lands while the old one is still full
+    if (pl.drop && syncA) {
+      const lv = waveLevel(a);
+      for (let k = Math.floor((end - first) / barA / 4) * 4; k >= 8; k -= 4) {
+        const l = lv(barAt(k) - 2 * barA, barAt(k));
+        if (l != null && l >= 0.8 && ok(k)) { cands.unshift(k); break; }
+        if (barAt(k) < from) break;
+      }
+    }
     if (syncA) { const k = cands.find(ok); atS = barAt(k ?? Math.max(1, lastK)); if (k == null && atS > end - 0.2) atS -= 8 * barA; }
     else atS = end - 12 - pre >= from ? end - 12 : end - 0.5;
   }

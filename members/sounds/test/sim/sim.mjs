@@ -13,11 +13,11 @@ const PORT = 8765, JF = `http://localhost:${PORT}/jf`, API = "https://gxtawdtcao
 const BPM = 128, BAR = 240 / BPM, FIRST = 0.5;
 
 // tracks: secs long, sections in bars (i intro end, o outro start, d drops); all house in 8A
-function mk(n, { secs = 150, o = null, i = 16, d = [], key = "8A", live = false, bassFrom = 0, thin = false } = {}) {
+function mk(n, { secs = 150, o = null, i = 16, d = [], key = "8A", live = false, bassFrom = 0, thin = false, genre = "House", fade = 0 } = {}) {
   const bars = Math.floor((secs - FIRST) / BAR);
   return { Id: `t${n}`, Name: `Track ${n}`, Artists: ["Sim Artist"], AlbumArtist: "Sim Artist", Album: "Sim", AlbumId: "alb", ArtistItems: [{ Id: "art" }],
-    Genres: ["House"], RunTimeTicks: secs * 1e7, IndexNumber: n, ProductionYear: 2020, UserData: {},
-    audio: { bpm: BPM, secs, first: FIRST, pitch: 180 + 30 * n, live }, bassFrom, thin,
+    Genres: [genre], RunTimeTicks: secs * 1e7, IndexNumber: n, ProductionYear: 2020, UserData: {},
+    audio: { bpm: BPM, secs, first: FIRST, pitch: 180 + 30 * n, live }, bassFrom, thin, fade,
     fact: { len: secs, ends: secs - 0.2, bpm: BPM, bpm_conf: 0.9, beat: FIRST, bar: FIRST, mkey: key, key_conf: 0.9, e10: 6, energy: 60, steady: true,
       lufs: -9, lead_in: FIRST, sec: { i, o: o ?? bars - 16, n: bars, d, b: [] } } };
 }
@@ -77,8 +77,8 @@ async function page(browser, set, opts = {}) {
       case "home": return ok({ name: "Sim", server: JF, admin: !!opts.admin, music: { library: "lib" }, games: {}, kids: { open: false } });
       case "music-facts": return ok({ facts: (body.keys || []).filter(k => facts.has(k)).map(k => ({ k, ...facts.get(k) })), fixes: [] });
       case "facts-all": return ok({ rows: [...facts].map(([k, f]) => [k, f.len, f.bpm, f.bpm_conf]), more: false, fixes: [] });
-      case "music-wave": { const t = set.find(x => songKey({ artist: x.Artists[0], name: x.Name }) === body.k); return ok({ wave: t?.bassFrom ? [...Array(200)].map((_, k) => (k + 0.5) * t.audio.secs / 200 < FIRST + t.bassFrom * BAR ? (t.thin ? "zn" : "z0") : "zz").join("") : "zz".repeat(200), w3: opts.w3 && t ? w3Of(t) : null }); }
-      case "music-styles": return ok({ styles: [{ id: "house", name: "House", near: [], g: "house", bpm: [118, 135], e: 7 }, { id: "funk", name: "Funk", near: [], g: "funk", bpm: [90, 130], e: 6 }], artists: {}, albums: {}, untagged: "guess" });
+      case "music-wave": { const t = set.find(x => songKey({ artist: x.Artists[0], name: x.Name }) === body.k); return ok({ wave: t?.bassFrom || t?.fade ? [...Array(200)].map((_, k) => { const at = (k + 0.5) * t.audio.secs / 200; return at > t.audio.secs - (t.fade || 0) ? "88" : at < FIRST + (t.bassFrom || 0) * BAR ? (t.thin ? "zn" : "z0") : "zz"; }).join("") : "zz".repeat(200), w3: opts.w3 && t ? w3Of(t) : null }); }
+      case "music-styles": return ok({ styles: [{ id: "house", name: "House", near: [], g: "house", bpm: [118, 135], e: 7 }, { id: "funk", name: "Funk", near: [], g: "funk", bpm: [90, 130], e: 6 }, { id: "disco", name: "Disco", near: ["house", "funk"], g: "disco", bpm: [110, 130], e: 6 }], artists: {}, albums: {}, untagged: "guess" });
       default: return ok({});
     }
   });
@@ -185,6 +185,24 @@ const SCENARIOS = {
   // an intro with a kick but no bassline (Undercover Agency "Dem Can't Find Us": intro bass about two thirds of
   // the body's for the first minute; the scan said no intro): it still comes in later, so its full bass is in
   // (owner's log, 1 Jan 03:02: "lost the beat and the mix")
+  // disco (owner, 1 Jan 14:40: "the blends from end to start of tracks seem hard work every time"): an old
+  // record that fades out: the new one drops in on the beat, on the last phrase before the fade
+  async discoDrop(b) {
+    const s = await page(b, [mk(1, { secs: 150, genre: "Disco", fade: 24 }), mk(2, { secs: 150, genre: "Disco" }), mk(3, { genre: "Disco" })]);
+    const i0 = await until(s, i => i.plan?.ok, 20000, "a plan");
+    check(i0.plan.bars === 0 && /drops in on the beat/.test(i0.plan.why) && i0.plan.at <= 150 - 24 + 0.5 && i0.plan.at >= 150 - 24 - 4 * BAR, `a disco drop-in just before the fade (at ${i0.plan.at?.toFixed(1)}: ${i0.plan.why})`, i0);
+    await s.p.evaluate(([d, x]) => deiseTest.seek(d, x), [i0.onAir, i0.plan.at - 4]);
+    const i1 = await until(s, i => i.onAir !== i0.onAir && i.lastMove, 20000, "the mix");
+    check(i1.lastMove === "echo", `it plays as the echo drop-in (${i1.lastMove})`, i1);
+    return s;
+  },
+  // two disco records with no fade and a beat intro on the new one: still the short blend
+  async discoBlend(b) {
+    const s = await page(b, [mk(1, { secs: 200, genre: "Disco" }), mk(2, { secs: 200, genre: "Disco", bassFrom: 16 }), mk(3, { genre: "Disco" })]);
+    const i0 = await until(s, i => i.plan?.ok, 20000, "a plan");
+    check(!i0.plan.nolap && i0.plan.bars > 0, `a beat intro and no fade: a blend (${i0.plan.nolap || i0.plan.style} ${i0.plan.bars}: ${i0.plan.why})`, i0);
+    return s;
+  },
   async lateInThin(b) {
     const s = await page(b, [mk(1, { o: 0 }), mk(2, { secs: 200, i: 0, bassFrom: 24, thin: true }), mk(3)]);
     const i0 = await until(s, i => i.plan?.ok, 20000, "a plan");
