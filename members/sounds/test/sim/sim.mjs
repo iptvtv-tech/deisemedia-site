@@ -142,6 +142,15 @@ const SCENARIOS = {
       return s;
     } finally { fault.gone = new Set(); }
   },
+  // each channel shows the record's measured loudness, the DJ's trim and the level now (owner, 1 Jan)
+  async levels(b) {
+    const s = await page(b, SETS.quiet);
+    await sleep(2500);
+    const t0 = await s.p.evaluate(() => [document.getElementById("ld0").textContent, document.getElementById("ld1").textContent]);
+    check(/LUFS/.test(t0.join(" ")) && /dB now/.test(t0.join(" ")), `loudness and level shown (${t0.join(" | ")})`, {});
+    if (process.env.SHOT) await s.p.locator("#mixer").screenshot({ path: process.env.SHOT });
+    return s;
+  },
   async mixRefused(b) {
     const s = await page(b, SETS.plain);
     const i0 = await until(s, i => i.plan?.ok, 15000, "a plan");
