@@ -947,7 +947,7 @@ import { startRoom, state, jf, $, esc, say, call, reload, fmtDate, API } from "/
 import { startRadio } from "/members/sounds/radio.js";
 import { startParty } from "/members/sounds/party.js";
 import { makeMixer } from "/members/sounds/mixer.js";
-import { makeEngine, track, choose, songKey, artistKey, history, playedAt, TEMPOS, tempoGap, keyFits } from "/members/sounds/engine.js";
+import { makeEngine, track, choose, songKey, artistKey, history, playedAt, TEMPOS, tempoGap, keyFits, goneSongs } from "/members/sounds/engine.js";
 import { makeLearner, makeWatcher, phraseOf } from "/members/sounds/learn.js";
 import * as DJ from "/members/sounds/dj.js";
 import { makeSongList } from "/members/sounds/songlist.js";
@@ -1052,6 +1052,13 @@ function tempoIndex() {
       }
       for (const [k, bpm, skip] of hand) { if (skip) ix.delete(k); else if (bpm && ix.has(k)) ix.get(k).forEach(x => { x[1] = bpm; }); }
       tempoIx = ix; tempoIxAt = Date.now();
+      // songs styled by hand (the song-by-song filings), so the DJ's pools find them before their facts load;
+      // Track Check's list has them (admins only: for anyone else this quietly does nothing)
+      try {
+        const t = await call("track-all", { page: 0 });
+        const m = new Map(); for (const x of t.fixes || []) if (x?.k && x.style) m.set(x.k, x.style);
+        DJ.setSongStyles(m);
+      } catch { /* not an admin, or an older function */ }
     } catch (e) { if (/unknown action/i.test(e?.message || "")) tempoIxOff = true; else tempoIxAt = Date.now() - 5.5 * 3600e3; }
     finally { tempoIxLoading = null; }
   })();
@@ -2465,7 +2472,7 @@ async function goTo(i, how = "jump") {
     const bad = t, copy = await otherCopy(bad);
     if (at !== i) return;
     if (copy) { logNote(bad, copy, "retry", `the next record wouldn't load (error ${other().error?.code || "?"}), so its current copy`); queue[i] = t = copy; withFacts([copy]); }
-    else if (i + 1 < queue.length) { logNote(bad, queue[i + 1], "skip", `the next record wouldn't load (error ${other().error?.code || "?"}), so the one after it`); clearDeck(other()); return goTo(i + 1, "jump"); }
+    else if (i + 1 < queue.length) { goneSongs.add(bad.id); logNote(bad, queue[i + 1], "skip", `the next record wouldn't load (error ${other().error?.code || "?"}), so the one after it`); clearDeck(other()); return goTo(i + 1, "jump"); }
   }
   if (!done) {
     endFade();
@@ -2503,7 +2510,7 @@ async function checkNext() {
       if (!(st >= 400) || queue[at + 1] !== n) return;
     }
   } catch { return; }
-  n._failed = true;
+  n._failed = true; goneSongs.add(n.id);
   const copy = await otherCopy(n);
   if (queue[at + 1] !== n) return;
   if (other().dataset.tid === n.id) clearDeck(other());
@@ -2513,6 +2520,13 @@ async function checkNext() {
   } else if (at + 2 < queue.length) {
     logNote(n, queue[at + 2], "skip", "the next record's file is missing, so the one after it (found early)");
     queue.splice(at + 1, 1);
+    // the one after it was picked to follow the missing record, not this one: if it's by the artist on now, or
+    // the same song, it goes back for later (owner's log, 1 Jan 15:44 and 15:47: Donna Summer straight after
+    // Donna Summer, "Heaven Knows" twice, both after a missing file)
+    const cur = queue[at], ak = t => artistKey(t || {}), title = t => songKey(t || {}).split("|")[1];
+    // (only a record the DJ picked, never one you queued, and one at most)
+    const nx = queue[at + 1];
+    if (cur && nx?.dj && at + 2 < queue.length && (title(nx) === title(cur) || ak(nx).startsWith(ak(cur)) || ak(cur).startsWith(ak(nx)))) queue.splice(at + 1, 1);
   } else return;
   noBeat(); drawQueue(); checkNext();
 }

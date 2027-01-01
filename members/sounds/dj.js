@@ -51,7 +51,14 @@ export function guessStyle(genres) {
   return best;
 }
 // the song's style: by hand, else its album's, else its artist's (Track Check), else guessed from its genres (null = none)
-export const setStyleOf = t => t?.f?.style || (t?.albumId && byAlbum.get(t.albumId)) || byArtist.get(artistKey(t?.artist)) || null;
+// songs given a style by hand (Track Check, or filed one by one), known before the song's facts are loaded, so
+// the DJ's pools find them (owner, 1 Jan: 50 classic disco records filed one by one never came up in a disco
+// set: the pools sorted songs by style before their facts, and so their hand style, were known)
+let bySong = new Map();
+export function setSongStyles(m) { bySong = m instanceof Map ? m : new Map(Object.entries(m || {})); }
+const songKeyOf = t => t?.artist == null || t?.name == null ? "" : `${artistKey(t.artist)}|${String(t.name).toLowerCase()
+  .replace(/\s*[[(].*?[\])]/g, "").replace(/\s+-\s+.*(remaster|version|edit|mix|live|mono|stereo).*$/, "").replace(/\bfeat\.?.*$/, "").replace(/[^a-z0-9]/g, "")}`;
+export const setStyleOf = t => t?.f?.style || (bySong.size && bySong.get(songKeyOf(t))) || (t?.albumId && byAlbum.get(t.albumId)) || byArtist.get(artistKey(t?.artist)) || null;
 export const styleOf = t => setStyleOf(t) || guessStyle(t?.genres) || null;
 export const artistStyles = () => byArtist;
 export const artistJfId = k => artistJf.get(k) || "";
@@ -172,7 +179,10 @@ export function plan(A, B, opts = {}) {
   // hard work every time". So, as disco DJs do, the new record drops in on the first beat of a phrase just
   // before the old one fades, the old one going out on a one-beat echo. opts.dropIn (the page works it out from
   // the track pictures): the old record fades out, or the new one has no intro to blend over
-  if (opts.dropIn && tg.gap <= 0.08 && stylesOf(A).includes("disco") && stylesOf(B).includes("disco"))
+  // Only when the keys fit (same, a step, a swap or a lift) and the tempos are within 3%: a cut has no overlap to
+  // hide a clash (owner's disco logs, 1 Jan 15:17-15:52: drop-ins with keys that fit 8 of 10 👍, with clashing
+  // keys 6 of 12; "a lot of echo out mixes didn't go together"). Clashing keys keep their blend
+  if (opts.dropIn && tg.gap <= Math.log2(1.03) && ks.s >= 0.6 && stylesOf(A).includes("disco") && stylesOf(B).includes("disco"))
     return { ...base, type: "echo", bars: 0, drop: true, why: "disco: the new record drops in on the beat before the old one fades" };
   // a drifting beat (live drums): a short, loose 8-bar blend (bass cut, filter) instead of a change with no
   // overlap at the very end of the record (owner, 21 Dec: "most of these were fade out at the very end").
@@ -398,8 +408,20 @@ export function pick(prev, cands, ctx) {
   // (the same tune under another record's side and a "_repack" tag counts as the same song: owner's disco log,
   // 1 Jan 12:30-12:39, four "Cosmic Girl" mixes by Dimitri From Paris, h1/h2/g1/g2-..._repack, in 9 minutes)
   const tune = k => String(k).replace(/\|[a-h][1-9](?=[a-z])/, "|").replace(/repack$/, "");
-  const recentSong = (k, win) => ctx.played.some(x => (x.k === k || tune(x.k) === tune(k)) && now - x.at < win);
+  // (and the same title by the same artist under a longer credit: "Donna Summer feat. Brooklyn Dreams" and
+  // "Donna Summer", both "Heaven Knows", back to back in the owner's disco log, 1 Jan 15:43-15:45)
+  const heard = ctx.played.filter(x => now - x.at < 3 * H).map(x => { const t = tune(x.k), i = t.indexOf("|"); return { at: x.at, k: x.k, t, ar: t.slice(0, i), ti: t.slice(i + 1), a: x.a }; });
+  const songMemo = new Map();
+  const recentSong = (k, win) => {
+    const id = k + "@" + win; if (songMemo.has(id)) return songMemo.get(id);
+    const t = tune(k), i = t.indexOf("|"), ar = t.slice(0, i), ti = t.slice(i + 1);
+    const r = heard.some(x => now - x.at < win && (x.k === k || x.t === t || (!!ti && x.ti === ti && !!ar && !!x.ar && (x.ar.startsWith(ar) || ar.startsWith(x.ar)))));
+    songMemo.set(id, r); return r;
+  };
   const recentArtist = (a, win) => a && ctx.played.some(x => x.a === a && now - x.at < win);
+  // how many of the artist's records in the last half hour (collaborations counted with the main artist)
+  const half = heard.filter(x => now - x.at < 30 * 60e3 && x.a), countMemo = new Map();
+  const artistCount = a => { if (!a) return 0; if (!countMemo.has(a)) countMemo.set(a, half.filter(x => x.a === a || x.a.startsWith(a) || a.startsWith(x.a)).length); return countMemo.get(a); };
   const off = ctx.off || new Set();
   // a big jump (tempos over 15% apart, unrelated styles) only when nothing closer is left (owner, 22 Dec:
   // Leftfield 100 -> Hot Chip 127 BPM as the first mix, BAD); it used to be allowed once in 20 minutes
@@ -449,6 +471,10 @@ export function pick(prev, cands, ctx) {
   // before; only if none of them has anything does the full list run (owner's log, 1 Jan 02:18-02:30: 120 ->
   // 127.5, 122 -> 128, 121.9 -> 128.9, all at the first tier, when the tier had nothing nearer; pairs more than
   // 3 BPM apart 7 of 14 👎; "if he had more scope to run the same tempo for longer the mixes could improve")
+  // (an artist already heard twice in the last half hour waits for the loosest tiers: owner's disco log, 1 Jan
+  // 15:17-15:45, 11 of 23 mixes brought in a Donna Summer record, most at pick 2-3 where the 30-minute artist
+  // rule is already off. And a building set doesn't run ahead of its tempo: at most 2% over the set's tempo or
+  // 1% over the record before, so it climbs over the set, not in half an hour: 114 -> 131 by 15:43)
   // A disco set builds (owner's disco log, 1 Jan 13:06-13:31: "the tempo is going up/down too much for disco,
   // should start slow and keep building"; all three 👎 mixes went down in tempo, none of the 8 voted mixes that
   // went up was 👎). In a set whose home style builds, the first four tiers look first at records no more
@@ -463,7 +489,8 @@ export function pick(prev, cands, ctx) {
     const gapMax = tight ? Math.min(gapMax0, 0.04) : gapMax0, keyRule = keyRule0 || tight;
     const ok = pool.filter(x => !recentSong(x.k, win) && (!artistRule || !recentArtist(x.a, 30 * 60e3))
       && x.p.S >= styleMin && x.p.H >= styleMin && x.p.gap <= gapMax && (ti >= 3 || x.p.B) && (last || !x.short) && (last || !x.thin) && (last || x.p.pe <= (ti <= 2 ? 1 : ENERGY_STEP))
-      && (last || x.inB) && (last || !x.soft) && (last || !prev || x.a !== ctx.artistKey(prev)) && (!upOnly || x.c.f.bpm >= prev.f.bpm * 0.985) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
+      && (last || x.inB) && (last || !x.soft) && (last || !prev || x.a !== ctx.artistKey(prev)) && (last || artistCount(x.a) < 2)
+      && (!upOnly || (x.c.f.bpm >= prev.f.bpm * 0.985 && x.c.f.bpm <= Math.max((ctx.tempo || 0) * 1.02, prev.f.bpm * 1.01))) && (!energyRule || x.p.de <= 1) && (!keyRule || x.p.K > 0)
       && (untaggedOk || x.tagged || ctx.untagged === "play") && (!big(x) || last)
       // a pairing you clearly didn't like waits until only the loosest tiers are left
       && (ti >= 4 || x.p.L > -0.6));
