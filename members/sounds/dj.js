@@ -158,6 +158,9 @@ export const energyOf = t => t?.f?.e10 ?? byId.get(styleOf(t))?.e ?? 5;
 // scan worked out from the start of the record (seconds, + = the real beat is later). Live drums drift, so by
 // minute 3 or 4 that grid can be part of a beat out (owner, 1 Jan: the quick cuts "a little too late, dropped or
 // off the beat"). null when there's no clear, regular kick to go by
+// styles whose records are songs (radio and album versions) rather than DJ tracks with beat intros and outros
+export const SONG_STYLES = new Set(["disco", "nu-disco", "pop", "funk", "soul"]);
+
 export function kickShift(pts, at, beat, lag = 0.008) {
   if (!pts || pts.length < 40 || !(beat > 0)) return null;
   const es = pts.map(x => x[1]).sort((x, y) => x - y), hi = es[Math.floor(es.length * 0.97)], lo = es[Math.floor(es.length * 0.5)];
@@ -210,13 +213,27 @@ export function plan(A, B, opts = {}) {
   // better picked"; a drop-in never plays the two at once). Earlier (15:17-15:52) clashing-key drop-ins were 6 of
   // 12 👍, but those landed in the last seconds of the fade, so they say "(keys clash)" in the log for the votes
   // to settle it. Two records on a steady machine beat (I Feel Love, a club remix) blend like house instead
+  // Nu-disco, pop, funk and soul records (radio edits mostly) the same way when both are full songs at the join
+  // (opts.fullSongs: the old one sings to its end with no outro, the new one starts on the song, no beat-only intro):
+  // there's nothing to blend over, so a long blend plays two songs at once (owner's log, 1 Jan 19:54, Junior Senior
+  // "Move Your Feet" -> Tensnake "Coma Cat", 16 bars: "didn't blend well"; of 68 nu-disco records 38 end on the
+  // full song and 40 start on it). House and the like keep their blends: their records have DJ intros and outros
+  const songish = t => { const st = stylesOf(t); return st.length > 0 && st.every(x => SONG_STYLES.has(x)); };
+  if (opts.fullSongs && songish(A) && songish(B) && tg.gap <= 0.03 && tg.m === 1 && !(stylesOf(A).includes("disco") && stylesOf(B).includes("disco")))
+    return { ...base, type: "echo", bars: 0, drop: true, why: `two full songs, nothing to blend over: the new record drops in on the beat${ks.s === 0 ? " (keys clash)" : ""}` };
   const disco = stylesOf(A).includes("disco") && stylesOf(B).includes("disco"), bothSteady = steadyFor(A) && steadyFor(B);
-  if (disco && !bothSteady && tg.gap <= 0.03 && tg.m === 1 && (ks.s < 0.6 || opts.dropIn))
+  // Room to blend (owner's log, 1 Jan 20:00-20:10: all 12 mixes were quick cuts, "ALL ECHO OUT SO FAR?"; both 👎
+  // were into and out of Dimitri From Paris's 7-minute "Native New Yorker", a club mix with a drum intro and a
+  // stripped-down ending): when the keys fit and the new record has a beat-only intro (opts.introB, 46 of 204
+  // disco records) or the old one a stripped-down ending (opts.outroA), it's a blend, even if the old one fades
+  const room = ks.s >= 0.6 && (opts.introB || opts.outroA);
+  if (disco && !bothSteady && tg.gap <= 0.03 && tg.m === 1 && (ks.s < 0.6 || (opts.dropIn && !room)))
     return { ...base, type: "echo", bars: 0, drop: true, why: `disco: the new record drops in on the beat before the old one fades${ks.s === 0 ? " (keys clash)" : ks.s < 0.6 ? " (keys not a match)" : ""}` };
   // a drifting beat (live drums): a short, loose 8-bar blend (bass cut, filter) instead of a change with no
   // overlap at the very end of the record (owner, 21 Dec: "most of these were fade out at the very end").
   // The beat lock still pulls it together; if the beats really slide apart it echoes out early
-  if (drifts) return { ...base, type: "blend", bars: 8, move: tg.m !== 1 ? "half8" : "short8", loose: true, rate: (fa.bpm * tg.m) / fb.bpm, ease: tg.gap > 0.04, why: "a drifting beat (live drums): a short loose blend" };
+  if (drifts) return { ...base, type: "blend", bars: 8, move: tg.m !== 1 ? "half8" : "short8", loose: true, rate: (fa.bpm * tg.m) / fb.bpm, ease: tg.gap > 0.04,
+    why: disco && room ? `disco: a short blend over ${opts.introB ? "the new record's drum intro" : "the old record's stripped-down ending"}` : "a drifting beat (live drums): a short loose blend" };
   // keys that clash (21 Dec, step 3): no longer a change with no overlap. The drums carry the mix: the old
   // record's chords and vocals (mids, then highs) go first while the new one comes in on its hats alone,
   // the basses swap halfway, and only then do the new record's mids come up, so two keys never sound together

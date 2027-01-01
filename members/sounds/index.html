@@ -1933,20 +1933,27 @@ function listenKick(d0, to, ref, beat, done) {
 // page's own delay looks like for this record (the analyser runs ahead of the speakers by 40-100 ms, more than
 // the browser says); the drop is moved by the difference between the two
 const kickCal = new Map();   // track id -> offset at the start
+// (most of that offset is this browser's own delay, the same for every record: the last 20 records' offsets are
+// kept, and their middle value stands in for a record whose opening bars weren't heard, as with Hear next mix;
+// owner's log, 1 Jan 20:00-20:10: 9 of 12 drop-ins had no kick lock)
+const KICK_KEY = "deise-kick-cal";
+let kickDev = []; try { kickDev = JSON.parse(localStorage.getItem(KICK_KEY) || "[]").filter(Number.isFinite); } catch {}
+const kickDevMid = () => { if (kickDev.length < 3) return null; const s = [...kickDev].sort((x, y) => x - y); return s[s.length >> 1]; };
+function kickDevAdd(v) { if (!Number.isFinite(v)) return; kickDev = [...kickDev, v].slice(-20); try { localStorage.setItem(KICK_KEY, JSON.stringify(kickDev)); } catch {} }
 function kickCalibrate(d0, t, at0) {
   const f = t?.f; if (!f?.bpm || !mixer.on || kickCal.has(t.id) || DJ.steadyFor(t)) return;
   const bar = 240 / f.bpm, first = f.bar ?? f.beat ?? 0;
   if (at0 < first + 16 * bar || at0 > first + 17 * bar) return;
   kickCal.set(t.id, undefined);
-  listenKick(d0, first + 22 * bar, first, bar / 4, (off, gone) => { if (gone) kickCal.delete(t.id); else kickCal.set(t.id, off); });
+  listenKick(d0, first + 22 * bar, first, bar / 4, (off, gone) => { if (gone) kickCal.delete(t.id); else { kickCal.set(t.id, off); if (off != null) kickDevAdd(off); } });
 }
 function kickListen(p) {
   if (!p.lockable || p.lockJob || kickLock.pair === p.pair || !mixer.on) return;
-  const d0 = audio, t0 = trackOn(d0), cal = kickCal.get(t0?.id);
+  const d0 = audio, t0 = trackOn(d0), own = kickCal.get(t0?.id), cal = own ?? kickDevMid();
   p.lockJob = listenKick(d0, p.at - 1.8, p.at, p.barA / 4, (off, gone) => {
     if (gone || audio !== d0 || fading) { p.lockJob = null; return; }
     const sh = off == null || cal == null ? null : Math.max(-p.barA / 12, Math.min(p.barA / 12, off - cal));
-    const note = cal == null ? "" : sh == null ? ", no clear kick to lock to" : Math.abs(sh) < 0.015 ? ", on the old record's kick" : `, on the old record's kick (${Math.round(Math.abs(sh) * 1000)} ms ${sh > 0 ? "later" : "earlier"} than its grid)`;
+    const note = cal == null ? ", kick not checked (the page hasn't measured its delay yet)" : sh == null ? ", no clear kick to lock to" : Math.abs(sh) < 0.015 ? ", on the old record's kick" : `, on the old record's kick (${Math.round(Math.abs(sh) * 1000)} ms ${sh > 0 ? "later" : "earlier"} than its grid)`;
     window.__kick = { off, cal, sh };
     kickLock = { pair: p.pair, shift: sh || 0, note };
     p.at += sh || 0; p.why += note; p.lockable = false;
@@ -1961,7 +1968,27 @@ function specPlan(a, b) {
   const disco = DJ.stylesOf(a).includes("disco") && DJ.stylesOf(b).includes("disco");
   const fadesA = disco ? (waveLevel(a)(end - 15, end) ?? 1) < 0.6 : false;
   const LBd = disco ? bassLine(b) : null, coldB = !!LBd && [...Array(Math.max(1, Math.round(4 / LBd.dt)))].some((_, i) => LBd.full(i));
-  const pl = DJ.plan(a, b, { jumpOk: Date.now() - lastJumpAt >= 20 * 60e3, dropIn: disco && (fadesA || coldB) });
+  // two full songs at the join (any song style, dj.js plan): the old record has no outro and its last 8 bars are at
+  // 80% of its body or more, and the new one's first 8 bars are too (a song from the start, or a melodic intro
+  // with no room to blend: Coma Cat's first 19 s have no bass but full mids and highs)
+  const fullSongs = (() => {
+    if (!DJ.synced(fa) || !DJ.synced(fb)) return false;
+    const bA = 240 / fa.bpm, bB = 240 / fb.bpm, f0 = fb.bar ?? fb.beat ?? 0;
+    const outA = fa?.sec?.o != null && fa.sec.n - fa.sec.o >= 8;
+    const lA = waveLevel(a)(end - 8 * bA, end - 1), lB = waveLevel(b)(f0, f0 + 8 * bB);
+    return !outA && lA != null && lB != null && lA >= 0.8 && lB >= 0.8;
+  })();
+  // room to blend (3-band picture, against the middle of each record): the new record's first 8 bars are drums
+  // and bass without the song (bass at 60%+ of its body, mids under 80%), or the old record's last 16-8 bars
+  // are stripped down (mids under 80%, bass still at half or more), as on a club mix
+  let introB = false, outroA = false;
+  if (disco && DJ.synced(fa) && DJ.synced(fb)) {
+    const bA = 240 / fa.bpm, bB = 240 / fb.bpm, f0 = fb.bar ?? fb.beat ?? 0;
+    const hb = bandsAt(b, f0, f0 + 8 * bB), ta = bandsAt(a, end - 16 * bA, end - 8 * bA);
+    introB = !!hb && hb[0] >= 0.6 && hb[1] < 0.8;
+    outroA = !!ta && ta[0] >= 0.5 && ta[1] < 0.8;
+  }
+  const pl = DJ.plan(a, b, { jumpOk: Date.now() - lastJumpAt >= 20 * 60e3, dropIn: disco && (fadesA || coldB), fullSongs, introB, outroA });
   const syncA = DJ.synced(fa), barA = syncA ? 240 / fa.bpm : 2, first = syncA ? (fa.bar ?? fa.beat ?? 0) : 0;
   const barAt = n => first + n * barA;
   const sec = fa?.sec;
@@ -3219,6 +3246,16 @@ function decodeW3(w) {
   return { n, lo, mi, hi };
 }
 const w3For = t => { if (!t?.f) return null; waveFor(t); return w3s.get(songKey(t) + "|" + t.f.len) || null; };
+// a stretch of a record (s0-s1 seconds) in the 3-band picture, against the middle of the record: [bass, mids]
+// as shares of the middle's (null = no picture yet)
+function bandsAt(t, s0, s1) {
+  const w = w3For(t); if (!w?.n) return null;
+  const avg = (a, i0, i1) => { let m = 0; for (let i = i0; i < i1; i++) m += a[i]; return m / Math.max(1, i1 - i0); };
+  const n = w.n, b0 = Math.floor(n * 0.3), b1 = Math.floor(n * 0.7), bl = avg(w.lo, b0, b1), bm = avg(w.mi, b0, b1);
+  if (!(bl > 0) || !(bm > 0)) return null;
+  const i0 = Math.max(0, Math.floor(s0 * W3_FPS)), i1 = Math.min(n, Math.max(i0 + 1, Math.ceil(s1 * W3_FPS)));
+  return [avg(w.lo, i0, i1) / bl, avg(w.mi, i0, i1) / bm];
+}
 function drawWave(d, box, t) {
   const cv = box.querySelector(".strip canvas"), w = cv.clientWidth, h = cv.clientHeight;
   const wave = waveFor(t), f = t?.f, len = deckLen(d) || f?.len || 0;

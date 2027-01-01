@@ -316,4 +316,31 @@ console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
   check(DJ.kickShift(pts.map(([t]) => [t, 0.3 + 0.01 * Math.random()]), 100, beat, 0) == null, "kick finder: no kick, no answer");
 }
 
+// owner's log, 1 Jan 19:54: Move Your Feet -> Coma Cat (nu-disco, both full songs at the join), a 16-bar blend "didn't blend well"
+{
+  DJ.setStyles([{ id: "nu-disco", near: [], bpm: [115, 128], e: 7, g: "nu-disco" }, { id: "house", near: ["nu-disco"], bpm: [118, 128], e: 7, g: "house" }]);
+  const nd = (mkey, g = "Nu-Disco") => ({ id: mkey + g, name: "S", artist: "A", genres: [g], secs: 180,
+    f: { bpm: 119, bpm_conf: 0.9, bar: 1, mkey, key_conf: 0.9, e10: 6, energy: 60, steady: true, len: 180 } });
+  let p = DJ.plan(nd("8A"), nd("8B"), { fullSongs: true });
+  check(p.drop && /two full songs/.test(p.why), `nu-disco, two full songs: a drop-in (${p.type}: ${p.why})`);
+  p = DJ.plan(nd("8A"), nd("8B"), {});
+  check(p.type === "blend", `nu-disco with room to blend: a blend (${p.type})`);
+  p = DJ.plan(nd("8A", "House"), nd("8B", "House"), { fullSongs: true });
+  check(p.type === "blend", `house keeps its blends (${p.type})`);
+}
+
+// owner's log, 1 Jan 20:00-20:10: all 12 disco mixes were quick cuts; a drum intro or a stripped-down ending gives room to blend
+{
+  DJ.setStyles([{ id: "disco", near: [], bpm: [110, 130], e: 6, g: "disco" }]);
+  const dz = (mkey) => ({ id: mkey, name: "S", artist: "A", genres: ["Disco"], secs: 240, f: { bpm: 116, bpm_conf: 0.9, bar: 0.5, mkey, key_conf: 0.9, e10: 5, energy: 60, steady: false, len: 240 } });
+  let p = DJ.plan(dz("8A"), dz("8A"), { dropIn: true, introB: true });
+  check(p.type === "blend" && /drum intro/.test(p.why), `disco, the old one fades but the new one has a drum intro: a blend (${p.type}: ${p.why})`);
+  p = DJ.plan(dz("8A"), dz("8A"), { dropIn: true, outroA: true });
+  check(p.type === "blend" && /stripped-down/.test(p.why), `disco, a stripped-down ending: a blend (${p.type}: ${p.why})`);
+  p = DJ.plan(dz("8A"), dz("2A"), { dropIn: true, introB: true });
+  check(p.drop, `disco, keys clash: still a drop-in (${p.type})`);
+  p = DJ.plan(dz("8A"), dz("8A"), { dropIn: true });
+  check(p.drop, `disco, no room: a drop-in (${p.type})`);
+}
+
 process.exit(fails ? 1 : 0);
