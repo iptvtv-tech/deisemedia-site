@@ -1973,9 +1973,13 @@ function specPlan(a, b) {
     // record leaves (owner's log, 30 Dec: Dreamin' -> Stop 4 Love, 16 bars into a 24-bar thin intro: "LONG
     // BLEND AND THE BEAT FADES OUT AGAIN"). Not when you chose where it comes in (mark, hot cue, habit, drag).
     let lateIn = 0;
-    // (only on a record whose beat the scan found steady: 16 bars in, a drifting beat is off the grid; owner's
-    // log, 31 Dec 22:52: into H Foundation "Hear Dis Sound", steady false, 16 bars in: "beats clashed at the start")
-    if (!picked && DJ.synced(fb) && fb.steady !== false && !loop) {
+    // (a record whose beat the scan found drifting comes in at most 8 bars in: 16 bars in, its beat was off the
+    // grid (owner's log, 31 Dec 22:52: into H Foundation "Hear Dis Sound", steady false, 16 bars in: "beats
+    // clashed at the start"), but with no late start at all its whole intro played over the old record's end
+    // (1 Jan 02:02-02:05, into Foodsoul "Soulbeat" and Hey Baby: "lost the beat" three times; "he was starting
+    // mid intro earlier and turning up the bass on the way in"))
+    const maxLate = fb.steady !== false ? 16 : 8;
+    if (!picked && DJ.synced(fb) && !loop) {
       // where the new record's bass really comes in (its track picture: 3 slices running well up), else
       // where the scan says its intro ends (owner's logs, 31 Dec: the scan's intro end was missing or short
       // on Telephasic Workshop, Cold Earth, Running Up That Hill: the bass came in 38-63 s in, after the
@@ -1988,7 +1992,7 @@ function specPlan(a, b) {
       if (bassIn == null && fb.sec?.i > 0) bassIn = f0 + fb.sec.i * barB0;
       const late = bassIn != null ? bassIn - (startB + bars * barB0 / 2) : 0;
       if (late > 0 && bassIn < (fb.len || 999) * 0.5) {
-        const skip = Math.min(16, Math.ceil(late / barB0 / 8) * 8);
+        const skip = Math.min(maxLate, Math.ceil(late / barB0 / 8) * 8);
         startB += skip * barB0; lateIn = skip;
       }
     }
