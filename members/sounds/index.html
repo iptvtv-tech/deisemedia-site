@@ -728,7 +728,7 @@ body.djon .bar .pos #bseek,body.djon .bar .pos #bcur,body.djon .bar .pos #bdur{d
         <p>The set so far and what's coming: BPM (line) and energy (bars), the song playing now in gold.</p>
         <canvas id="mxtl" aria-label="Set timeline: tempo and energy of each song"></canvas>
         <p>Every mix the Auto DJ made, newest first. Mark the good ones 👍 and the bad ones 👎, so the DJ can be tuned from real mixes.</p>
-        <div class="mxl-tools"><button type="button" id="mxlcopy">Copy the log</button><button type="button" id="mxlclear">Clear</button><button type="button" id="mxlforget">Forget what it learned</button></div>
+        <div class="mxl-tools"><button type="button" id="mxlcopy">Copy the log</button><button type="button" id="mxlclear">Clear</button><button type="button" id="mxlforget">Forget what it learned</button><button type="button" id="mxltest" hidden title="Play a fixed run of 14 records, one mix for each of the DJ's skills; its votes don't teach the DJ">Skills test</button></div>
         <div id="mxlearnt" class="mx-learnt"></div>
         <ol id="mxll"></ol>
       </div>
@@ -1104,6 +1104,8 @@ const learner = makeLearner((() => { try { return JSON.parse(localStorage.getIte
 let learnServer = true, learnTimer = 0, learnLoaded = false;
 function learnSave() { try { localStorage.setItem(LESSON_KEY, JSON.stringify(learner.lessons.slice(-3000))); localStorage.setItem(LESSON_OUT, JSON.stringify(lessonsOut.slice(-500))); } catch {} }
 function learnAdd(x) {
+  // (the skills test run teaches the DJ nothing: its records were picked for the test, not by the DJ)
+  if (testRun && (testRun.keys.has(x.a) || testRun.keys.has(x.b))) return;
   const l = { lid: x.lid || `${x.t}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, at: Date.now(), ...x };
   learner.add(l); lessonsOut = lessonsOut.filter(y => y.lid !== l.lid); lessonsOut.push(l);
   learnSave(); plan = null; drawLearned();
@@ -1675,6 +1677,7 @@ const streamUrl = (t, deck = audio, start = 0) => `${jf.session.server}/Audio/${
 
 async function playList(list, i, keepSet = false) {
   if (!list.length) return;
+  if (testRun && list !== testRun.list) endTest();
   if (!keepSet) engine.endSet();   // an album or a list you picked isn't a DJ set
   queue = [...list]; at = -1;
   await withFacts(queue);
@@ -3860,6 +3863,49 @@ $("mxhear").addEventListener("click", () => {
   }
   seekDeck(audio, at0); lastWhy = "jumped to hear the next mix";
 });
+// ── the skills test run (owner, 1 Jan 23:21: "can we simulate a run of tracks that puts the DJ through all his skills
+// with sample tracks that are picked for the test run?"). 14 of his records in a set order, each mix a different skill,
+// every mix checked on the real records (scan facts and 3-band pictures) with the rules live on 2 Jan. Its mixes are
+// marked TEST in the log; its votes and the records' plays teach the DJ nothing and don't count for the repeat rules ──
+const SKILL_TEST = [
+  { id: "6b871dd65461c86f33fa784182b0f313", skill: "drop-in, keys clash" },                         // Donna Summer, I Feel Love
+  { id: "2f350ff049b6a71175186ca24cf39730", skill: "drop-in on the beat" },                         // The Jacksons, Can You Feel It
+  { id: "3a5da3dc99524249c0a172704454ad7a", skill: "drop-in at the new record's full beat" },      // Groove Armada, Paper Romance
+  { id: "2ef7a505459969a28aa6062695acdd24", skill: "drop-in, keys clash" },                         // Sister Sledge, Lost in Music
+  { id: "5e3a9a5f8ce183a8d542fbc2b1f64054", skill: "blend over a drum intro" },                     // Diana Ross, The Boss
+  { id: "ea97c36b49391c0aff245bf7e23d0a45", skill: "end loop (drum break looped near the end)" },   // Purple Disco Machine, Money Money
+  { id: "acde3da57a5dac99c2d6fe59998e0e8f", skill: "drop-in at the new record's full beat" },      // Alicia Bridges, I Love The Nightlife
+  { id: "c203f08206048bf344395b2d18783a28", skill: "leave at the break, looped" },                  // Madonna, Hung Up
+  { id: "cae891038372b7270006ec75d1556ef2", skill: "two full songs: drop-in" },                     // Lipps Inc, Funkytown
+  { id: "348e5ad522adfcb252ccc877421b7cb4", skill: "drums-led blend" },                             // Tensnake, I Feel You Everywhere
+  { id: "7259b89486e568d0e2349337cbeb6b00", skill: "16-bar blend" },                                // I:Cube, Disco Cubizm
+  { id: "aae9c9e2ae1bc50fea53288b5c3c5a83", skill: "32-bar long blend, bass swap" },                // Basement Jaxx, Bingo Bango
+  { id: "2cc1142d9075645cc9bb7ca067631753", skill: "echo-out" },                                    // Bob Sinclar, I Feel For You
+  { id: "1df798716aba420edd8601b7a79158bb", skill: "" }                                             // Earth, Wind & Fire, Let's Groove
+];
+let testRun = null;
+function endTest() {
+  if (!testRun) return;
+  $("keepon").checked = testRun.keepWas;
+  testRun = null;
+}
+async function startTest() {
+  const ids = SKILL_TEST.map(x => x.id);
+  let items = [];
+  try { items = (await jf.api(`/Items?${q({ userId: uid(), Ids: ids.join(","), Fields: "Genres,ProductionYear,PremiereDate", EnableUserData: "true" })}`))?.Items || []; }
+  catch (e) { return flash(`Couldn't load the test records: ${e.message}`); }
+  const byId = new Map(items.map(x => [x.Id, x])), list = ids.filter(id => byId.has(id)).map(id => track(byId.get(id)));
+  if (list.length < 2) return flash("The test records aren't in the library any more.");
+  const gone = ids.length - list.length;
+  if (testRun) endTest();
+  // (no picks after the last record: "keep going" is off for the test and back as it was after)
+  testRun = { list, ids: new Set(list.map(t => t.id)), keys: new Set(list.map(songKey)), keepWas: $("keepon").checked };
+  $("keepon").checked = false;
+  if (mixMode === "off") mixMode = "auto";
+  flash(`Skills test: ${list.length} records, ${list.length - 1} mixes, each marked TEST in this log${gone ? ` (${gone} record${gone > 1 ? "s" : ""} not found, left out)` : ""}. Hear next mix jumps to each one.`);
+  await playList(list, 0);
+}
+$("mxltest").addEventListener("click", () => { startTest(); });
 // ── the set: a timeline of tempo and energy, and a log of every Auto mix with thumbs (ideas 6 and 8) ──
 const LOG_KEY = "deise-mixlog";
 var mixLog = [];
@@ -3872,6 +3918,9 @@ function logMix(a, b, p, secs) {
     bpm: [a.f?.bpm || 0, b.f?.bpm || 0].map(v => Math.round(v * 10) / 10), key: [a.f?.mkey || "", b.f?.mkey || ""], vote: 0,
     // how hard the DJ had to look for b (0 = everything fitted ... 7 = anything at all), for reading logs
     tier: b.dj?.tier ?? null };
+  // the skills test run: which skill this mix was picked to show (the DJ's own reason follows it)
+  const ti = testRun ? SKILL_TEST.findIndex(x => x.id === a.id) : -1;
+  if (ti >= 0 && SKILL_TEST[ti + 1]?.id === b.id && testRun.ids.has(a.id)) { e.test = true; e.why = `TEST ${ti + 1} of ${SKILL_TEST.length - 1}, ${SKILL_TEST[ti].skill}: ${e.why}`; }
   mixLog.unshift(e); mixLog = mixLog.slice(0, 300);
   saveLog();
 }
@@ -3881,6 +3930,7 @@ function logNote(a, b, move, why) { if (a) logMix(a, b || a, { style: move, why 
 function saveLog() { try { localStorage.setItem(LOG_KEY, JSON.stringify(mixLog)); } catch {} if (!$("mxlog").hidden) drawLog(); }
 const MOVE_NAME = { next: "straight on", skip: "skipped", retry: "stream asked again", spec: "long blend", drums: "drums-led", short8: "short blend", half8: "half-time", echo: "echo-out", sweep: "filter sweep", breakdown: "breakdown", fade: "plain fade", cut: "cut" };
 function drawLog() {
+  $("mxltest").hidden = !data?.admin;
   $("mxll").innerHTML = mixLog.length ? mixLog.slice(0, 100).map((e, i) => `<li><span class="w">${esc(e.a)} → ${esc(e.b)}<small>${new Date(e.at).toLocaleTimeString("en-IE", { hour: "2-digit", minute: "2-digit" })} · ${esc(MOVE_NAME[e.move] || e.move)}${e.bars ? `, ${e.bars} bars` : ""} (${e.secs} s)${e.bass ? ` · bass ${esc(e.bass)}` : ""}${e.riser ? " · riser" : ""}${e.loop ? " · outro loop" : ""} · ${esc(e.bpm.join("→"))} BPM ${esc(e.key.join("→"))} · ${esc(e.why)}</small></span>
     <button type="button" data-vote="${i}" data-v="1" aria-pressed="${e.vote === 1}" aria-label="Good mix">👍</button><button type="button" data-vote="${i}" data-v="-1" aria-pressed="${e.vote === -1}" aria-label="Bad mix">👎</button>${data?.admin && e.kb && e.move !== "retry" ? `<button type="button" data-out="${i}" aria-pressed="${keptOut.has(e.kb)}" title="${keptOut.has(e.kb) ? "Kept out of DJ sets: press to let it back in" : "Keep this record out of DJ sets (the jukebox still plays it)"}" aria-label="Keep ${esc(e.b)} out of DJ sets">🚫</button>` : ""}</li>`).join("") : `<li><span class="w">No Auto mixes yet.</span></li>`;
   drawTimeline();
@@ -3923,10 +3973,10 @@ $("mxll").addEventListener("click", async e => {
   const b = e.target.closest("[data-vote]"); if (!b) return;
   const x = mixLog[+b.dataset.vote]; if (!x) return;
   x.vote = x.vote === +b.dataset.v ? 0 : +b.dataset.v; saveLog();
-  if (x.ka && x.kb) learnAdd({ lid: `vote-${x.at}`, t: "vote", a: x.ka, b: x.kb, aa: x.aa, ba: x.ba, v: x.vote });
+  if (x.ka && x.kb && !x.test) learnAdd({ lid: `vote-${x.at}`, t: "vote", a: x.ka, b: x.kb, aa: x.aa, ba: x.ba, v: x.vote });
 });
 $("mxlcopy").addEventListener("click", () => {
-  const txt = mixLog.map(e => [new Date(e.at).toISOString(), e.vote > 0 ? "GOOD" : e.vote < 0 ? "BAD" : "", e.a, e.b, e.move, e.bars, e.secs, e.bass, e.riser ? "riser" : "", e.loop ? "loop" : "", e.bpm.join("->"), e.key.join("->"), e.why, e.tier == null ? "" : `pick ${e.tier}`].join("\t")).join("\n");
+  const txt = mixLog.map(e => [new Date(e.at).toISOString(), e.vote > 0 ? "GOOD" : e.vote < 0 ? "BAD" : "", e.a, e.b, e.move, e.bars, e.secs, e.bass, e.riser ? "riser" : "", e.loop ? "loop" : "", e.bpm.join("->"), e.key.join("->"), e.why, e.tier == null ? "" : `pick ${e.tier}`, e.test ? "TEST" : ""].join("\t")).join("\n");
   navigator.clipboard?.writeText(txt).then(() => { $("mxlcopy").textContent = "Copied"; setTimeout(() => { $("mxlcopy").textContent = "Copy the log"; }, 1500); }, () => {});
 });
 let clearAsk = 0;
@@ -4223,7 +4273,7 @@ window.deiseDJ = djSurface;
 // test hook for the simulations in members/sounds/test/sim (only with ?djtest in the address)
 if (new URLSearchParams(location.search).has("djtest")) window.deiseTest = { gainFor, failNextPlay: i => { const d = decks[i]; d.play = () => { delete d.play; return Promise.reject(new DOMException("refused", "AbortError")); }; },
   // the deck asks the server again as the mix starts (the sim's server answers "not found" for it by then)
-  reloadAtPlay: i => { const d = decks[i]; d.play = () => { delete d.play; d.src = d.src; return HTMLMediaElement.prototype.play.call(d); }; }, keepOut: (k, n, on) => keepOut(k, n, on), queueIds: () => queue.map(t => t.id),
+  reloadAtPlay: i => { const d = decks[i]; d.play = () => { delete d.play; d.src = d.src; return HTMLMediaElement.prototype.play.call(d); }; }, keepOut: (k, n, on) => keepOut(k, n, on), skillTest: ids => { SKILL_TEST.splice(0, SKILL_TEST.length, ...ids.map((id, i) => ({ id, skill: i < ids.length - 1 ? `skill ${i + 1}` : "" }))); return startTest(); }, testOn: () => !!testRun, learnt: () => lessonsOut.length, playedKeys: () => playedAt.get().map(x => x.k), queueIds: () => queue.map(t => t.id),
   play: items => playList(items.map(track), 0),
   found: items => { $("view").insertAdjacentHTML("beforeend", `<div id="simfound">${trackList("found", items.map(track), true)}</div>`); },
   queue: () => queue.map(t => ({ id: t.id, tier: t.dj?.tier ?? null })), open: () => { mixMode = "auto"; openMixer(true); },
@@ -4315,7 +4365,7 @@ function playingUi() {
   for (const b of [$("kplay"), $("bplay")]) { b.textContent = on ? "⏸" : "▶"; b.setAttribute("aria-label", on ? "Pause" : "Play"); }
   if ("mediaSession" in navigator) navigator.mediaSession.playbackState = on ? "playing" : "paused";
 }
-onDeck("playing", () => { playingUi(); report("start"); if (now()) { if (history.get().slice(-1)[0] !== now().id) playedAt.add(now()); history.add(now().id); } });
+onDeck("playing", () => { playingUi(); report("start"); if (now() && !testRun?.ids.has(now().id)) { if (history.get().slice(-1)[0] !== now().id) playedAt.add(now()); history.add(now().id); } });
 onDeck("pause", () => { if (audio._seeking) return; audio._pausedAt = Date.now(); noBeat(); endFade(); playingUi(); });
 onDeck("ended", async () => {
   if (handMix()) return;
