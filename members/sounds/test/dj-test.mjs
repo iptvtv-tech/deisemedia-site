@@ -221,6 +221,27 @@ check(!DJ.steadyFor({ f: { bpm: 124, steady: false, steadyHand: true }, genres: 
     check(!out.some(t => /cosmic girl/.test(t.name)), `another side of the same tune waits (got ${out.map(t => t.name).join(", ")})`);
   }
 }
+// owner's disco log, 1 Jan 13:06-13:31: "the tempo is going up/down too much for disco, should start slow and
+// keep building"; all three 👎 mixes went down (123.8 -> 120.5, 120.5 -> 116.4). A disco set takes a record at or
+// above the one before when one fits; easing back only when nothing else does. House is left as it was.
+{
+  DJ.setStyles([{ id: "disco", near: [], bpm: [110, 130], e: 6, g: "disco" }, { id: "house", near: [], bpm: [118, 128], e: 6, g: "house" }]);
+  let u = 0;
+  const dz = (bpm, mkey, g = "Disco") => ({ id: "b" + ++u, name: "Build " + u, artist: "Build artist " + u, genres: [g], secs: 300,
+    f: { bpm, bpm_conf: 0.9, bar: 0.5, mkey, key_conf: 0.9, e10: 5, energy: 60, steady: g !== "Disco", len: 300, lufs: -12, bc: 90, bg: 3 } });
+  for (let r = 0; r < 10; r++) {
+    const s1 = newSet(0, [110, 130]); s1.target = 123.5;
+    // (on the old rule the lower record wins: nearer the set's tempo and its key fits better)
+    const g1 = djChoose([dz(121.5, "8A"), dz(124.8, "9A")], [dz(123.8, "8A")], 1, s1, { off: new Set() })[0];
+    check(g1?.f.bpm === 124.8, `a disco set builds: up rather than down (got ${g1?.f.bpm})`);
+    const s2 = newSet(0, [110, 130]); s2.target = 123.5;
+    const g2 = djChoose([dz(121.5, "8A")], [dz(123.8, "8A")], 1, s2, { off: new Set() })[0];
+    check(g2?.f.bpm === 121.5, `a disco set eases back when nothing else fits (got ${g2?.f.bpm})`);
+    const s3 = newSet(0, [118, 128]); s3.target = 123.5;
+    const g3 = djChoose([dz(122.9, "8A", "House"), dz(124.8, "3B", "House")], [dz(123.8, "8A", "House")], 1, s3, { off: new Set() })[0];
+    check(g3?.f.bpm === 122.9, `a house set is left as it was (got ${g3?.f.bpm})`);
+  }
+}
 console.log("transitions:", JSON.stringify(counts));
 console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
 process.exit(fails ? 1 : 0);
