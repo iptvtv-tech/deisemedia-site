@@ -312,6 +312,9 @@ export function bassMove({ bars = 32, move = "spec", keyKind = "", lift = 0, hal
   // (only in blends of 32 bars or more: a 16-bar energy lift gets the slow fade below. Skills test 2 Jan 00:57, I:Cube ->
   // Bingo Bango, 16 bars, bass dropped: "could have blended the swaps slower, it was going together")
   if (lift >= 2 && bars >= 32) return res(0.5, 1, "drop", "bass dropped in over a bar for the energy lift");
+  // (a 16-bar energy lift: the basses swapped over 2 bars round bar 6, as over the loop: the 8-bar slow fade came in
+  // "a bit late, worse" (skills test 2 Jan 11:33, I:Cube -> Bingo Bango); the loop mix's swap there was "great")
+  if (lift >= 2) return res(6 / Math.max(bars, 8), 2, "bar", "bass swapped over 2 bars round bar 6 for the energy lift");
   const at = s => [s - 0.05, s, s + 0.05].map(aBass), bt = s => [s - 0.05, s, s + 0.05].map(bBass);
   // "on" / "off" round a point: 2 of the 3 looks agree (one dip, a drum fill, doesn't count; owner's log,
   // 31 Dec: Make It Mine V2.5 got a "late" hand-over from one quiet moment though its bass was rolling)
