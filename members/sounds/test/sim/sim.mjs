@@ -700,6 +700,20 @@ const SCENARIOS = {
     } finally { fault.rangeHang = 0; }
     return s;
   },
+  // owner's set, 2 Jan 15:30-15:35: the next record sat at 0 s ("ready 0, net 2, nothing loaded yet") and was asked for
+  // again 4 times in 20 s without ever starting. Asked again at the same address, it stays stuck
+  async nextStuck(b) {
+    fault.stuck = new Set(["t2"]);
+    try {
+      const s = await page(b, SETS.plain);
+      await until(s, i => i.plan?.ok || i.decks.some(d => d.tid === "t2"), 15000, "the next record on a deck");
+      await sleep(2000);
+      await s.p.evaluate(() => deiseTest.hear());
+      const i1 = await until(s, i => i.at === 1 && i.decks[i.onAir].tid === "t2" && i.decks[i.onAir].pos > 2, 30000, "the stuck next record playing");
+      check(!!i1, "the stuck next record got going when asked for again", i1);
+      return s;
+    } finally { fault.stuck = new Set(); }
+  },
   // the owner's real pair: Hear next mix must give the planned move, not a plain fade
   async hearReal(b) {
     const s = await page(b, SETS.real1);

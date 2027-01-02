@@ -575,7 +575,16 @@ export function pick(prev, cands, ctx) {
   const now = ctx.at ?? Date.now();
   // (the same tune under another record's side and a "_repack" tag counts as the same song: owner's disco log,
   // 1 Jan 12:30-12:39, four "Cosmic Girl" mixes by Dimitri From Paris, h1/h2/g1/g2-..._repack, in 9 minutes)
-  const tune = k => String(k).replace(/\|[a-h][1-9](?=[a-z])/, "|").replace(/repack$/, "");
+  // (and a version word left at the end of the title, "You Make Me Feel (Mighty Real) 2007 Remix": owner's disco set,
+  // 2 Jan 15:14-15:27, three Sylvester "You Make Me Feel"s in 13 minutes, one spelled "Feal")
+  const tune = k => String(k).replace(/\|[a-h][1-9](?=[a-z])/, "|").replace(/repack$/, "").replace(/(\d{2,4})?(remix|mix|edit|version|extended|remastered|remaster|radio|single)+$/, "");
+  // one letter apart in a title of 8 or more (a misspelt tag)
+  const near1 = (p, q) => {
+    if (p === q) return true;
+    if (Math.min(p.length, q.length) < 8 || Math.abs(p.length - q.length) > 1) return false;
+    let i = 0; while (i < p.length && p[i] === q[i]) i++;
+    return p.slice(i + 1) === q.slice(i + 1) || p.slice(i + 1) === q.slice(i) || p.slice(i) === q.slice(i + 1);
+  };
   // (and the same title by the same artist under a longer credit: "Donna Summer feat. Brooklyn Dreams" and
   // "Donna Summer", both "Heaven Knows", back to back in the owner's disco log, 1 Jan 15:43-15:45)
   const heard = ctx.played.filter(x => now - x.at < 3 * H).map(x => { const t = tune(x.k), i = t.indexOf("|"); return { at: x.at, k: x.k, t, ar: t.slice(0, i), ti: t.slice(i + 1), a: x.a }; });
@@ -583,7 +592,7 @@ export function pick(prev, cands, ctx) {
   const recentSong = (k, win) => {
     const id = k + "@" + win; if (songMemo.has(id)) return songMemo.get(id);
     const t = tune(k), i = t.indexOf("|"), ar = t.slice(0, i), ti = t.slice(i + 1);
-    const r = heard.some(x => now - x.at < win && (x.k === k || x.t === t || (!!ti && x.ti === ti && !!ar && !!x.ar && (x.ar.startsWith(ar) || ar.startsWith(x.ar)))));
+    const r = heard.some(x => now - x.at < win && (x.k === k || x.t === t || (!!ti && near1(x.ti, ti) && !!ar && !!x.ar && (x.ar.startsWith(ar) || ar.startsWith(x.ar)))));
     songMemo.set(id, r); return r;
   };
   const recentArtist = (a, win) => a && ctx.played.some(x => x.a === a && now - x.at < win);

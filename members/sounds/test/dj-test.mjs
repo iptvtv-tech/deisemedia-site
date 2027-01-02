@@ -434,7 +434,22 @@ console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
   check(r2?.c.id === "clash" && r2.tier >= 6, `disco set: a clash only when nothing else is left, at the last tiers (${r2?.c.id}, tier ${r2?.tier})`);
 }
 
-process.exit(fails ? 1 : 0);
+// the same song under another version or a misspelt title isn't played again soon (owner's disco set, 2 Jan 15:14-15:27,
+// three Sylvester "You Make Me Feel"s in 13 minutes)
+{
+  DJ.setStyles([{ id: "disco", near: [], bpm: [110, 135], e: 6, g: "disco" }]);
+  const rec = (id, name, bpm = 131) => ({ id, name, artist: "Sylvester", genres: ["Disco"], secs: 240, f: { bpm, bpm_conf: 0.95, bar: 0.5, mkey: "4A", key_conf: 0.9, e10: 5, energy: 60, steady: false, len: 240 } });
+  const other = { id: "o", name: "Contact", artist: "Edwin Starr", genres: ["Disco"], secs: 240, f: { bpm: 131.4, bpm_conf: 0.95, bar: 0.5, mkey: "3A", key_conf: 0.9, e10: 5, energy: 60, steady: false, len: 240 } };
+  const key = t => `${t.artist.toLowerCase().replace(/[^a-z0-9]/g, "")}|${t.name.toLowerCase().replace(/\s*[[(].*?[\])]/g, "").replace(/[^a-z0-9]/g, "")}`;
+  const ctx = () => ({ at: 1e12, energy: 5, tempo: 131, played: [{ k: "sylvester|youmakemefeel", a: "sly", at: 1e12 - 10 * 60e3 }], songKey: key, artistKey: t => t.artist.toLowerCase(), home: ["disco"], bounds: null });
+  for (const n of ["You Make Me Feal (Mighty Real)", "You Make Me Feel (Mighty Real) 2007 Remix"]) {
+    const r = DJ.pick(other, [rec("s", n, 131.2), { ...other, id: "o2", name: "Ain't No Stoppin Us Now", artist: "McFadden & Whitehead", f: { ...other.f, bpm: 116, mkey: "9B" } }], ctx());
+    const r0 = DJ.pick(other, [rec("s", n, 131.2)], { ...ctx(), played: [] });
+    check(r0?.c.id === "s", `"${n}" is picked when nothing like it was played (${r0?.c.name})`);
+    check(r?.c.id !== "s", `"${n}" counts as the song played 10 minutes ago (${r?.c.name})`);
+  }
+}
+
 
 // disco 12-inch mixes and remixes (owner's set, 2 Jan 12:26-12:49: 6 of 7 👎 were drop-ins into or out of a 12-inch,
 // "should be more blends on remixes"; 12:53 "70s remixes work well at the right time with other remixes")
@@ -455,3 +470,6 @@ process.exit(fails ? 1 : 0);
   r = DJ.pick(dz("Ladies Night", "9A"), [dz("Handsome Man (Larry Levan Remix)", "9A", 118.3), dz("Rock With You", "9A", 118.6)], ctx());
   check(r?.c.name === "Rock With You", `disco set: an original after an original when both fit (${r?.c.name})`);
 }
+
+console.log(fails ? `${fails} rule(s) broken in all` : "all checks kept");
+process.exit(fails ? 1 : 0);

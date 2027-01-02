@@ -2423,13 +2423,16 @@ const dur = (d = audio) => (isFinite(d.duration) && d.duration > 0) ? (+d.datase
 const deckLen = d => (isFinite(d.duration) && d.duration > 0) ? d.duration : (trackOn(d)?.secs || 0);
 const live = (d = audio) => !(isFinite(d.duration) && d.duration > 0);
 const pos = (d = audio) => (+d.dataset.off || 0) + (d.currentTime || 0);
-function loadDeck(d, t, start = 0) {
+// (fresh: a retry asks with a new address. The same address joins the browser's stuck request for it, so quick
+// retries never cleared a record sitting at 0 s: owner's set, 2 Jan 15:30-15:35, Heaven Knows asked 4 times and
+// Lost In Music 4 times in 20 s, all "ready 0, net 2, nothing loaded yet")
+function loadDeck(d, t, start = 0, fresh = false) {
   if (realMeters || hooked.has(d) || phoneBlend) d.crossOrigin = "anonymous"; else d.removeAttribute("crossorigin");
   if (phoneBlend) phoneHook();
   d.dataset.tid = t.id; d._t = t;
   d.dataset.off = String(start);
   d.defaultPlaybackRate = 1; d.playbackRate = 1; delete d.dataset.hand;
-  d.src = streamUrl(t, d, start);
+  d.src = streamUrl(t, d, start) + (fresh ? `&Try=${Date.now().toString(36)}` : "");
   // (the record's loudness on its GAIN knob as it loads: the set's first record was never evened out)
   if (djOn()) autoGain(d);
 }
@@ -3890,6 +3893,15 @@ $("mxhear").addEventListener("click", () => {
     return;
   }
   seekDeck(audio, at0); lastWhy = "jumped to hear the next mix";
+  // the next record's deck checked 4 s after the jump: one still with nothing loaded is asked for again at a fresh
+  // address before the mix comes (owner, 2 Jan 15:53: "it was me pressing the hear next mix button", every stall that
+  // day was the next record sitting at 0 s after a jump; none in the 15:38-15:52 run left alone)
+  const d = other(), t = trackOn(d);
+  if (t) setTimeout(() => {
+    if (d === audio || d.dataset.tid !== t.id || d.readyState > 0 || !d.getAttribute("src") || fading) return;
+    logNote(t, null, "retry", `the next record had nothing loaded 4 s after Hear next mix (${deckState(d)}); asked again`);
+    loadDeck(d, t, 0, true); d.load();
+  }, 4000);
 });
 // ── the skills test run (owner, 1 Jan 23:21: "can we simulate a run of tracks that puts the DJ through all his skills
 // with sample tracks that are picked for the test run?"). 14 of his records in a set order, each mix a different skill,
@@ -4433,7 +4445,7 @@ function retryLoad(d, quiet = false) {
   d._seeking = true;
   setTimeout(() => {
     if (d.dataset.tid !== t.id) return;
-    loadDeck(d, t, Math.max(0, at0));
+    loadDeck(d, t, Math.max(0, at0), true);
     d.preservesPitch = true; d.playbackRate = d.defaultPlaybackRate = rate; if (hand) d.dataset.hand = hand;
     if (was) d.play().catch(() => {});
     d.addEventListener("playing", () => { d._seeking = false; }, { once: true });
@@ -4453,7 +4465,7 @@ setInterval(() => {
     if (on && d === fading?.to && !fading.manual && d.paused && d.getAttribute("src") && !d.ended && !d._seeking) {
       d._mixPaused = (d._mixPaused || 0) + 1;
       if (d._mixPaused === 2) { logNote(trackOn(d), null, "retry", `the next record sat still in the mix (${deckState(d)}); started again`); d.play().catch(() => {}); }
-      else if (d._mixPaused === 4) { logNote(trackOn(d), null, "retry", `the next record still wouldn't play (${deckState(d)}); asked again`); const t = trackOn(d), r = d.playbackRate; loadDeck(d, t, Math.max(0, pos(d))); d.preservesPitch = true; d.playbackRate = r; d.play().catch(() => {}); }
+      else if (d._mixPaused === 4) { logNote(trackOn(d), null, "retry", `the next record still wouldn't play (${deckState(d)}); asked again`); const t = trackOn(d), r = d.playbackRate; loadDeck(d, t, Math.max(0, pos(d)), true); d.preservesPitch = true; d.playbackRate = r; d.play().catch(() => {}); }
       continue;
     }
     d._mixPaused = 0;
