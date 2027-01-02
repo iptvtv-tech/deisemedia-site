@@ -7,7 +7,8 @@ t({ bars: 32, dropsB: [0.1, 0.95], aBass: () => true, bBass: () => true }, "slow
 t({ bars: 32, aBass: s => s < 0.58, bBass: () => true }, "slow", 0.5, 8);     // the old bass stops before bar 20: in the middle as before
 t({ bars: 16, dropsB: [0.4, 0.55] }, "drop", 0.55);                          // the drop nearest the middle
 t({ bars: 32, aBass: s => s < 0.4, bBass: () => true }, "gone", 0.5);        // old bass already stopped
-t({ bars: 16, lift: 2 }, "drop", 0.5);                                       // energy lift
+t({ bars: 16, lift: 2 }, "bar", 0.375, 2);
+t({ bars: 32, lift: 2 }, "drop", 0.5);                                       // energy lift
 t({ bars: 16, move: "drums", dropsB: [0.5] }, "bar", 0.5, 1);                // key clash: quick swap on one bar
 t({ bars: 8, keyKind: "lift" }, "bar", 0.5, 1);
 t({ bars: 16, aBass: () => true, bBass: () => null }, "even", 0.5, 4);       // bass not known for the new record
