@@ -30,6 +30,7 @@ const SETS = {
   discoBlend: [mk(54, { secs: 200, genre: "Disco" }), mk(55, { secs: 200, genre: "Disco", steady: false, brk: [0, 8] }), mk(56, { genre: "Disco" })],
   // a 5-minute disco record with a drum break at bars 70-74 (about 2:12 in, 44% of the way): skill 2 leaves there
   discoLeave: [mk(57, { secs: 300, genre: "Disco", steady: false, brk: [70, 4] }), mk(58, { secs: 150, genre: "Disco", steady: false, key: "9A" }), mk(59, { genre: "Disco" })],
+  discoLoopEnd: [mk(61, { secs: 140, genre: "Disco", steady: false, drift: LOOP_DRIFT, brk: [60, 4] }), mk(62, { secs: 150, genre: "Disco", steady: false, key: "9A" }), mk(63, { genre: "Disco" })],
   discoLoop: [mk(51, { secs: 150, genre: "Disco", steady: false, drift: LOOP_DRIFT, brk: [60, 4] }), mk(52, { secs: 150, genre: "Disco", steady: false, key: "9A" }), mk(53, { genre: "Disco" })],
   // a live drummer a touch slower than the scan's tempo (own ids: the server makes each id's audio once)
   discoKick: [mk(41, { secs: 150, genre: "Disco", fade: 24, steady: false, drift: 127.9 / 128 }), mk(42, { secs: 150, genre: "Disco", steady: false }), mk(43, { genre: "Disco" })],
@@ -254,6 +255,17 @@ const SCENARIOS = {
     check(gaps.length >= 10 && worst < 0.015, `the loop keeps the beat: ${gaps.length} beats, worst ${Math.round(worst * 1000)} ms off ${Math.round(beat * 1000)} ms (the kick band sampled every 5 ms)`, i2);
     const i3 = await until(s, i => !i.fading && i.lastMove, 30000, "the mix done");
     check(!/drifted apart/.test(i3.lastWhy || "") && !(await s.p.evaluate(s0 => deiseTest.looping(s0), i0.onAir)), `the mix finishes on the beat and the loop stops (${i3.lastWhy})`, i3);
+    return s;
+  },
+  // a break too near the end for 16 bars (skills test 2 Jan 10:55, Money Money faded out, "the plan ran past the end of
+  // this copy"): an 8-bar mix over the loop, not a fade
+  async discoLoopEnd(b) {
+    const s = await page(b, SETS.discoLoopEnd, { w3: true });
+    const i0 = await until(s, i => i.plan?.ok && /drum break looped/.test(i.plan.why || ""), 20000, "a loop plan");
+    check(i0.plan.bars === 8 && i0.plan.at + i0.plan.len <= 140 + 1, `8 bars over the loop, ending by the record's end (at ${i0.plan.at.toFixed(2)}, ${i0.plan.bars} bars)`, i0);
+    await s.p.evaluate(([d, x]) => deiseTest.seek(d, x), [i0.onAir, FIRST + 57 * BAR]);
+    const i2 = await until(s, i => i.fading, 30000, "the mix over the loop");
+    check(i2.lastMove !== "fade" && !/ran past the end/.test(i2.lastWhy || ""), `a mix over the loop, not a fade (${i2.lastMove}: ${i2.plan?.why || i2.lastWhy})`, i2);
     return s;
   },
   // disco skill 2 (owner 1 Jan 22:19, "more scope on creating a loop"): a break partway through a long record, 2 minutes

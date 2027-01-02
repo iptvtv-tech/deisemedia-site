@@ -2086,10 +2086,12 @@ function specPlan(a, b) {
     if (loopJob.pair !== pair) loopJob = { pair, spot: breakA };
     // (16 bars over the loop, the basses swapped over 2 bars from bar 6: skills test 2 Jan 00:51, "could have blended
     // longer with the bass switch earlier")
-    const bars = pl.bars || 16, lenA = bars * barA;
-    const bass = { at: 6 / bars, bars: 2, kind: "bar", why: "bass swapped over 2 bars from bar 6, over the loop" };
+    // (8 bars, the bass from bar 3, when the break is too near the end for 16: skills test 2 Jan 10:55, Money Money's
+    // break 14 bars from its end, the 16-bar plan ran past the end of the record and it faded out instead)
+    const atL = barAt(breakA.at), early = end - atL > 60, at1 = loopJob.when ? loopJob.at : atL;
+    const bars = at1 + (pl.bars || 16) * barA <= end + 1 ? (pl.bars || 16) : 8, lenA = bars * barA;
+    const bass = { at: 6 / 16, bars: 2, kind: "bar", why: `bass swapped over 2 bars from bar ${bars === 16 ? 6 : 3}, over the loop` };
     // (a break well before the end: the DJ leaves the record there, and says where)
-    const atL = barAt(breakA.at), early = end - atL > 60;
     const pw = early ? pl.why.replace("disco: the old record's drum break looped", `disco: leaving at the old record's break (${mins(atL)} of ${mins(end)}), looped`) : pl.why;
     Object.assign(plan, { ok: true, spec: { ...pl, why: pw }, at: loopJob.when ? loopJob.at : atL, barA, end, len: lenA, bars, startB, rate: pl.rate, style: "short8", ease: 0,
       why: loopWhy(loopJob, pw), bass, riser: null, loop: null, over: 0, cap: loopJob, first, pair });
@@ -2331,7 +2333,9 @@ function specTick(p, at0) {
   const d = audio;
   if (!p.nolap && !p.waited && at0 >= p.at - 2 * p.barA && at0 < p.at) {
     const o = other(), ready = o.dataset.tid === queue[at + 1]?.id && (live(o) || o.readyState >= 3);
-    if (!ready) {
+    // (not ready yet: wait while it still can, until just over a bar before the change; skills test 2 Jan 11:01,
+    // Fiesta Mágica -> Stop 4 Love, an echo-out "next record still loading" with 2 bars still to go)
+    if (!ready && at0 >= p.at - 1.25 * p.barA) {
       p.waited = true;
       if (p.at + 16 * p.barA + p.len - (p.over || 0) <= p.end) { p.at += 16 * p.barA; lastWhy = "next record still loading: one more phrase"; }
       else Object.assign(p, { nolap: "echo", pre: p.barA, len: 0, bars: 0, rate: 1, style: "cut", why: "next record still loading" });
