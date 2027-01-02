@@ -2659,7 +2659,7 @@ function blendTo(i, secs, p = null, fromStart = false, manual = false) {
   });
 }
 // a deck's state in a few words, for the log
-const deckState = d => `ready ${d.readyState}, net ${d.networkState}, ${d.paused ? "paused" : "playing"} at ${Math.round((d.currentTime || 0) * 10) / 10} s${d.error ? `, error ${d.error.code}` : ""}${d._seeking ? ", moving" : ""}${live(d) ? ", converted stream" : ""}`;
+const deckState = d => `ready ${d.readyState}, net ${d.networkState}, ${d.paused ? "paused" : "playing"} at ${Math.round((d.currentTime || 0) * 10) / 10} s${d.error ? `, error ${d.error.code}` : ""}${d._seeking ? ", moving" : ""}${d.readyState === 0 ? ", nothing loaded yet" : live(d) ? ", converted stream" : ""}`;
 async function goTo(i, how = "jump") {
   if (!jf.ok || i < 0 || i >= queue.length) return;
   // Manual DJ: "play this" puts the record on a free deck; you start it yourself
@@ -4458,7 +4458,10 @@ setInterval(() => {
     // is when I use hear next mix or skip forward halfway through the track"; the jump's new request can
     // wait behind the other streams to the same server)
     const jumped = Date.now() - (d._jumpAt || 0) < 20000;
-    if (Date.now() - d._still.t < (jumped ? 3000 : 10000)) continue;
+    // (and the incoming record of a mix, or one that has nothing loaded yet: 3 s too. Owner's set, 2 Jan 12:22,
+    // Forget Me Nots -> Heart Of Glass "stalled again": 12 s of the new record sitting at 0 s before it was asked again)
+    const fresh = d === fading?.to || d.readyState === 0;
+    if (Date.now() - d._still.t < (jumped || fresh ? 3000 : 10000)) continue;
     d._still = null;
     const t = trackOn(d); if (!t) continue;
     // a record that never got going (still at the start after two tries, owner's log 22 Dec: Bee Gees stuck
