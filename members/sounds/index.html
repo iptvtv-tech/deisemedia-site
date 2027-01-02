@@ -3870,7 +3870,11 @@ document.querySelectorAll("#mixer [data-jump]").forEach(b => b.addEventListener(
 // Hear next mix (idea 7): jump the playing record to 8 seconds before the planned mix
 $("mxhear").addEventListener("click", () => {
   const p = beatPlan(); if (!p || fading) return;
-  const at0 = p.at - (p.pre || 0) - 8;
+  let at0 = p.at - (p.pre || 0) - 8;
+  // (a loop mix: from before the bars to keep, with a second to spare. 8 s was past them below 120 BPM, where those
+  // bars start more than 8 s before the mix: owner's set, 2 Jan 11:48 and 11:53, "short blend at the old record's drum
+  // break, with no loop (the record was moved past its break)", "could have been smoother")
+  if (p.cap?.spot && !p.cap.when && p.barA) at0 = Math.min(at0, p.first + (p.cap.spot.k - 1) * p.barA - 1);
   if (!(at0 > pos())) return;
   // a record the server converts as it plays can only be moved by asking for a new stream, and that
   // jump near the end has ended the record early (owner's log, 31 Dec: skipped, then a plain fade; the
