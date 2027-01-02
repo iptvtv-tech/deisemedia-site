@@ -36,7 +36,9 @@ export function makeWav({ bpm, secs, first = 0.5, pitch = 220, brk = null }) {
 //   (as the real Jellyfin does)
 //   fault.guess = true: a converted stream claims the whole song's length (a phone guessing it), even part-way in
 //   fault.stall = n: the next n converted streams send a second of sound, then nothing more (connection left open)
-export const fault = { fail: 0, cut: 0, slow: 0, slowAll: 0, whole: false, guess: false, stall: 0, gone: new Set(), missing: new Set(), rangeHang: 0 };
+export const fault = { fail: 0, cut: 0, slow: 0, slowAll: 0, whole: false, guess: false, stall: 0, gone: new Set(), missing: new Set(), rangeHang: 0, stuck: new Set() };
+//   fault.stuck = ids: every request for them that the page has asked before (the same address) gets no answer,
+//   as a browser keeps a stuck request for an address and hands it to the next load of it (owner's set, 2 Jan 15:30-15:35)
 export function startServer({ port = 8765, tracks }) {
   const wavs = new Map(tracks.map(t => [t.Id, makeWav(t.audio)]));
   const live = new Set(tracks.filter(t => t.audio.live).map(t => t.Id)), mp3s = new Map();
@@ -75,6 +77,7 @@ export function startServer({ port = 8765, tracks }) {
           const tick = () => { if (res.destroyed) return; if (cut && Date.now() > cut) return res.destroy(); if (stall && i >= step) return; if (i >= mp3.length) return res.end(); res.write(mp3.subarray(i, i + step)); i += step; setTimeout(tick, 250); };
           return tick();
         }
+        if (fault.stuck.has(decodeURIComponent(m[1])) && !u.searchParams.get("Try")) return;
         const r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || "");
         const h = { "Content-Type": "audio/wav", "Accept-Ranges": "bytes", "Access-Control-Allow-Origin": "*" };
         if (!r) { res.writeHead(200, { ...h, "Content-Length": buf.length }); return res.end(buf); }
