@@ -229,7 +229,9 @@ export function plan(A, B, opts = {}) {
   // stripped-down ending): when the keys fit and the new record has a beat-only intro (opts.introB, 46 of 204
   // disco records) or the old one a stripped-down ending (opts.outroA), it's a blend, even if the old one fades
   // (both beats clear: Too Hot Ta Trot, 0.56, got a drum-intro blend that clashed, 1 Jan 23:06)
-  const room = ks.s >= 0.6 && (opts.introB || opts.outroA) && (fa?.bpm_conf ?? 1) >= 0.9 && (fb?.bpm_conf ?? 1) >= 0.9;
+  // (and the old record on a steady beat: a live drummer drifts against the new record's drums, even started on its
+  // kick. Skills test, 2 Jan 00:06, The Boss -> Money Money (Cube Guys remix) over its drum intro, 👎)
+  const room = ks.s >= 0.6 && (opts.introB || opts.outroA) && (fa?.bpm_conf ?? 1) >= 0.9 && (fb?.bpm_conf ?? 1) >= 0.9 && steadyFor(A);
   // Disco next to soul, funk, pop or nu-disco counts too (owner's log, 1 Jan 20:29-20:52, both 👎 were such pairs:
   // Bee Gees "Tragedy" -> Stevie Wonder "Another Star", a 16-bar key-lift blend 3.04% apart; Detroit Emeralds ->
   // Dimitri's "Cosmic Girl", a loose blend of a live drummer into a club mix; all 8 drop-ins 👍). A live drummer the
@@ -262,11 +264,10 @@ export function plan(A, B, opts = {}) {
   // keys that clash (21 Dec, step 3): no longer a change with no overlap. The drums carry the mix: the old
   // record's chords and vocals (mids, then highs) go first while the new one comes in on its hats alone,
   // the basses swap halfway, and only then do the new record's mids come up, so two keys never sound together
-  if (ks.s === 0) {
-    const fl = isFloor(A) && isFloor(B);
-    if (tg.m !== 1 || opts.lowPower) return nolap("the keys clash");
-    return { ...base, type: "blend", bars: fl ? 16 : 8, move: "drums", rate: (fa.bpm * tg.m) / fb.bpm, ease: tg.gap > 0.04, why: "the keys clash: the drums carry the mix" };
-  }
+  // (retired 2 Jan: drums-led mixes were 👍 about 1 time in 11 in the owner's logs since 31 Dec, "killed the mid range",
+  // "sound clashed", and the skills test's Tensnake -> I:Cube 👎. Clashing keys get no overlap now: an echo-out or a filter
+  // sweep at the end of the old record, so two keys never sound together)
+  if (ks.s === 0) return nolap("the keys clash");
   // (20 Dec review: the old rules sent half of all dance pairs to 8 bars. Now a key that isn't known
   // yet is a normal blend, an energy lift keeps 16 bars, and two dance-floor records never go under 16)
   const floor = isFloor(A) && isFloor(B);

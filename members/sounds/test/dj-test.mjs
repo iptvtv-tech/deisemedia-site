@@ -91,8 +91,8 @@ for (let run = 0; run < 1000; run++) {
         if (p.loose) { check(!(DJ.steadyFor(seq[i - 1]) && DJ.steadyFor(t)) && p.bars === 8 && p.gap <= 0.08, "a loose blend: drifting beats only, 8 bars, within 8%"); continue; }
         check(DJ.steadyFor(seq[i - 1]) && DJ.steadyFor(t), "blend with a drifting beat");
         check(p.gap <= 0.08, "blend over 8% apart");
-        check(p.key.s > 0 || p.move === "drums", "a blend with clashing keys must be drums-led");
-        if (p.move === "drums") check(p.key.s === 0 && p.m === 1 && p.bars === (DJ.isFloor(seq[i - 1]) && DJ.isFloor(t) ? 16 : 8), "drums-led: clashing keys only, 16 bars for dance records, else 8");
+        // (drums-led retired 2 Jan: clashing keys never blend)
+        check(p.key.s > 0, "no blend with clashing keys");
         if (p.gap > 0.04) check(p.bars <= 16, "4-8% gap must be 16 bars or less");
         const floor = DJ.isFloor(seq[i - 1]) && DJ.isFloor(t);
         if (p.key.s < 0.85 && p.key.kind !== "unknown" && p.move !== "drums") check(p.bars <= 16, "known key score under 0.85 must be 16 bars or less");
@@ -107,7 +107,7 @@ for (let run = 0; run < 1000; run++) {
         check(p.type !== "cut", "no hard cuts");
         // (a disco drop-in on two drifting disco records is its own reason: owner, 1 Jan 14:40 and 19:17)
         // (and a drifting beat more than 4% apart: 1 Jan 23:15, "lost the beat in the blend")
-        check(p.drop || (p.key.s === 0 && p.m !== 1) || p.gap > 0.08 || p.style === 0 || (p.gap > 0.04 && /drifting beat/.test(p.why)), "no-overlap transition without a reason");
+        check(p.drop || p.key.s === 0 || p.gap > 0.08 || p.style === 0 || (p.gap > 0.04 && /drifting beat/.test(p.why)), "no-overlap transition without a reason");
       }
     }
   }
@@ -298,8 +298,11 @@ console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
     f: { bpm, bpm_conf: 0.9, bar: 0.5, mkey, key_conf: 0.9, e10: 5, energy: 60, steady, len: 240 } });
   let p = DJ.plan(dz("8A"), dz("2A"), {});
   check(p.drop && /\(keys clash\)/.test(p.why), `disco, keys clash: a drop-in marked in the log (${p.type}: ${p.why})`);
-  p = DJ.plan(dz("8A"), dz("9A"), { introB: true });
+  p = DJ.plan(dz("8A", true), dz("9A"), { introB: true });
   check(!p.drop && p.move === "short8", `disco, keys fit, a beat intro and no fade: the short blend (${p.type} ${p.move})`);
+  // (from a live drummer: a drop-in, not a blend over the drum intro; skills test 2 Jan 00:06, The Boss -> Money Money)
+  p = DJ.plan(dz("8A"), dz("9A"), { introB: true });
+  check(p.drop, `disco, a drum intro but the old record on live drums: a drop-in (${p.type} ${p.move})`);
   // (no room to blend and no fade: a drop-in now, where it was a loose blend of two songs; owner's log 1 Jan 20:37,
   // Feel The Need In Me -> Cosmic Girl 👎)
   p = DJ.plan(dz("8A"), dz("9A"), {});
@@ -338,10 +341,10 @@ console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
 // owner's log, 1 Jan 20:00-20:10: all 12 disco mixes were quick cuts; a drum intro or a stripped-down ending gives room to blend
 {
   DJ.setStyles([{ id: "disco", near: [], bpm: [110, 130], e: 6, g: "disco" }]);
-  const dz = (mkey) => ({ id: mkey, name: "S", artist: "A", genres: ["Disco"], secs: 240, f: { bpm: 116, bpm_conf: 0.9, bar: 0.5, mkey, key_conf: 0.9, e10: 5, energy: 60, steady: false, len: 240 } });
-  let p = DJ.plan(dz("8A"), dz("8A"), { dropIn: true, introB: true });
+  const dz = (mkey, steady = false) => ({ id: mkey + steady, name: "S", artist: "A", genres: ["Disco"], secs: 240, f: { bpm: 116, bpm_conf: 0.9, bar: 0.5, mkey, key_conf: 0.9, e10: 5, energy: 60, steady, len: 240 } });
+  let p = DJ.plan(dz("8A", true), dz("8A"), { dropIn: true, introB: true });
   check(p.type === "blend" && /drum intro/.test(p.why), `disco, the old one fades but the new one has a drum intro: a blend (${p.type}: ${p.why})`);
-  p = DJ.plan(dz("8A"), dz("8A"), { dropIn: true, outroA: true });
+  p = DJ.plan(dz("8A", true), dz("8A"), { dropIn: true, outroA: true });
   check(p.type === "blend" && /stripped-down/.test(p.why), `disco, a stripped-down ending: a blend (${p.type}: ${p.why})`);
   p = DJ.plan(dz("8A"), dz("2A"), { dropIn: true, introB: true });
   check(p.drop, `disco, keys clash: still a drop-in (${p.type})`);
@@ -376,7 +379,7 @@ console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
   check(p.move === "loop" && p.bars === 8 && /drum break looped \(2 bars\)/.test(p.why), `a drum break near the end: looped (${p.type} ${p.move}: ${p.why})`);
   p = DJ.plan(t("Disco", "8A", 120, false), t("Disco", "2A", 121, false), { breakA: brk });
   check(p.drop, `keys clash: no loop, a drop-in (${p.move})`);
-  p = DJ.plan(t("Disco", "8A", 120, false), t("Disco", "9A", 121, false), { breakA: brk, introB: true });
+  p = DJ.plan(t("Disco", "8A", 120, true, 0.95), t("Disco", "9A", 121, false), { breakA: brk, introB: true });
   check(p.move !== "loop" && /drum intro/.test(p.why), `a drum intro on the new record still wins (${p.move}: ${p.why})`);
   // where to loop: the last stripped stretch of 2+ bars in range
   const L = Array(100).fill(1), M = Array(100).fill(1);

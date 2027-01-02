@@ -1671,7 +1671,10 @@ const now = () => queue[at];
 const streamUrl = (t, deck = audio, start = 0) => `${jf.session.server}/Audio/${encodeURIComponent(t.id)}/universal?${q({
   ...(start > 0 ? { StartTimeTicks: String(Math.floor(start * 1e7)) } : {}),
   // each deck its own device id, so loading the next song never stops the one that's playing
-  UserId: uid(), DeviceId: jf.deviceId() + (deck === decks[1] ? "-b" : ""), MaxStreamingBitrate: "320000",
+  // (400k, not 320k: Jellyfin reads a 320k MP3 as 321-333k, so at 320k about half the library was converted as it
+  // played, a stream with no length, and the drum-break loops and Hear next mix's jumps are off on those. Skills test,
+  // 2 Jan 00:07: Money Money (322k) never looped, Hung Up (160k) did. Same bitrate either way; FLACs are still converted)
+  UserId: uid(), DeviceId: jf.deviceId() + (deck === decks[1] ? "-b" : ""), MaxStreamingBitrate: "400000",
   Container: "opus,webm|opus,mp3,aac,m4a|aac,m4b|aac,flac,webma,webm|webma,wav,ogg",
   TranscodingContainer: "mp3", TranscodingProtocol: "http", AudioCodec: "mp3", ApiKey: jf.session.token })}`;
 
@@ -3867,21 +3870,32 @@ $("mxhear").addEventListener("click", () => {
 // with sample tracks that are picked for the test run?"). 14 of his records in a set order, each mix a different skill,
 // every mix checked on the real records (scan facts and 3-band pictures) with the rules live on 2 Jan. Its mixes are
 // marked TEST in the log; its votes and the records' plays teach the DJ nothing and don't count for the repeat rules ──
+// (second version, owner's votes 2 Jan 00:01-00:16: the 7 good pairs kept, the 6 bad ones replaced by fairer pairs, mostly
+// two classics; the test is pairs now, with a "link" mix between them that isn't part of the test)
 const SKILL_TEST = [
-  { id: "6b871dd65461c86f33fa784182b0f313", skill: "drop-in, keys clash" },                         // Donna Summer, I Feel Love
-  { id: "2f350ff049b6a71175186ca24cf39730", skill: "drop-in on the beat" },                         // The Jacksons, Can You Feel It
-  { id: "3a5da3dc99524249c0a172704454ad7a", skill: "drop-in at the new record's full beat" },      // Groove Armada, Paper Romance
-  { id: "2ef7a505459969a28aa6062695acdd24", skill: "drop-in, keys clash" },                         // Sister Sledge, Lost in Music
-  { id: "5e3a9a5f8ce183a8d542fbc2b1f64054", skill: "blend over a drum intro" },                     // Diana Ross, The Boss
-  { id: "ea97c36b49391c0aff245bf7e23d0a45", skill: "end loop (drum break looped near the end)" },   // Purple Disco Machine, Money Money
-  { id: "acde3da57a5dac99c2d6fe59998e0e8f", skill: "drop-in at the new record's full beat" },      // Alicia Bridges, I Love The Nightlife
-  { id: "c203f08206048bf344395b2d18783a28", skill: "leave at the break, looped" },                  // Madonna, Hung Up
-  { id: "cae891038372b7270006ec75d1556ef2", skill: "two full songs: drop-in" },                     // Lipps Inc, Funkytown
-  { id: "348e5ad522adfcb252ccc877421b7cb4", skill: "drums-led blend" },                             // Tensnake, I Feel You Everywhere
-  { id: "7259b89486e568d0e2349337cbeb6b00", skill: "16-bar blend" },                                // I:Cube, Disco Cubizm
-  { id: "aae9c9e2ae1bc50fea53288b5c3c5a83", skill: "32-bar long blend, bass swap" },                // Basement Jaxx, Bingo Bango
-  { id: "2cc1142d9075645cc9bb7ca067631753", skill: "echo-out" },                                    // Bob Sinclar, I Feel For You
-  { id: "1df798716aba420edd8601b7a79158bb", skill: "" }                                             // Earth, Wind & Fire, Let's Groove
+  { id: "6b871dd65461c86f33fa784182b0f313", skill: "drop-in, keys clash" },                          // Donna Summer, I Feel Love
+  { id: "2f350ff049b6a71175186ca24cf39730", skill: null },                                           // The Jacksons, Can You Feel It
+  { id: "aa4a5d750bdc54c86369bb5522fd51c7", skill: "drop-in on the beat, on the old record's kick" }, // Sister Sledge, We Are Family (12")
+  { id: "78638774aa63ace810108a7ca39e1835", skill: null },                                           // Donna Summer, Walk Away
+  { id: "3a5da3dc99524249c0a172704454ad7a", skill: "drop-in at the new record's full beat" },       // Groove Armada, Paper Romance
+  { id: "2ef7a505459969a28aa6062695acdd24", skill: null },                                           // Sister Sledge, Lost in Music
+  { id: "9269ba73d3b7ee52807e5581eee7c674", skill: "drop-in, keys clash" },                          // Gloria Gaynor, I Will Survive
+  { id: "a3104fb0f26bc73a5d2e2c5a611ee023", skill: null },                                           // Blondie, Heart of Glass
+  { id: "3b7f5a5f52d4e1e3ef0c40b69aec857a", skill: "blend over a drum intro" },                      // Donna Summer, Supernatural Love
+  { id: "fea53ebd1f395e0e933dc0d35158f3eb", skill: null },                                           // Michael Jackson, Don't Stop 'Til You Get Enough
+  { id: "ea97c36b49391c0aff245bf7e23d0a45", skill: "end loop (drum break looped near the end)" },    // Purple Disco Machine, Money Money
+  { id: "acde3da57a5dac99c2d6fe59998e0e8f", skill: "drop-in at the new record's full beat" },       // Alicia Bridges, I Love The Nightlife
+  { id: "c203f08206048bf344395b2d18783a28", skill: "leave at the break, looped" },                   // Madonna, Hung Up
+  { id: "cae891038372b7270006ec75d1556ef2", skill: null },                                           // Lipps Inc, Funkytown
+  { id: "d14695699812452f630379088578827f", skill: "two full songs: drop-in" },                      // Kylie Minogue, Can't Get You Out Of My Head
+  { id: "9585a1ecb0dfb428932b12073a32374c", skill: null },                                           // Tensnake, Fiesta Mágica
+  { id: "c3748e1c875a39241ca777a5cd81a088", skill: "keys clash: no overlap (echo or filter sweep)" }, // Basement Jaxx, Stop 4 Love
+  { id: "4a5f9f6d4821fda7a5f9388e722192d3", skill: null },                                           // Le Knight Club, Boogie Shell
+  { id: "7259b89486e568d0e2349337cbeb6b00", skill: "16-bar blend" },                                 // I:Cube, Disco Cubizm
+  { id: "aae9c9e2ae1bc50fea53288b5c3c5a83", skill: "long blend, fitted to the intro and outro" },    // Basement Jaxx, Bingo Bango
+  { id: "2cc1142d9075645cc9bb7ca067631753", skill: null },                                           // Bob Sinclar, I Feel For You
+  { id: "00d058c0ddd7adc0caa1a3a5e27e227a", skill: "tempos 5% apart: no overlap (echo or filter sweep)" }, // Tavares, It Only Takes A Minute
+  { id: "a5ac8490b54ff52c7e7a7224a9794cb9", skill: null }                                            // The Emotions, Best Of My Love
 ];
 let testRun = null;
 function endTest() {
@@ -3902,7 +3916,7 @@ async function startTest() {
   testRun = { list, ids: new Set(list.map(t => t.id)), keys: new Set(list.map(songKey)), keepWas: $("keepon").checked };
   $("keepon").checked = false;
   if (mixMode === "off") mixMode = "auto";
-  flash(`Skills test: ${list.length} records, ${list.length - 1} mixes, each marked TEST in this log${gone ? ` (${gone} record${gone > 1 ? "s" : ""} not found, left out)` : ""}. Hear next mix jumps to each one.`);
+  flash(`Skills test: ${SKILL_TEST.filter(x => x.skill).length} test mixes in pairs, each marked TEST in this log (what the DJ did shows once you've voted)${gone ? ` (${gone} record${gone > 1 ? "s" : ""} not found, left out)` : ""}. Hear next mix jumps to each one.`);
   await playList(list, 0);
 }
 $("mxltest").addEventListener("click", () => { startTest(); });
@@ -3920,7 +3934,10 @@ function logMix(a, b, p, secs) {
     tier: b.dj?.tier ?? null };
   // the skills test run: which skill this mix was picked to show (the DJ's own reason follows it)
   const ti = testRun ? SKILL_TEST.findIndex(x => x.id === a.id) : -1;
-  if (ti >= 0 && SKILL_TEST[ti + 1]?.id === b.id && testRun.ids.has(a.id)) { e.test = true; e.why = `TEST ${ti + 1} of ${SKILL_TEST.length - 1}, ${SKILL_TEST[ti].skill}: ${e.why}`; }
+  if (ti >= 0 && SKILL_TEST[ti + 1]?.id === b.id && testRun.ids.has(a.id)) {
+    const sk = SKILL_TEST[ti].skill, all = SKILL_TEST.filter(x => x.skill).length, n = SKILL_TEST.slice(0, ti + 1).filter(x => x.skill).length;
+    e.test = true; e.link = !sk; e.tl = sk ? `TEST ${n} of ${all}, ${sk}` : "TEST link to the next pair (not part of the test)"; e.why = `${e.tl}: ${e.why}`;
+  }
   mixLog.unshift(e); mixLog = mixLog.slice(0, 300);
   saveLog();
 }
@@ -3931,7 +3948,7 @@ function saveLog() { try { localStorage.setItem(LOG_KEY, JSON.stringify(mixLog))
 const MOVE_NAME = { next: "straight on", skip: "skipped", retry: "stream asked again", spec: "long blend", drums: "drums-led", short8: "short blend", half8: "half-time", echo: "echo-out", sweep: "filter sweep", breakdown: "breakdown", fade: "plain fade", cut: "cut" };
 function drawLog() {
   $("mxltest").hidden = !data?.admin;
-  $("mxll").innerHTML = mixLog.length ? mixLog.slice(0, 100).map((e, i) => `<li><span class="w">${esc(e.a)} → ${esc(e.b)}<small>${new Date(e.at).toLocaleTimeString("en-IE", { hour: "2-digit", minute: "2-digit" })} · ${esc(MOVE_NAME[e.move] || e.move)}${e.bars ? `, ${e.bars} bars` : ""} (${e.secs} s)${e.bass ? ` · bass ${esc(e.bass)}` : ""}${e.riser ? " · riser" : ""}${e.loop ? " · outro loop" : ""} · ${esc(e.bpm.join("→"))} BPM ${esc(e.key.join("→"))} · ${esc(e.why)}</small></span>
+  $("mxll").innerHTML = mixLog.length ? mixLog.slice(0, 100).map((e, i) => `<li><span class="w">${esc(e.a)} → ${esc(e.b)}<small>${new Date(e.at).toLocaleTimeString("en-IE", { hour: "2-digit", minute: "2-digit" })} · ${e.test && !e.link && !e.vote ? `${esc(e.tl)}: vote first, then what the DJ did shows here` : `${esc(MOVE_NAME[e.move] || e.move)}${e.bars ? `, ${e.bars} bars` : ""} (${e.secs} s)${e.bass ? ` · bass ${esc(e.bass)}` : ""}${e.riser ? " · riser" : ""}${e.loop ? " · outro loop" : ""} · ${esc(e.bpm.join("→"))} BPM ${esc(e.key.join("→"))} · ${esc(e.why)}`}</small></span>
     <button type="button" data-vote="${i}" data-v="1" aria-pressed="${e.vote === 1}" aria-label="Good mix">👍</button><button type="button" data-vote="${i}" data-v="-1" aria-pressed="${e.vote === -1}" aria-label="Bad mix">👎</button>${data?.admin && e.kb && e.move !== "retry" ? `<button type="button" data-out="${i}" aria-pressed="${keptOut.has(e.kb)}" title="${keptOut.has(e.kb) ? "Kept out of DJ sets: press to let it back in" : "Keep this record out of DJ sets (the jukebox still plays it)"}" aria-label="Keep ${esc(e.b)} out of DJ sets">🚫</button>` : ""}</li>`).join("") : `<li><span class="w">No Auto mixes yet.</span></li>`;
   drawTimeline();
 }

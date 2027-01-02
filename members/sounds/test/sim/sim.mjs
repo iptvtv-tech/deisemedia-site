@@ -26,7 +26,8 @@ const LOOP_DRIFT = 0.99911;
 const SETS = {
   plain: [mk(1), mk(2), mk(3), mk(4)],
   // a drum break at bars 60-64 of a live-drum disco record (disco skill 1: the loop)
-  discoBlend: [mk(54, { secs: 200, genre: "Disco", steady: false }), mk(55, { secs: 200, genre: "Disco", steady: false, brk: [0, 8] }), mk(56, { genre: "Disco" })],
+  // (the old record on a steady beat: from a live drummer it's a drop-in since 2 Jan)
+  discoBlend: [mk(54, { secs: 200, genre: "Disco" }), mk(55, { secs: 200, genre: "Disco", steady: false, brk: [0, 8] }), mk(56, { genre: "Disco" })],
   // a 5-minute disco record with a drum break at bars 70-74 (about 2:12 in, 44% of the way): skill 2 leaves there
   discoLeave: [mk(57, { secs: 300, genre: "Disco", steady: false, brk: [70, 4] }), mk(58, { secs: 150, genre: "Disco", steady: false, key: "9A" }), mk(59, { genre: "Disco" })],
   discoLoop: [mk(51, { secs: 150, genre: "Disco", steady: false, drift: LOOP_DRIFT, brk: [60, 4] }), mk(52, { secs: 150, genre: "Disco", steady: false, key: "9A" }), mk(53, { genre: "Disco" })],
@@ -367,7 +368,13 @@ const SCENARIOS = {
     await until(s, i => !i.fading && i.at === 1, 80000, "the first test mix to finish");
     const log = await s.p.evaluate(() => deiseTest.log());
     check(log[0]?.test === true && /^TEST 1 of 2, skill 1: /.test(log[0].why), `the mix is marked TEST with its skill (${log[0]?.why})`, log[0]);
+    // (what the DJ did stays hidden until the mix is voted on: owner, 2 Jan 00:18, "make it loop this time and see do I notice")
+    const shown = () => s.p.evaluate(() => document.querySelector("#mxll li small")?.textContent || "");
+    const before = await shown();
+    check(/vote first/.test(before) && !/BPM/.test(before), `before the vote only the test's skill shows (${before})`, {});
     await s.p.evaluate(() => deiseTest.vote(0, -1)); await sleep(300);
+    const after = await shown();
+    check(/BPM/.test(after), `after the vote, what the DJ did (${after})`, {});
     const l1 = await s.p.evaluate(() => deiseTest.learnt()), pk = await s.p.evaluate(() => deiseTest.playedKeys());
     check(l1 === l0, `its 👎 teaches the DJ nothing (${l0} -> ${l1} lessons)`, {});
     check(!pk.includes("simartist|track2") && !pk.includes("simartist|track3"), `the test records don't count as played (${pk})`, pk);
