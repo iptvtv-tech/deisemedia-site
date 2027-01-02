@@ -221,6 +221,11 @@ export function plan(A, B, opts = {}) {
   // there's nothing to blend over, so a long blend plays two songs at once (owner's log, 1 Jan 19:54, Junior Senior
   // "Move Your Feet" -> Tensnake "Coma Cat", 16 bars: "didn't blend well"; of 68 nu-disco records 38 end on the
   // full song and 40 start on it). House and the like keep their blends: their records have DJ intros and outros
+  // (two steady machine beats: a 4-bar overlap, the new record's drums in 4 bars early while the old one fades, not an
+  // instant switch: skills test 2 Jan 00:54, Kylie "Can't Get You Out Of My Head" -> Tensnake "Fiesta Mágica", "switched
+  // too fast")
+  if (opts.fullSongs && songish(A) && songish(B) && tg.gap <= 0.03 && tg.m === 1 && !(stylesOf(A).includes("disco") && stylesOf(B).includes("disco")) && steadyFor(A) && steadyFor(B) && ks.s > 0)
+    return { ...base, type: "blend", bars: 4, move: "short8", rate: (fa.bpm * tg.m) / fb.bpm, ease: false, why: "two full songs on steady beats: a 4-bar overlap" };
   if (opts.fullSongs && songish(A) && songish(B) && tg.gap <= 0.03 && tg.m === 1 && !(stylesOf(A).includes("disco") && stylesOf(B).includes("disco")))
     return { ...base, type: "echo", bars: 0, drop: true, why: `two full songs, nothing to blend over: the new record drops in on the beat${ks.s === 0 ? " (keys clash)" : ""}` };
   
@@ -245,7 +250,8 @@ export function plan(A, B, opts = {}) {
   // 22:51-23:09: three records with a break to loop, each time a blend won instead, two of them on "drum intros" that
   // weren't)
   if (opts.breakA && side && tg.m === 1 && tg.gap <= 0.06 && ks.s > 0 && !(room && opts.introB))
-    return { ...base, type: "blend", bars: 8, move: "loop", rate: fa.bpm / fb.bpm, ease: false,
+    // (16 bars, not 8: skills test 2 Jan 00:51, Hung Up -> Funkytown, "could have blended longer with the bass switch earlier")
+    return { ...base, type: "blend", bars: 16, move: "loop", rate: fa.bpm / fb.bpm, ease: false,
       why: `disco: the old record's drum break looped (${opts.breakA.lb} bar${opts.breakA.lb > 1 ? "s" : ""}), the new record comes in over it${ks.s < 0.6 ? " (keys not a match)" : ""}` };
   // (no room to blend: a drop-in, where before two drifting records got a loose 8-bar blend of two songs; tempos
   // within 4%: Tragedy -> Another Star was 3.04%)
@@ -303,7 +309,9 @@ export function bassMove({ bars = 32, move = "spec", keyKind = "", lift = 0, hal
   const near = dropsB.filter(x => x >= 0.3 && x <= 0.85).sort((x, y) => Math.abs(x - 0.5) - Math.abs(y - 0.5));
   if (near.length) return res(near[0], 1, "drop", "bass drops in on the new record's drop");
   // a big energy lift: a fast drop on the phrase in the middle
-  if (lift >= 2) return res(0.5, 1, "drop", "bass dropped in over a bar for the energy lift");
+  // (only in blends of 32 bars or more: a 16-bar energy lift gets the slow fade below. Skills test 2 Jan 00:57, I:Cube ->
+  // Bingo Bango, 16 bars, bass dropped: "could have blended the swaps slower, it was going together")
+  if (lift >= 2 && bars >= 32) return res(0.5, 1, "drop", "bass dropped in over a bar for the energy lift");
   const at = s => [s - 0.05, s, s + 0.05].map(aBass), bt = s => [s - 0.05, s, s + 0.05].map(bBass);
   // "on" / "off" round a point: 2 of the 3 looks agree (one dip, a drum fill, doesn't count; owner's log,
   // 31 Dec: Make It Mine V2.5 got a "late" hand-over from one quiet moment though its bass was rolling)
@@ -630,12 +638,20 @@ export function pick(prev, cands, ctx) {
   // than 1.5% under the record before; a record that eases back comes only when nothing else fits. House
   // sets are left as they were.
   const build = !!prev?.f?.bpm && (ctx.home || []).some(s => BUILD_STYLES.has(s));
-  const passes = build ? [[true, true, 3], [false, true, 3], [true, false, 3], [false, false, 99]] : [[true, false, 3], [false, false, 99]];
-  for (const [tight, upOnly, maxTi] of passes) for (let ti = 0; ti < tiers.length; ti++) {
+  // Disco and nu-disco sets (owner, 2 Jan 01:02: "the track choice makes the mix"; both skills tests: mixes with keys
+  // that clash 2 of 10 👍, the no-overlap changes from 4-7% tempo gaps 0 of 6): within 3% with keys that don't clash
+  // first, then 4%, then 6%, still with keys that don't clash; keys that clash only at the last two tiers. 200 simulated
+  // 30-record disco-only sets widened past 3% a median 4 times; with nu-disco on too, 0. House sets as they were.
+  // A pass: [tempo cap (null: the tier's own), keys ("all": tiers 0-5 too, true: as tight), up only, last tier]
+  const songSet = (ctx.home || []).some(s => s === "disco" || s === "nu-disco");
+  const passes = songSet
+    ? [...(build ? [[0.03, true, true, 3]] : []), [0.03, true, false, 3], ...(build ? [[0.04, "all", true, 5]] : []), [0.04, "all", false, 5], [0.06, "all", false, 5], [null, "all", false, 99]]
+    : build ? [[0.04, true, true, 3], [null, false, true, 3], [0.04, true, false, 3], [null, false, false, 99]] : [[0.04, true, false, 3], [null, false, false, 99]];
+  for (const [cap, keys, upOnly, maxTi] of passes) for (let ti = 0; ti < tiers.length; ti++) {
     if (ti > maxTi) break;
     const [win, artistRule, styleMin, energyRule, keyRule0, untaggedOk, gapMax0] = tiers[ti], last = ti >= tiers.length - 2;
     // (and no clashing keys in that pass: drums-led mixes for clashing keys were 4 of 5 👎 the same night)
-    const gapMax = tight ? Math.min(gapMax0, 0.04) : gapMax0, keyRule = keyRule0 || tight;
+    const gapMax = cap != null ? Math.min(gapMax0, cap) : gapMax0, keyRule = keyRule0 || keys === true || (keys === "all" && !last);
     const ok = pool.filter(x => !recentSong(x.k, win) && (!artistRule || !recentArtist(x.a, 30 * 60e3))
       && x.p.S >= styleMin && x.p.H >= styleMin && x.p.gap <= gapMax && (ti >= 3 || x.p.B) && (last || !x.short) && (last || !x.thin) && (last || x.p.pe <= (ti <= 2 ? 1 : ENERGY_STEP))
       && (last || x.inB) && (last || !x.soft) && (last || !x.unclear) && (last || !prev || x.a !== ctx.artistKey(prev)) && (last || artistCount(x.a) < 2)

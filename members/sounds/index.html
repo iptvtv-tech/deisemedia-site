@@ -2084,8 +2084,10 @@ function specPlan(a, b) {
     // loop filtered out). Where the loop really starts is worked out from the kicks (loopTick)
     const pair = a.id + ">" + b.id;
     if (loopJob.pair !== pair) loopJob = { pair, spot: breakA };
-    const bars = 8, lenA = bars * barA;
-    const bass = DJ.bassMove({ bars, move: "short8", keyKind: pl.key?.kind, lift: pl.lift });
+    // (16 bars over the loop, the basses swapped over 2 bars from bar 6: skills test 2 Jan 00:51, "could have blended
+    // longer with the bass switch earlier")
+    const bars = pl.bars || 16, lenA = bars * barA;
+    const bass = { at: 6 / bars, bars: 2, kind: "bar", why: "bass swapped over 2 bars from bar 6, over the loop" };
     // (a break well before the end: the DJ leaves the record there, and says where)
     const atL = barAt(breakA.at), early = end - atL > 60;
     const pw = early ? pl.why.replace("disco: the old record's drum break looped", `disco: leaving at the old record's break (${mins(atL)} of ${mins(end)}), looped`) : pl.why;
@@ -2234,7 +2236,8 @@ function specPlan(a, b) {
   let bk = null;
   if (kind === "nolap") {
     if (syncA && sec?.b?.length) bk = [...sec.b].reverse().find(n => barAt(n) >= Math.max(from, end * 0.5) && barAt(n + 2) <= end) ?? null;
-    const opts = [bk != null && "breakdown", syncA && "sweep", "echo"].filter(Boolean);
+    // (no filter sweep any more: 0 of 6 👍 in the skills tests, "dropped off to nothing", "dropped the beat"; 2 Jan)
+    const opts = [bk != null && "breakdown", "echo"].filter(Boolean);
     // (chosen once for this pair of records, so the plan doesn't change its mind as it's looked at again)
     const pair = a.id + ">" + b.id;
     kind = nolapPick.pair === pair && opts.includes(nolapPick.kind) ? nolapPick.kind : opts.find(o => o !== lastMove) || opts[0];
@@ -2278,6 +2281,12 @@ function specPlan(a, b) {
     const LB = bassLine(b), bB = 240 / fb.bpm, f0 = fb.bar ?? fb.beat ?? 0;
     let bassIn = null;
     if (LB) for (let i = 0; i + 2 < LB.n; i++) if (LB.full(i) && LB.full(i + 1) && LB.full(i + 2)) { bassIn = i * LB.dt; break; }
+    // (and a record that starts soft: where its sound first holds at 80% of its body for 2 bars. Skills test 2 Jan 00:47,
+    // I Will Survive -> Heart of Glass, "seems to be a gap")
+    if (bassIn == null || bassIn - f0 <= 4 * bB) {
+      const lvB = waveLevel(b);
+      if ((lvB(f0, f0 + 2 * bB) ?? 1) < 0.6) for (let t = f0 + 4 * bB; t < (fb.len || 999) * 0.35; t += bB) if ((lvB(t, t + 2 * bB) ?? 0) >= 0.8) { bassIn = t; break; }
+    }
     if (bassIn != null && bassIn - f0 > 4 * bB && bassIn < (fb.len || 999) * 0.35) {
       const n = Math.round((bassIn - f0) / bB / 4) * 4;
       if (n >= 4) { startB = f0 + n * bB; inAt = `, the new record comes in at its full beat (bar ${n})`; }
@@ -3885,16 +3894,16 @@ const SKILL_TEST = [
   { id: "fea53ebd1f395e0e933dc0d35158f3eb", skill: null },                                           // Michael Jackson, Don't Stop 'Til You Get Enough
   { id: "ea97c36b49391c0aff245bf7e23d0a45", skill: "end loop (drum break looped near the end)" },    // Purple Disco Machine, Money Money
   { id: "acde3da57a5dac99c2d6fe59998e0e8f", skill: "drop-in at the new record's full beat" },       // Alicia Bridges, I Love The Nightlife
-  { id: "c203f08206048bf344395b2d18783a28", skill: "leave at the break, looped" },                   // Madonna, Hung Up
+  { id: "c203f08206048bf344395b2d18783a28", skill: "leave at the break, looped, 16 bars" },                   // Madonna, Hung Up
   { id: "cae891038372b7270006ec75d1556ef2", skill: null },                                           // Lipps Inc, Funkytown
-  { id: "d14695699812452f630379088578827f", skill: "two full songs: drop-in" },                      // Kylie Minogue, Can't Get You Out Of My Head
+  { id: "d14695699812452f630379088578827f", skill: "two full songs on steady beats: 4-bar overlap" },                      // Kylie Minogue, Can't Get You Out Of My Head
   { id: "9585a1ecb0dfb428932b12073a32374c", skill: null },                                           // Tensnake, Fiesta Mágica
-  { id: "c3748e1c875a39241ca777a5cd81a088", skill: "keys clash: no overlap (echo or filter sweep)" }, // Basement Jaxx, Stop 4 Love
+  { id: "c3748e1c875a39241ca777a5cd81a088", skill: "keys clash: echo-out" }, // Basement Jaxx, Stop 4 Love
   { id: "4a5f9f6d4821fda7a5f9388e722192d3", skill: null },                                           // Le Knight Club, Boogie Shell
   { id: "7259b89486e568d0e2349337cbeb6b00", skill: "16-bar blend" },                                 // I:Cube, Disco Cubizm
   { id: "aae9c9e2ae1bc50fea53288b5c3c5a83", skill: "long blend, fitted to the intro and outro" },    // Basement Jaxx, Bingo Bango
   { id: "2cc1142d9075645cc9bb7ca067631753", skill: null },                                           // Bob Sinclar, I Feel For You
-  { id: "00d058c0ddd7adc0caa1a3a5e27e227a", skill: "tempos 5% apart: no overlap (echo or filter sweep)" }, // Tavares, It Only Takes A Minute
+  { id: "00d058c0ddd7adc0caa1a3a5e27e227a", skill: "tempos 5% apart: echo-out" }, // Tavares, It Only Takes A Minute
   { id: "a5ac8490b54ff52c7e7a7224a9794cb9", skill: null }                                            // The Emotions, Best Of My Love
 ];
 let testRun = null;
