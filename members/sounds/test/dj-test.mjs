@@ -331,7 +331,10 @@ console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
   const nd = (mkey, g = "Nu-Disco") => ({ id: mkey + g, name: "S", artist: "A", genres: [g], secs: 180,
     f: { bpm: 119, bpm_conf: 0.9, bar: 1, mkey, key_conf: 0.9, e10: 6, energy: 60, steady: true, len: 180 } });
   let p = DJ.plan(nd("8A"), nd("8B"), { fullSongs: true });
-  check(p.drop && /two full songs/.test(p.why), `nu-disco, two full songs: a drop-in (${p.type}: ${p.why})`);
+  check(p.type === "blend" && p.bars === 4 && /two full songs/.test(p.why), `nu-disco, two full songs on steady beats: a 4-bar overlap (${p.type} ${p.bars}: ${p.why})`);
+  const ndd = m => ({ ...nd(m), id: m + "d", f: { ...nd(m).f, steady: false, steadyHand: true } });
+  p = DJ.plan(nd("8A"), ndd("8B"), { fullSongs: true });
+  check(p.drop && /two full songs/.test(p.why), `nu-disco, two full songs, one on live drums: a drop-in (${p.type}: ${p.why})`);
   p = DJ.plan(nd("8A"), nd("8B"), {});
   check(p.type === "blend", `nu-disco with room to blend: a blend (${p.type})`);
   p = DJ.plan(nd("8A", "House"), nd("8B", "House"), { fullSongs: true });
@@ -376,7 +379,7 @@ console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
   check(!p.drop, `disco into house: not the disco rules (${p.type} ${p.move})`);
   const brk = { k: 60, lb: 2, run: 4, at: 64 };
   p = DJ.plan(t("Disco", "8A", 120, false), t("Disco", "9A", 121, false), { breakA: brk, dropIn: true });
-  check(p.move === "loop" && p.bars === 8 && /drum break looped \(2 bars\)/.test(p.why), `a drum break near the end: looped (${p.type} ${p.move}: ${p.why})`);
+  check(p.move === "loop" && p.bars === 16 && /drum break looped \(2 bars\)/.test(p.why), `a drum break near the end: looped (${p.type} ${p.move}: ${p.why})`);
   p = DJ.plan(t("Disco", "8A", 120, false), t("Disco", "2A", 121, false), { breakA: brk });
   check(p.drop, `keys clash: no loop, a drop-in (${p.move})`);
   p = DJ.plan(t("Disco", "8A", 120, true, 0.95), t("Disco", "9A", 121, false), { breakA: brk, introB: true });
@@ -416,6 +419,19 @@ console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
   }
   const le = DJ.loopEnds(on, ks[2] + 0.05 * sr, (ks[10] - ks[2]) * 1.02, 0.47 * sr);
   check(le && Math.abs(le.a - on[2]) < 2 && Math.abs(le.b - on[10]) < 2, `loop ends on the kicks (${JSON.stringify(le)})`);
+}
+
+// disco and nu-disco sets: keys that don't clash first, even a little further away in tempo (owner, 2 Jan 01:02, "the
+// track choice makes the mix"; skills tests: clashing keys 2 of 10 👍)
+{
+  DJ.setStyles([{ id: "disco", near: [], bpm: [110, 130], e: 6, g: "disco" }]);
+  const rec = (id, mkey, bpm) => ({ id, name: id, artist: "Artist " + id, genres: ["Disco"], secs: 240, f: { bpm, bpm_conf: 0.95, bar: 0.5, mkey, key_conf: 0.9, e10: 5, energy: 60, steady: false, len: 240 } });
+  const ctx = () => ({ at: 1e12, energy: 5, tempo: 120, played: [], songKey: t => t.id, artistKey: t => t.artist, home: ["disco"], bounds: null });
+  const prev = rec("p", "8A", 120);
+  const r = DJ.pick(prev, [rec("clash", "2A", 120.5), rec("fits", "9A", 124.2)], ctx());
+  check(r?.c.id === "fits", `disco set: keys that fit 3.5% away before keys that clash 0.4% away (${r?.c.id}, tier ${r?.tier})`);
+  const r2 = DJ.pick(prev, [rec("clash", "2A", 120.5)], ctx());
+  check(r2?.c.id === "clash" && r2.tier >= 6, `disco set: a clash only when nothing else is left, at the last tiers (${r2?.c.id}, tier ${r2?.tier})`);
 }
 
 process.exit(fails ? 1 : 0);

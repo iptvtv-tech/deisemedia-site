@@ -237,7 +237,7 @@ const SCENARIOS = {
     const beat = 60 / (BPM * LOOP_DRIFT);
     const s = await page(b, SETS.discoLoop, { w3: true });
     const i0 = await until(s, i => i.plan?.ok && /drum break looped/.test(i.plan.why || ""), 20000, "a loop plan");
-    check(Math.abs(i0.plan.at - (FIRST + 64 * BAR)) < 0.01 && i0.plan.bars === 8, `the loop starts where the break ends, an 8-bar mix over it (at ${i0.plan.at.toFixed(2)}: ${i0.plan.why})`, i0);
+    check(Math.abs(i0.plan.at - (FIRST + 64 * BAR)) < 0.01 && i0.plan.bars === 16, `the loop starts where the break ends, a 16-bar mix over it (at ${i0.plan.at.toFixed(2)}: ${i0.plan.why})`, i0);
     await s.p.evaluate(([d, x]) => deiseTest.seek(d, x), [i0.onAir, FIRST + 57 * BAR]);
     const i1 = await until(s, i => /on its kick|no loop/.test(i.plan?.why || ""), 30000, "the loop made");
     const lp = await s.p.evaluate(() => window.__loop);
@@ -293,10 +293,19 @@ const SCENARIOS = {
   // blend of two songs (owner's log, 1 Jan 19:54, Move Your Feet -> Coma Cat, "didn't blend well")
   async fullSongs(b) {
     const bars = Math.floor((150 - FIRST) / BAR);
-    const s = await page(b, [mk(1, { secs: 150, genre: "Funk", o: bars, i: 0 }), mk(2, { secs: 150, genre: "Funk", i: 0 }), mk(3, { genre: "Funk" })]);
+    // (on live drums: a drop-in; on two steady beats a 4-bar overlap since 2 Jan, skills test, Kylie -> Fiesta Mágica
+    // "switched too fast")
+    const s = await page(b, [mk(1, { secs: 150, genre: "Funk", o: bars, i: 0, steady: false }), mk(2, { secs: 150, genre: "Funk", i: 0, steady: false }), mk(3, { genre: "Funk" })]);
     const i0 = await until(s, i => i.plan?.ok, 20000, "a plan");
-    check(i0.plan.bars === 0 && /two full songs/.test(i0.plan.why), `two full songs: a drop-in (${i0.plan.bars}: ${i0.plan.why})`, i0);
-    return s;
+    check(i0.plan.bars === 0 && /two full songs/.test(i0.plan.why), `two full songs on live drums: a drop-in (${i0.plan.bars}: ${i0.plan.why})`, i0);
+    await s.p.close();
+    const s2 = await page(b, [mk(4, { secs: 150, genre: "Funk", o: bars, i: 0 }), mk(5, { secs: 150, genre: "Funk", i: 0 }), mk(6, { genre: "Funk" })]);
+    const j0 = await until(s2, i => i.plan?.ok, 20000, "a plan");
+    check(j0.plan.bars === 4 && /4-bar overlap/.test(j0.plan.why), `two full songs on steady beats: a 4-bar overlap (${j0.plan.bars}: ${j0.plan.why})`, j0);
+    await s2.p.evaluate(([d, x]) => deiseTest.seek(d, x), [j0.onAir, j0.plan.at - 4]);
+    const j1 = await until(s2, i => !i.fading && i.at === 1, 40000, "the overlap to finish");
+    check(j1.at === 1, "the new record plays on after the overlap", j1);
+    return s2;
   },
   // two disco records with no fade and a beat intro on the new one: still the short blend
   async discoBlend(b) {
