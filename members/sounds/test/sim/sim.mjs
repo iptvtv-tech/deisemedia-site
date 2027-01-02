@@ -14,12 +14,12 @@ const BPM = 128, BAR = 240 / BPM, FIRST = 0.5;
 
 // tracks: secs long, sections in bars (i intro end, o outro start, d drops); all house in 8A
 // (brk: [first bar, bars] of a drum break: the pad stops, the kick goes on; drift: the real drummer's tempo against the scan's)
-function mk(n, { secs = 150, o = null, i = 16, d = [], key = "8A", live = false, bassFrom = 0, thin = false, genre = "House", fade = 0, kick = 0, steady = true, drift = 1, brk = null } = {}) {
-  const bars = Math.floor((secs - FIRST) / BAR), rb = 240 / (BPM * drift);
+function mk(n, { secs = 150, o = null, i = 16, d = [], key = "8A", live = false, bassFrom = 0, thin = false, genre = "House", fade = 0, kick = 0, steady = true, drift = 1, brk = null, bpm = BPM } = {}) {
+  const bars = Math.floor((secs - FIRST) / (240 / bpm)), rb = 240 / (bpm * drift);
   return { brk: brk && [FIRST + kick + brk[0] * rb, FIRST + kick + (brk[0] + brk[1]) * rb], Id: `t${n}`, Name: `Track ${n}`, Artists: ["Sim Artist"], AlbumArtist: "Sim Artist", Album: "Sim", AlbumId: "alb", ArtistItems: [{ Id: "art" }],
     Genres: [genre], RunTimeTicks: secs * 1e7, IndexNumber: n, ProductionYear: 2020, UserData: {},
-    audio: { bpm: BPM * drift, secs, first: FIRST + kick, pitch: 180 + 30 * n, live, brk: brk && [FIRST + kick + brk[0] * rb, FIRST + kick + (brk[0] + brk[1]) * rb] }, bassFrom, thin, fade,
-    fact: { len: secs, ends: secs - 0.2, bpm: BPM, bpm_conf: 0.9, beat: FIRST, bar: FIRST, mkey: key, key_conf: 0.9, e10: 6, energy: 60, steady,
+    audio: { bpm: bpm * drift, secs, first: FIRST + kick, pitch: 180 + 30 * n, live, brk: brk && [FIRST + kick + brk[0] * rb, FIRST + kick + (brk[0] + brk[1]) * rb] }, bassFrom, thin, fade,
+    fact: { len: secs, ends: secs - 0.2, bpm, bpm_conf: 0.9, beat: FIRST, bar: FIRST, mkey: key, key_conf: 0.9, e10: 6, energy: 60, steady,
       lufs: -9, lead_in: FIRST, sec: { i, o: o ?? bars - 16, n: bars, d, b: [] } } };
 }
 const LOOP_DRIFT = 0.99911;
@@ -290,6 +290,17 @@ const SCENARIOS = {
     const i1 = await until(s, i => i.fading, 20000, "the mix");
     const why = (await s.p.evaluate(() => deiseTest.log()))[0]?.why || "";
     check(/looped \(2 bars\).*on its kick/.test(why), `the loop is made after Hear next mix (${why})`, i1);
+    return s;
+  },
+  // the same at 112 BPM, where the bars to keep start more than 8 s before the mix (owner's set, 2 Jan 11:48-11:53:
+  // "the record was moved past its break" after Hear next mix)
+  async discoLeaveHearSlow(b) {
+    const s = await page(b, [mk(57, { secs: 340, genre: "Disco", steady: false, brk: [70, 4], bpm: 112 }), mk(58, { secs: 170, genre: "Disco", steady: false, key: "9A", bpm: 112 }), mk(59, { genre: "Disco", bpm: 112 })], { w3: true });
+    await until(s, i => i.plan?.ok && /break/.test(i.plan.why || ""), 20000, "a plan at the break");
+    await s.p.evaluate(() => deiseTest.hear());
+    const i1 = await until(s, i => i.fading, 30000, "the mix");
+    const why = (await s.p.evaluate(() => deiseTest.log()))[0]?.why || "";
+    check(/looped \(2 bars\).*on its kick/.test(why), `the loop is made after Hear next mix at 112 BPM (${why})`, i1);
     return s;
   },
   // keys that clash on two drifting disco records: a drop-in, marked in the log
