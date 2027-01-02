@@ -2107,9 +2107,10 @@ function specPlan(a, b) {
     // (not between two dance records on a steady grid: their own intro and outro decide; owner's log, 31 Dec
     // 22:45-22:54: every blend "16 bars as you usually mix", none at 32, from 5 hand mixes of 22-33 bars)
     const floorPair = DJ.isFloor(a) && DJ.isFloor(b) && syncA && DJ.synced(fb);
-    const yours = fixed || floorPair ? null : phraseOf(learner.style().bars), learnt = yours != null && yours < bars;
+    // (a 16-bar blend into or out of a disco 12-inch keeps its 16 bars: owner's set 2 Jan 12:49, "should be more blends")
+    const yours = fixed || floorPair || pl.keepLen ? null : phraseOf(learner.style().bars), learnt = yours != null && yours < bars;
     if (learnt) bars = yours;
-    if (!fixed) {
+    if (!fixed && !pl.keepLen) {
       const outA = sec?.n != null && sec?.o != null && sec.o > 0 ? sec.n - sec.o : null, inB = fb?.sec?.i > 0 ? fb.sec.i : null;
       const nat = [outA, inB].filter(v => v != null);
       if (nat.length) {

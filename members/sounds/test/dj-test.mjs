@@ -435,3 +435,23 @@ console.log(fails ? `${fails} rule(s) broken` : "all rules kept (1,000 sets)");
 }
 
 process.exit(fails ? 1 : 0);
+
+// disco 12-inch mixes and remixes (owner's set, 2 Jan 12:26-12:49: 6 of 7 👎 were drop-ins into or out of a 12-inch,
+// "should be more blends on remixes"; 12:53 "70s remixes work well at the right time with other remixes")
+{
+  DJ.setStyles([{ id: "disco", near: [], bpm: [110, 130], e: 6, g: "disco" }]);
+  const dz = (name, mkey, bpm = 118) => ({ id: name, name, artist: "A " + name, genres: ["Disco"], secs: 400, f: { bpm, bpm_conf: 1, bar: 0.5, mkey, key_conf: 0.9, e10: 5, energy: 60, steady: false, len: 400 } });
+  let p = DJ.plan(dz("Heaven Must Be Missing An Angel", "9B"), dz("As Long As You Love Me (Walter Gibbons 12\" Remix)", "9A"), { dropIn: true });
+  check(p.type === "blend" && p.bars === 16 && p.keepLen && /into a 12-inch/.test(p.why), `into a 12-inch on drifting beats: a 16-bar blend (${p.type} ${p.bars}: ${p.why})`);
+  p = DJ.plan(dz("Handsome Man (Larry Levan Remix)", "10A"), dz("Dim All The Lights (Edit)", "10B"), { dropIn: true });
+  check(p.type === "blend" && /out of a 12-inch/.test(p.why), `out of a 12-inch: a blend too (${p.type}: ${p.why})`);
+  p = DJ.plan(dz("Be Mine Tonight (Shep Pettibone Mix)", "8A"), dz("Fun (12'' Version)", "2A"), { dropIn: true });
+  check(p.drop, `a 12-inch but the keys clash: still a drop-in (${p.type})`);
+  p = DJ.plan(dz("Heaven Must Be Missing An Angel", "9B"), dz("Rock With You", "9A"), { dropIn: true });
+  check(p.drop, `two originals on drifting beats: still a drop-in (${p.type})`);
+  const ctx = () => ({ at: 1e12, energy: 5, tempo: 118, played: [], songKey: t => t.id, artistKey: t => t.artist, home: ["disco"], bounds: null });
+  let r = DJ.pick(dz("Love Is The Message (Extended Mix)", "9A"), [dz("Rock With You", "9A", 118.3), dz("Handsome Man (Larry Levan Remix)", "9A", 118.6)], ctx());
+  check(r?.c.name.includes("Remix"), `disco set: a remix after a remix when both fit (${r?.c.name})`);
+  r = DJ.pick(dz("Ladies Night", "9A"), [dz("Handsome Man (Larry Levan Remix)", "9A", 118.3), dz("Rock With You", "9A", 118.6)], ctx());
+  check(r?.c.name === "Rock With You", `disco set: an original after an original when both fit (${r?.c.name})`);
+}
