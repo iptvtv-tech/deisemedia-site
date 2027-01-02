@@ -184,6 +184,12 @@ export function kickShift(pts, at, beat, lag = 0.008) {
   return Math.max(-0.35 * beat, Math.min(0.35 * beat, med));
 }
 
+// a DJ's 12-inch, club or remix version, from its title: "(Shep Pettibone Mix)", "(Larry Levan 12" Remix)", "(Extended
+// Version)", "(12'' Version)". Not a radio edit or a remaster
+export function isMixName(t) {
+  const n = String(t?.name || t?.Name || "");
+  return /\b(remix|re-?edit|mix|12"|12''|12 ?inch|12-inch|extended|club version|dub)\b|12"|12''/i.test(n) && !/\b(radio|single) (edit|version|mix)\b/i.test(n);
+}
 export function plan(A, B, opts = {}) {
   const fa = A?.f, fb = B?.f;
   const ks = keyScore(fa, fb);
@@ -253,6 +259,13 @@ export function plan(A, B, opts = {}) {
     // (16 bars, not 8: skills test 2 Jan 00:51, Hung Up -> Funkytown, "could have blended longer with the bass switch earlier")
     return { ...base, type: "blend", bars: 16, move: "loop", rate: fa.bpm / fb.bpm, ease: false,
       why: `disco: the old record's drum break looped (${opts.breakA.lb} bar${opts.breakA.lb > 1 ? "s" : ""}), the new record comes in over it${ks.s < 0.6 ? " (keys not a match)" : ""}` };
+  // a DJ's 12-inch or remix on either side (Shep Pettibone, Larry Levan, Dr Packer...): a 16-bar blend, not a drop-in,
+  // even on drifting beats, the bass swapped over 2 bars round bar 6 as over a loop. Not when the keys clash. (Owner's
+  // set, 2 Jan 12:26-12:49: 6 of 7 👎 were drop-ins into or out of a 12-inch mix, "echo in and out of remixes 12"",
+  // "should be more blends on remixes"; the 16-bar blends over a loop that hour were all 👍)
+  if ((isMixName(A) || isMixName(B)) && side && tg.m === 1 && tg.gap <= 0.04 && ks.s > 0 && !room)
+    return { ...base, type: "blend", bars: 16, move: "short8", keepLen: true, rate: fa.bpm / fb.bpm, ease: false,
+      why: `disco: a 16-bar blend ${isMixName(A) ? "out of" : "into"} a 12-inch mix${ks.s < 0.6 ? " (keys not a match)" : ""}` };
   // (no room to blend: a drop-in, where before two drifting records got a loose 8-bar blend of two songs; tempos
   // within 4%: Tragedy -> Another Star was 3.04%)
   // (two firm beats too: they blended like house when within 2%, and those blends of two songs clashed: owner's log,
@@ -675,7 +688,10 @@ export function pick(prev, cands, ctx) {
     const pick1 = [cl.filter(fits), cl.filter(noClash), near.filter(fits), near.filter(noClash), near].find(l => l.length);
     // and of those, records with the beat on all the way through
     const pool1 = pick1 || ok, strong = pool1.filter(x => beatOn(x.c));
-    let best = (strong.length ? strong : pool1).reduce((b, x) => x.score > b.score ? x : b);
+    // (a disco set: 12-inch mixes and remixes next to each other, originals next to originals, when there's the
+    // choice. Owner, 2 Jan 12:53: 70s remixes "work well at the right time with other remixes and classic disco")
+    const pool2 = strong.length ? strong : pool1, twin = songSet && prev ? pool2.filter(x => isMixName(x.c) === isMixName(prev)) : [];
+    let best = (twin.length ? twin : pool2).reduce((b, x) => x.score > b.score ? x : b);
     // two styles that aren't neighbours: a bridge first (a song that neighbours both), if there is one
     let bridge = false;
     if (prev && best.p.S < 0.7) {

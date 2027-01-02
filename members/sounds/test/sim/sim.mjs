@@ -14,9 +14,9 @@ const BPM = 128, BAR = 240 / BPM, FIRST = 0.5;
 
 // tracks: secs long, sections in bars (i intro end, o outro start, d drops); all house in 8A
 // (brk: [first bar, bars] of a drum break: the pad stops, the kick goes on; drift: the real drummer's tempo against the scan's)
-function mk(n, { secs = 150, o = null, i = 16, d = [], key = "8A", live = false, bassFrom = 0, thin = false, genre = "House", fade = 0, kick = 0, steady = true, drift = 1, brk = null, bpm = BPM } = {}) {
+function mk(n, { secs = 150, o = null, i = 16, d = [], key = "8A", live = false, bassFrom = 0, thin = false, genre = "House", fade = 0, kick = 0, steady = true, drift = 1, brk = null, bpm = BPM, name = null } = {}) {
   const bars = Math.floor((secs - FIRST) / (240 / bpm)), rb = 240 / (bpm * drift);
-  return { brk: brk && [FIRST + kick + brk[0] * rb, FIRST + kick + (brk[0] + brk[1]) * rb], Id: `t${n}`, Name: `Track ${n}`, Artists: ["Sim Artist"], AlbumArtist: "Sim Artist", Album: "Sim", AlbumId: "alb", ArtistItems: [{ Id: "art" }],
+  return { brk: brk && [FIRST + kick + brk[0] * rb, FIRST + kick + (brk[0] + brk[1]) * rb], Id: `t${n}`, Name: name || `Track ${n}`, Artists: ["Sim Artist"], AlbumArtist: "Sim Artist", Album: "Sim", AlbumId: "alb", ArtistItems: [{ Id: "art" }],
     Genres: [genre], RunTimeTicks: secs * 1e7, IndexNumber: n, ProductionYear: 2020, UserData: {},
     audio: { bpm: bpm * drift, secs, first: FIRST + kick, pitch: 180 + 30 * n, live, brk: brk && [FIRST + kick + brk[0] * rb, FIRST + kick + (brk[0] + brk[1]) * rb] }, bassFrom, thin, fade,
     fact: { len: secs, ends: secs - 0.2, bpm, bpm_conf: 0.9, beat: FIRST, bar: FIRST, mkey: key, key_conf: 0.9, e10: 6, energy: 60, steady,
@@ -30,6 +30,7 @@ const SETS = {
   discoBlend: [mk(54, { secs: 200, genre: "Disco" }), mk(55, { secs: 200, genre: "Disco", steady: false, brk: [0, 8] }), mk(56, { genre: "Disco" })],
   // a 5-minute disco record with a drum break at bars 70-74 (about 2:12 in, 44% of the way): skill 2 leaves there
   discoLeave: [mk(57, { secs: 300, genre: "Disco", steady: false, brk: [70, 4] }), mk(58, { secs: 150, genre: "Disco", steady: false, key: "9A" }), mk(59, { genre: "Disco" })],
+  discoTwelve: [mk(71, { secs: 200, genre: "Disco", steady: false, bpm: 118 }), mk(72, { secs: 240, genre: "Disco", steady: false, key: "9A", bpm: 118, i: 8, name: "Handsome Man (Larry Levan Remix)" }), mk(73, { genre: "Disco", bpm: 118 })],
   discoLoopEnd: [mk(61, { secs: 140, genre: "Disco", steady: false, drift: LOOP_DRIFT, brk: [60, 4] }), mk(62, { secs: 150, genre: "Disco", steady: false, key: "9A" }), mk(63, { genre: "Disco" })],
   discoLoop: [mk(51, { secs: 150, genre: "Disco", steady: false, drift: LOOP_DRIFT, brk: [60, 4] }), mk(52, { secs: 150, genre: "Disco", steady: false, key: "9A" }), mk(53, { genre: "Disco" })],
   // a live drummer a touch slower than the scan's tempo (own ids: the server makes each id's audio once)
@@ -301,6 +302,17 @@ const SCENARIOS = {
     const i1 = await until(s, i => i.fading, 30000, "the mix");
     const why = (await s.p.evaluate(() => deiseTest.log()))[0]?.why || "";
     check(/looped \(2 bars\).*on its kick/.test(why), `the loop is made after Hear next mix at 112 BPM (${why})`, i1);
+    return s;
+  },
+  // into a disco 12-inch on drifting beats: a 16-bar blend that plays through, not a drop-in (owner's set 2 Jan 12:49)
+  async discoTwelve(b) {
+    const s = await page(b, SETS.discoTwelve);
+    const i0 = await until(s, i => i.plan?.ok, 20000, "a plan");
+    check(i0.plan.bars === 16 && /into a 12-inch/.test(i0.plan.why), `a 16-bar blend into the 12-inch (${i0.plan.bars}: ${i0.plan.why})`, i0);
+    await s.p.evaluate(([d, x]) => deiseTest.seek(d, x), [i0.onAir, i0.plan.at - 4]);
+    await until(s, i => i.fading, 20000, "the blend");
+    const i2 = await until(s, i => !i.fading && i.lastMove, 45000, "the blend done");
+    check(i2.lastMove !== "fade" && !/drifted apart/.test(i2.lastWhy || ""), `the blend plays through (${i2.lastMove}: ${i2.lastWhy})`, i2);
     return s;
   },
   // keys that clash on two drifting disco records: a drop-in, marked in the log
