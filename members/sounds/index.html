@@ -1841,6 +1841,11 @@ function endOf(t) {
   // and a plan that runs past the real end is thrown away at the last moment, leaving a plain fade)
   if (!ends || !secs) return ends || secs;
   if (secs - ends <= 20) return Math.min(ends, secs - 0.3);
+  // (a file whose sound stops well before the length it claims: its 3-band picture, made from the sound itself, is
+  // that much shorter too. Plans end there. Owner's set, 2 Jan 14:49: Double Exposure "My Love Is Free" claims 400 s,
+  // its sound stops at 262 s, the mix was planned near the end: "demuxer seek failed" three times, then skipped)
+  const w3 = w3For(t);
+  if (w3?.n && w3.n / W3_FPS < secs - 20) return Math.min(ends, w3.n / W3_FPS) - 0.3;
   const wv = waveFor(t);
   if (!wv || !f.len) return secs;
   const n = wv.length >> 1, dt = f.len / n;
