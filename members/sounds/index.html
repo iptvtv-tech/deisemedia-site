@@ -2289,7 +2289,9 @@ function specPlan(a, b) {
       const lvB = waveLevel(b);
       if ((lvB(f0, f0 + 2 * bB) ?? 1) < 0.6) for (let t = f0 + 4 * bB; t < (fb.len || 999) * 0.35; t += bB) if ((lvB(t, t + 2 * bB) ?? 0) >= 0.8) { bassIn = t; break; }
     }
-    if (bassIn != null && bassIn - f0 > 4 * bB && bassIn < (fb.len || 999) * 0.35) {
+    // (from bar 4 on: owner's set, 2 Jan 11:13, Lost in Music -> Car Wash, whose bass comes in at bar 4 after 3 bars of
+    // claps, dropped in at bar 0 with the old record gone: "was a bit far apart", 👎)
+    if (bassIn != null && bassIn - f0 >= 3.5 * bB && bassIn < (fb.len || 999) * 0.35) {
       const n = Math.round((bassIn - f0) / bB / 4) * 4;
       if (n >= 4) { startB = f0 + n * bB; inAt = `, the new record comes in at its full beat (bar ${n})`; }
     }

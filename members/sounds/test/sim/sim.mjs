@@ -301,6 +301,14 @@ const SCENARIOS = {
     check(Math.abs(i0.plan.startB - (FIRST + 16 * BAR)) < 0.05 && /full beat \(bar 16\)/.test(i0.plan.why), `the drop-in comes in at the new record's full beat (${i0.plan.startB?.toFixed(2)}: ${i0.plan.why})`, i0);
     return s;
   },
+  // the new record's bass in at bar 4 (Car Wash: 3 bars of claps first; owner's set 2 Jan 11:13, "a bit far apart"):
+  // the drop-in lands on bar 4, not on the claps
+  async discoDrop4(b) {
+    const s = await page(b, [mk(1, { secs: 200, genre: "Disco", key: "8A", steady: false }), mk(2, { secs: 200, genre: "Disco", key: "2A", bassFrom: 4, steady: false }), mk(3, { genre: "Disco" })]);
+    const i0 = await until(s, i => i.plan?.ok, 20000, "a plan");
+    check(Math.abs(i0.plan.startB - (FIRST + 4 * BAR)) < 0.05 && /full beat \(bar 4\)/.test(i0.plan.why), `the drop-in comes in at bar 4, where the bass starts (${i0.plan.startB?.toFixed(2)}: ${i0.plan.why})`, i0);
+    return s;
+  },
   // two funk/pop-style records that are full songs at the join (no outro, no beat intro): a drop-in, not a long
   // blend of two songs (owner's log, 1 Jan 19:54, Move Your Feet -> Coma Cat, "didn't blend well")
   async fullSongs(b) {
